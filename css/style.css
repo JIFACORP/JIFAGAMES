@@ -396,6 +396,38 @@ body.in-game #btn-qr {
     box-shadow: 0 4px 10px rgba(230, 81, 0, 0.6);
 }
 
+.lanes-right {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.btn-nitro {
+    background: linear-gradient(135deg, #00e5ff 0%, #0066ff 100%);
+    width: 82px;
+    height: 82px;
+    font-size: 1.7rem;
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.55), 0 6px 16px rgba(0, 0, 0, 0.35);
+    border: 3.5px solid #ffffff;
+    font-family: 'Exo 2', sans-serif;
+    font-style: italic;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+.btn-nitro span {
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+}
+
+.btn-nitro.empty {
+    background: linear-gradient(135deg, #546e7a 0%, #37474f 100%);
+    box-shadow: none;
+    opacity: 0.55;
+}
+
 /* Estilos Responsivos para Pantallas Pequeñas, iPhone y Tablets */
 @media (max-width: 768px) {
     #app-container {
@@ -537,6 +569,16 @@ body.in-game #btn-qr {
         width: 76px;
         height: 76px;
         font-size: 2rem;
+    }
+
+    .btn-nitro {
+        width: 66px;
+        height: 66px;
+        font-size: 1.35rem;
+    }
+
+    .btn-nitro span {
+        font-size: 0.62rem;
     }
 }
 

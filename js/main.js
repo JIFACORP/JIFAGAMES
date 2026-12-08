@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Botones táctiles de Pista
     const btnLaneLeft = document.getElementById('btn-lane-left');
     const btnLaneRight = document.getElementById('btn-lane-right');
-    const btnLaneHorn = document.getElementById('btn-lane-horn');
+    const btnLaneNitro = document.getElementById('btn-lane-nitro');
 
     let currentScreen = 'menu'; // 'menu', 'hills', 'lanes'
     let hillsGame = null;
@@ -82,6 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
             controlsLanes.style.display = 'none';
             if (window.soundController) {
                 window.soundController.stopEngine();
+                window.soundController.stopRaceMusic16Bit();
                 window.soundController.startBgMusic();
             }
         } else if (screen === 'hills') {
@@ -92,7 +93,9 @@ document.addEventListener('DOMContentLoaded', () => {
             controlsLanes.style.display = 'none';
             hillsGame.resetGame();
             if (window.soundController) {
+                window.soundController.activeMusicMode = null;
                 window.soundController.stopBgMusic();
+                window.soundController.stopRaceMusic16Bit();
                 window.soundController.startEngine();
             }
         } else if (screen === 'lanes') {
@@ -104,6 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (window.soundController) {
                 window.soundController.stopBgMusic();
                 window.soundController.startEngine();
+                window.soundController.startRaceMusic16Bit();
             }
             lanesGame.initRoad();
         }
@@ -221,6 +225,15 @@ document.addEventListener('DOMContentLoaded', () => {
         () => { if (lanesGame) lanesGame.stopSteer(); }
     );
 
+    if (btnLaneNitro) {
+        const fireNitro = (e) => {
+            e.preventDefault();
+            if (lanesGame) lanesGame.triggerNitroButton();
+        };
+        btnLaneNitro.addEventListener('touchstart', fireNitro, { passive: false });
+        btnLaneNitro.addEventListener('mousedown', fireNitro);
+    }
+
     // 7. Controles de Teclado (Ideal para PC / Laptop)
     window.addEventListener('keydown', (e) => {
         if (currentScreen === 'hills' && hillsGame) {
@@ -233,6 +246,10 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (currentScreen === 'lanes' && lanesGame) {
             if (e.code === 'ArrowLeft' || e.code === 'KeyA') lanesGame.moveLeft();
             if (e.code === 'ArrowRight' || e.code === 'KeyD') lanesGame.moveRight();
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyN') {
+                e.preventDefault();
+                lanesGame.triggerNitroButton();
+            }
         }
     });
 

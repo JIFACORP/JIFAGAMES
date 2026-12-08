@@ -114,7 +114,7 @@ class LanesGame {
         this.trackLength = this.lapLength * this.totalLaps; // 54000
         this.segmentLength = 150;   // 18000 / 150 = 120 segmentos exactos por vuelta
         this.worldHalfW = 550;      // Pista más ancha para comodidad y adelantamientos
-        this.cameraY = 850;         // Altura de cámara sobre el asfalto
+        this.cameraY = 740;         // Cámara baja estilo Top Gear 2 para mayor sensación de velocidad
 
         this.tracks.forEach((t) => {
             t.circuit = this.buildTrackCircuit(t.circuitControl, 120, t.curveAmp || 1.0);
@@ -150,12 +150,25 @@ class LanesGame {
         this.playerRank = 6;    // Empieza en 6º lugar
         this.currentLap = 1;    // Vuelta actual (1 a 3)
         this.skyOffset = 0;     // Desplazamiento horizontal suave del horizonte al doblar
+        this.nitroCharges = 3;  // Cargas de Nitro Top Gear 2 (máx 4)
+        this.maxNitro = 4;
+        this.currentGear = 1;   // Marcha automática (1ª a 6ª)
         this.won = false;
         this.startCountdown = 110; // ~1.8 segundos de semáforo de largada
 
         this.particles = [];
+        this.sparks = [];
         this.confetti = [];
         this.overtakePopups = [];
+        this.weatherDrops = [];
+        for (let d = 0; d < 42; d++) {
+            this.weatherDrops.push({
+                x: Math.random(),
+                y: Math.random(),
+                speed: 0.7 + Math.random() * 0.6
+            });
+        }
+        this.updateNitroUI();
 
         const spdScale = track.rivalSpeedScale || 1.0;
         const headScale = track.rivalHeadStart || 1.0;
@@ -239,7 +252,7 @@ class LanesGame {
             });
         }
 
-        // DECORACIONES DE PAISAJE CHILENO A LOS COSTADOS DEL CAMINO
+        // DECORACIONES DE PAISAJE CHILENO + SEÑALES DE CURVA Y CARTELES ESTILO TOP GEAR 2
         this.props = [];
         const decTypes = track.decorations;
         for (let z = 600; z < this.trackLength + 3000; z += 850) {
@@ -255,8 +268,33 @@ class LanesGame {
             });
         }
 
+        // Señales de curva luminosas (<<< / >>>) en el exterior de cada curva pronunciada
+        const curves = track.circuit ? track.circuit.curves : [];
+        for (let seg = 6; seg < this.trackLength / this.segmentLength; seg += 7) {
+            const c = curves[seg % curves.length] || 0;
+            if (Math.abs(c) >= 4.2) {
+                const isRightTurn = c > 0;
+                this.props.push({
+                    z: seg * this.segmentLength,
+                    x: isRightTurn ? -1.24 : 1.24, // En el hombro exterior de la curva
+                    type: isRightTurn ? 'chevron_right' : 'chevron_left'
+                });
+            }
+        }
+
+        // Carteles retro de circuito cada 3600 u
+        for (let z = 2400; z < this.trackLength - 1800; z += 3600) {
+            this.props.push({
+                z: z,
+                x: (z % 7200 === 2400) ? -1.32 : 1.32,
+                type: 'billboard',
+                label: (z % 7200 === 2400) ? 'CHILE F1' : 'TOP GEAR'
+            });
+        }
+
         if (window.soundController) {
             window.soundController.startEngine();
+            window.soundController.startRaceMusic16Bit();
         }
     }
 
@@ -401,14 +439,61 @@ class LanesGame {
         this.steerInput = 0;
     }
 
-    triggerSpeedBoost() {
-        this.turboTimer = 80; // ~1.3 segundos de super velocidad Red Bull
+    updateNitroUI() {
+        if (typeof document === 'undefined' || !document.getElementById) return;
+        const countEl = document.getElementById('nitro-count');
+        const btnEl = document.getElementById('btn-lane-nitro');
+        if (countEl) countEl.textContent = `${this.nitroCharges}`;
+        if (btnEl) {
+            if (this.nitroCharges <= 0) btnEl.classList.add('empty');
+            else btnEl.classList.remove('empty');
+        }
+    }
+
+    emitSparks(x, y, count = 10, color = '#FFD700') {
+        for (let i = 0; i < count; i++) {
+            this.sparks.push({
+                x: x + (Math.random() - 0.5) * 26,
+                y: y + (Math.random() - 0.5) * 14,
+                vx: (Math.random() - 0.5) * 11,
+                vy: -2 - Math.random() * 6,
+                life: 16 + Math.random() * 10,
+                color: Math.random() < 0.5 ? color : '#FF9500'
+            });
+        }
+    }
+
+    triggerNitroButton() {
+        if (this.startCountdown > 0 || this.won || this.nitroCharges <= 0) return;
+        this.nitroCharges--;
+        this.updateNitroUI();
+        this.turboTimer = 95; // ~1.6 segundos de Nitro explosivo Top Gear 2
         this.skidTimer = 0;
+        if (window.soundController) {
+            window.soundController.playNitro();
+        }
+        const vm = this.getViewportMetrics(this.getW(), this.getH());
+        this.emitSparks(this.getW() / 2, vm.carY + 10, 14, '#00E5FF');
+        this.overtakePopups.push({
+            text: '🔥 ¡NITRO TOP GEAR! ⚡',
+            color: '#00E5FF',
+            y: this.getH() * 0.42,
+            life: 48
+        });
+    }
+
+    triggerSpeedBoost() {
+        this.turboTimer = Math.max(this.turboTimer, 80); // ~1.3 segundos de super velocidad Red Bull
+        this.skidTimer = 0;
+        if (this.nitroCharges < this.maxNitro) {
+            this.nitroCharges++;
+            this.updateNitroUI();
+        }
         if (window.soundController) {
             window.soundController.playTurbo();
         }
         this.overtakePopups.push({
-            text: '⚡ ¡RED BULL TURBO! ⚡',
+            text: '⚡ ¡RED BULL TURBO +1 NITRO! ⚡',
             color: '#00E5FF',
             y: this.getH() * 0.45,
             life: 45
@@ -421,6 +506,8 @@ class LanesGame {
         if (window.soundController) {
             window.soundController.playOops();
         }
+        const vm = this.getViewportMetrics(this.getW(), this.getH());
+        this.emitSparks(this.getW() / 2, vm.carY, 12, '#FF6D00');
         this.overtakePopups.push({
             text: '🚧 ¡VALLA! 🚧',
             color: '#FF6D00',
@@ -507,6 +594,13 @@ class LanesGame {
             window.soundController.updateEngine(this.speed / 260, true);
         }
 
+        // Marcha automática Top Gear 2 (1ª a 6ª según velocidad)
+        const newGear = Math.max(1, Math.min(6, Math.floor(this.speed / 52) + 1));
+        if (newGear > this.currentGear && this.speed > 70 && window.soundController) {
+            window.soundController.playGearShift();
+        }
+        this.currentGear = newGear;
+
         // 3. COLISIÓN EXACTA EN PÍXELES VISUALES (idéntica en iPhone y MacBook)
         const carHalfW = 42 * vm.carScale;
         this.items.forEach((item) => {
@@ -567,11 +661,12 @@ class LanesGame {
                 }
             }
 
-            // Choque amistoso fluido sincronizado con el tamaño visual en pantalla
+            // Choque amistoso fluido sincronizado con el tamaño visual en pantalla + chispas
             if (Math.abs(rival.z - currCarZ) < 110 && Math.abs(rival.x - this.playerX) < rivalHitThreshold) {
                 if (rival.wobble <= 0) {
                     rival.wobble = 24;
                     if (window.soundController) window.soundController.playJump();
+                    this.emitSparks(this.getW() / 2 + (rival.x - this.playerX) * vm.rwCar * 0.5, vm.carY - 4, 8, '#FFD700');
                 }
                 const pushDir = this.playerX <= rival.x ? 1 : -1;
                 rival.x = Math.max(-0.82, Math.min(0.82, rival.x + pushDir * 0.032 * dtFactor));
@@ -602,6 +697,7 @@ class LanesGame {
             this.won = true;
             if (window.soundController) {
                 window.soundController.stopEngine();
+                window.soundController.stopRaceMusic16Bit();
                 window.soundController.playWin();
             }
             const cw = this.getW();
@@ -618,13 +714,31 @@ class LanesGame {
             }
         }
 
-        // Partículas y popups
+        // Partículas, chispas, clima y popups
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const p = this.particles[i];
             p.x += p.vx * dtFactor;
             p.y += p.vy * dtFactor;
             p.life -= dtFactor;
             if (p.life <= 0) this.particles.splice(i, 1);
+        }
+
+        for (let i = this.sparks.length - 1; i >= 0; i--) {
+            const sp = this.sparks[i];
+            sp.x += sp.vx * dtFactor;
+            sp.y += sp.vy * dtFactor;
+            sp.vy += 0.45 * dtFactor;
+            sp.life -= dtFactor;
+            if (sp.life <= 0) this.sparks.splice(i, 1);
+        }
+
+        if (this.weatherDrops) {
+            this.weatherDrops.forEach((d) => {
+                d.y += 0.022 * d.speed * dtFactor;
+                d.x -= 0.004 * dtFactor;
+                if (d.y > 1) { d.y = 0; d.x = Math.random(); }
+                if (d.x < 0) d.x += 1;
+            });
         }
 
         for (let i = this.overtakePopups.length - 1; i >= 0; i--) {
@@ -648,7 +762,7 @@ class LanesGame {
         const objScaleFactor = Math.max(0.64, Math.min(1.0, widthFactor / 0.86));
         const rivalScaleFactor = Math.max(0.78, carScale / 1.05);
 
-        const dzCar = (255.0 * roadH) / Math.max(40, carY - horizonY);
+        const dzCar = (this.cameraY * 0.3 * roadH) / Math.max(40, carY - horizonY);
         const carZOffset = dzCar - 280.0;
         const scaleCar = 300.0 / dzCar;
         const rwCar = this.worldHalfW * scaleCar * widthFactor;
@@ -833,12 +947,12 @@ class LanesGame {
                 };
             };
 
-            // Paisaje chileno a los lados
+            // Paisaje chileno, señales de curva Top Gear 2 y carteles laterales
             this.props.forEach((prop) => {
                 if (prop.z >= segMinZ && prop.z < segMaxZ) {
                     const p = interpAtZ(prop.z);
                     if (p.y <= maxClipY + 20 && p.y >= horizonY) {
-                        this.drawChileanProp(ctx, p.x + prop.x * p.rw, p.y, prop.type, p.scale);
+                        this.drawChileanProp(ctx, p.x + prop.x * p.rw, p.y, prop.type, p.scale * vm.objScaleFactor, prop.label);
                     }
                 }
             });
@@ -915,11 +1029,41 @@ class LanesGame {
             this.drawSpeedLines(ctx, w, h, this.turboTimer > 0);
         }
 
-        // 7. PARTÍCULAS Y POPUPS
+        // 6.5 CLIMA TOP GEAR 2 (Nieve ligera en Cordillera Vuelta 2-3 / Lluvia en Lagos Vuelta 2-3)
+        if (this.weatherDrops && !this.won) {
+            if (track.id === 2 && this.currentLap >= 2) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+                this.weatherDrops.forEach((d) => {
+                    ctx.beginPath();
+                    ctx.arc(d.x * w, d.y * h, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            } else if (track.id === 3 && this.currentLap >= 2) {
+                ctx.strokeStyle = 'rgba(180, 235, 255, 0.42)';
+                ctx.lineWidth = 1.5;
+                this.weatherDrops.forEach((d) => {
+                    const rx = d.x * w;
+                    const ry = d.y * h;
+                    ctx.beginPath();
+                    ctx.moveTo(rx, ry);
+                    ctx.lineTo(rx - 5, ry + 14);
+                    ctx.stroke();
+                });
+            }
+        }
+
+        // 7. PARTÍCULAS, CHISPAS TOP GEAR 2 Y POPUPS
         this.particles.forEach((p) => {
             ctx.fillStyle = p.color;
             ctx.beginPath();
             ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        this.sparks.forEach((sp) => {
+            ctx.fillStyle = sp.color;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, 3, 0, Math.PI * 2);
             ctx.fill();
         });
 
@@ -971,19 +1115,42 @@ class LanesGame {
     }
 
     drawSkyAndMountains(ctx, w, h, horizonY, track) {
+        // Cielo dinámico estilo Top Gear 2: Atardecer en Atacama V3 y Noche estrellada en Patagonia
+        let skyTop = track.skyTop;
+        let skyBottom = track.skyBottom;
+        const isNight = track.id === 4;
+        const isSunset = track.id === 1 && this.currentLap >= 3;
+        if (isSunset) {
+            skyTop = '#6A1B9A';
+            skyBottom = '#FF8A65';
+        } else if (isNight) {
+            skyTop = '#071128';
+            skyBottom = '#1C3B70';
+        }
+
         const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-        skyGrad.addColorStop(0, track.skyTop);
-        skyGrad.addColorStop(1, track.skyBottom);
+        skyGrad.addColorStop(0, skyTop);
+        skyGrad.addColorStop(1, skyBottom);
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, w, horizonY);
 
         const skyShift = this.skyOffset || 0;
 
-        // Sol brillante desplazándose suavemente sin cortes ni saltos
+        // Estrellas nocturnas fijas en Patagonia (Noche austral estilo Top Gear 2)
+        if (isNight) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            for (let s = 0; s < 26; s++) {
+                const sx = ((((s * 97 + 40) - skyShift * 0.15) % w) + w) % w;
+                const sy = ((s * 53) % Math.max(40, horizonY - 45)) + 12;
+                ctx.fillRect(sx, sy, (s % 3 === 0) ? 2.5 : 1.5, (s % 3 === 0) ? 2.5 : 1.5);
+            }
+        }
+
+        // Sol brillante (o Luna austral en Patagonia) desplazándose suavemente sin cortes
         const sunX = w * 0.76 - Math.sin(skyShift * 0.0018) * (w * 0.24);
-        ctx.fillStyle = '#FFF9A6';
+        ctx.fillStyle = isNight ? '#E3F2FD' : (isSunset ? '#FFAB40' : '#FFF9A6');
         ctx.beginPath();
-        ctx.arc(sunX, horizonY * 0.34, 34, 0, Math.PI * 2);
+        ctx.arc(sunX, horizonY * 0.34, isNight ? 26 : 34, 0, Math.PI * 2);
         ctx.fill();
 
         // Nubes suaves rígidas en paralaje lento
@@ -1237,12 +1404,52 @@ class LanesGame {
         ctx.restore();
     }
 
-    drawChileanProp(ctx, x, y, type, scale) {
+    drawChileanProp(ctx, x, y, type, scale, label = '') {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(scale * 1.65, scale * 1.65);
 
-        if (type === 'cactus') {
+        if (type === 'chevron_right' || type === 'chevron_left') {
+            // Señal de curva retro estilo Top Gear 2 (flecha amarilla/negra sobre poste)
+            ctx.fillStyle = '#424242';
+            ctx.fillRect(-3, -24, 6, 30);
+            ctx.fillStyle = '#FFD600';
+            ctx.strokeStyle = '#111111';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-22, -52, 44, 30, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            const dir = type === 'chevron_right' ? 1 : -1;
+            ctx.fillStyle = '#111111';
+            [-9, 6].forEach((ox) => {
+                ctx.beginPath();
+                ctx.moveTo(ox - 5 * dir, -46);
+                ctx.lineTo(ox + 6 * dir, -37);
+                ctx.lineTo(ox - 5 * dir, -28);
+                ctx.lineTo(ox - 1 * dir, -37);
+                ctx.closePath();
+                ctx.fill();
+            });
+        } else if (type === 'billboard') {
+            // Cartel publicitario arcade estilo Top Gear 2 al costado de la pista
+            ctx.fillStyle = '#37474F';
+            ctx.fillRect(-28, -22, 5, 28);
+            ctx.fillRect(23, -22, 5, 28);
+            ctx.fillStyle = '#111827';
+            ctx.strokeStyle = '#00E5FF';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.roundRect(-36, -54, 72, 34, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#FFD700';
+            ctx.font = 'italic 900 10px "Exo 2", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(label || 'CHILE F1', 0, -33);
+        } else if (type === 'cactus') {
             ctx.fillStyle = '#2E7D32';
             ctx.beginPath();
             ctx.roundRect(-8, -50, 16, 50, 6);
@@ -1519,7 +1726,7 @@ class LanesGame {
 
         // PLACA DE POSICIÓN (Debajo de barra en móvil, o debajo del botón Menú en desktop)
         const pillY = isMobile ? 102 : 70;
-        const rankW = isMobile ? 124 : 156;
+        const rankW = isMobile ? 116 : 156;
         const pillH = isMobile ? 40 : 48;
 
         ctx.fillStyle = 'rgba(20, 20, 20, 0.85)';
@@ -1530,16 +1737,16 @@ class LanesGame {
         ctx.fill();
         ctx.stroke();
 
-        ctx.font = isMobile ? '19px sans-serif' : '25px sans-serif';
+        ctx.font = isMobile ? '18px sans-serif' : '25px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(this.playerRank === 1 ? '🏆' : (isPodium ? '🥇' : '🏎️'), 22, pillY + pillH - 12);
+        ctx.fillText(this.playerRank === 1 ? '🏆' : (isPodium ? '🥇' : '🏎️'), 21, pillY + pillH - 12);
 
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = isMobile ? 'italic 900 15px "Exo 2", sans-serif' : 'italic 900 19px "Exo 2", sans-serif';
-        ctx.fillText(`${this.playerRank}º LUGAR`, isMobile ? 48 : 58, pillY + pillH - 14);
+        ctx.font = isMobile ? 'italic 900 14px "Exo 2", sans-serif' : 'italic 900 19px "Exo 2", sans-serif';
+        ctx.fillText(`${this.playerRank}º LUGAR`, isMobile ? 44 : 58, pillY + pillH - 14);
 
         // PLACA CENTRAL DE VUELTA (3 LAPS)
-        const lapW = isMobile ? 96 : 122;
+        const lapW = isMobile ? 92 : 122;
         const lapX = (w - lapW) / 2;
         ctx.fillStyle = 'rgba(20, 20, 20, 0.85)';
         ctx.strokeStyle = this.currentLap === this.totalLaps ? '#FF3B30' : '#FFD700';
@@ -1550,15 +1757,15 @@ class LanesGame {
         ctx.stroke();
 
         ctx.fillStyle = this.currentLap === this.totalLaps ? '#FF5252' : '#FFD700';
-        ctx.font = isMobile ? 'italic 900 13px "Exo 2", sans-serif' : 'italic 900 16px "Exo 2", sans-serif';
+        ctx.font = isMobile ? 'italic 900 12.5px "Exo 2", sans-serif' : 'italic 900 16px "Exo 2", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(`VUELTA ${this.currentLap}/${this.totalLaps}`, w / 2, pillY + pillH - 14);
 
-        // VELOCÍMETRO F1 TELEMETRÍA
-        const speedW = isMobile ? 112 : 140;
+        // VELOCÍMETRO F1 TELEMETRÍA + MARCHAS Y BARRA LED RPM ESTILO TOP GEAR 2
+        const speedW = isMobile ? 120 : 158;
         const speedX = w - speedW - 14;
         const speedKmh = Math.floor(this.speed);
-        ctx.fillStyle = 'rgba(20, 20, 20, 0.85)';
+        ctx.fillStyle = 'rgba(20, 20, 20, 0.88)';
         ctx.strokeStyle = this.turboTimer > 0 ? '#00E5FF' : (this.skidTimer > 0 ? '#FF9500' : '#FFFFFF');
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -1567,13 +1774,30 @@ class LanesGame {
         ctx.stroke();
 
         ctx.fillStyle = this.turboTimer > 0 ? '#00E5FF' : '#FFFFFF';
-        ctx.font = isMobile ? '900 17px "Orbitron", sans-serif' : '900 22px "Orbitron", sans-serif';
+        ctx.font = isMobile ? '900 16px "Orbitron", sans-serif' : '900 20px "Orbitron", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`${speedKmh}`, speedX + speedW * 0.35, pillY + pillH - 14);
+        ctx.fillText(`${speedKmh}`, speedX + speedW * 0.28, pillY + pillH - 16);
 
+        ctx.fillStyle = '#B0BEC5';
+        ctx.font = isMobile ? '700 8.5px "Titillium Web", sans-serif' : '700 10px "Titillium Web", sans-serif';
+        ctx.fillText('KM/H', speedX + speedW * 0.56, pillY + pillH - 17);
+
+        // Insignia de marcha (1ª - 6ª)
         ctx.fillStyle = '#FFD700';
-        ctx.font = isMobile ? '700 9.5px "Titillium Web", sans-serif' : '700 11px "Titillium Web", sans-serif';
-        ctx.fillText('KM/H', speedX + speedW * 0.76, pillY + pillH - 15);
+        ctx.font = isMobile ? 'italic 900 13px "Orbitron", sans-serif' : 'italic 900 16px "Orbitron", sans-serif';
+        ctx.fillText(`${this.currentGear || 1}ª`, speedX + speedW * 0.81, pillY + pillH - 16);
+
+        // Barra LED RPM estilo Top Gear 2 en el borde inferior del velocímetro
+        const ledCount = 10;
+        const rpmRatio = Math.min(1, Math.max(0.1, (this.speed % 62) / 55 + (this.turboTimer > 0 ? 0.35 : 0)));
+        const activeLeds = Math.round(rpmRatio * ledCount);
+        const ledStartX = speedX + 18;
+        const ledStep = (speedW - 36) / ledCount;
+        for (let l = 0; l < ledCount; l++) {
+            const on = l < activeLeds;
+            ctx.fillStyle = !on ? 'rgba(255,255,255,0.15)' : (l >= 8 ? '#FF1744' : (l >= 5 ? '#FFD700' : '#00E676'));
+            ctx.fillRect(ledStartX + l * ledStep, pillY + pillH - 9, ledStep - 2, 4);
+        }
 
         // MAPA DEL CIRCUITO EN VIVO CON TODOS LOS CORREDORES
         this.drawCircuitMinimap(ctx, w, h, track, isMobile, pillY, pillH);
