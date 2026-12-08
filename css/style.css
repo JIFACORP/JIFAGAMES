@@ -308,6 +308,29 @@ body.in-game #btn-qr {
     box-shadow: 0 6px 14px rgba(0,0,0,0.35), 0 0 0 3px #ffcc00;
 }
 
+/* Botones de Selección de Circuito */
+.track-btn {
+    font-family: 'Exo 2', sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    font-size: 0.85rem;
+    background: #eef2f6;
+    color: #222222;
+    border: 2.5px solid #cfd8dc;
+    border-radius: 12px;
+    padding: 6px 11px;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.track-btn.active {
+    background: #111827;
+    color: #ffd700;
+    border-color: #00e5ff;
+    transform: scale(1.08);
+    box-shadow: 0 4px 10px rgba(0, 229, 255, 0.35);
+}
+
 /* BOTONES TÁCTILES GRANDES EN PANTALLA (Para niños de 4 años) */
 .touch-controls {
     position: absolute;
@@ -537,6 +560,11 @@ body.in-game #btn-qr {
     .team-btn {
         font-size: 0.78rem;
         padding: 7px 11px;
+    }
+
+    .track-btn {
+        font-size: 0.74rem;
+        padding: 5px 9px;
     }
 
     .touch-controls {

@@ -29,6 +29,7 @@ const GAME_CONFIG = {
     selectedRider: 'joaquin', // 'joaquin', 'ignacio'
     selectedColor: '#DC0000', // Color principal del vehículo
     selectedTeam: 'ferrari',  // 'ferrari', 'mercedes', 'redbull', 'mclaren'
+    selectedTrackIndex: 1,    // 0: Atacama, 1: Temuco (Real), 2: Andes, 3: Lagos, 4: Patagonia
     riders: [
         { id: 'joaquin', name: 'Joaquín', desc: '¡Piloto estrella con boina!' },
         { id: 'ignacio', name: 'Ignacio', desc: '¡Piloto experto con estilo!' }

@@ -6,13 +6,14 @@ class LanesGame {
         this.ctx = canvas.getContext('2d');
         this.onBackToMenu = onBackToMenu;
 
-        // PISTAS INSPIRADAS EN LA GEOGRAFÍA CHILENA 🇨🇱 (Dificultad progresiva)
+        // PISTAS INSPIRADAS EN LA GEOGRAFÍA CHILENA 🇨🇱 (Incluye Circuito Urbano Real de Temuco)
         this.tracks = [
             {
                 id: 1,
                 name: "Desierto de Atacama",
                 location: "Norte de Chile 🏜️",
                 difficultyLabel: "Fácil",
+                weather: "sunset",
                 rivalSpeedScale: 0.96,
                 rivalHeadStart: 1.0,
                 curveAmp: 0.85,
@@ -34,14 +35,56 @@ class LanesGame {
             },
             {
                 id: 2,
+                name: "Circuito Temuco Real",
+                location: "Calles de Temuco · Araucanía 🏙️",
+                difficultyLabel: "Media",
+                weather: "city",
+                rivalSpeedScale: 0.99,
+                rivalHeadStart: 0.98,
+                curveAmp: 1.0,
+                itemStep: 4300,
+                barrierChance: 0.44,
+                weaveAmp: 0.004,
+                // Coordenadas GPS reales de Temuco: Av. Alemania -> Prat (Plaza A. Pinto) -> Av. Los Poetas (Isla Cautín) -> Fco. Salazar (UFRO) -> Uruguay / Pablo Neruda (Estadio Becker) -> Av. Alemania
+                circuitControl: [
+                    [-0.771,-0.793], [-0.427,-0.634], [-0.250,-0.554], [0.321,-0.402],
+                    [0.755,-0.404],  [1.018,-0.269],  [0.988,-0.115],  [0.927,0.190],
+                    [0.895,0.344],   [0.764,0.295],   [0.500,0.338],   [0.307,0.490],
+                    [0.232,0.783],   [-0.045,0.858],  [-0.069,0.585],  [-0.282,0.485],
+                    [-0.493,0.683],  [-0.582,0.495],  [-0.471,0.089],  [-0.435,-0.064],
+                    [-0.726,-0.119], [-0.901,-0.160], [-0.946,-0.872]
+                ],
+                streetSectors: [
+                    { maxSeg: 27,  short: "AV. ALEMANIA",      sign: "AV. ALEMANIA" },
+                    { maxSeg: 43,  short: "PLAZA A. PINTO",    sign: "PLAZA PINTO" },
+                    { maxSeg: 65,  short: "AV. LOS POETAS",    sign: "ISLA CAUTÍN" },
+                    { maxSeg: 83,  short: "FCO. SALAZAR · UFRO", sign: "SECTOR UFRO" },
+                    { maxSeg: 103, short: "ESTADIO BECKER",    sign: "ESTADIO BECKER" },
+                    { maxSeg: 120, short: "PABLO NERUDA",      sign: "PABLO NERUDA" }
+                ],
+                skyTop: "#1565C0",
+                skyBottom: "#90CAF9",
+                mountainColor: "#2E7D32",
+                mountainPeak: "#81C784",
+                groundColor1: "#455A64",
+                groundColor2: "#37474F",
+                asphaltColor1: "#20242C",
+                asphaltColor2: "#292E38",
+                kerbColor1: "#D50000",
+                kerbColor2: "#FFFFFF",
+                decorations: ['building', 'streetlamp', 'araucaria']
+            },
+            {
+                id: 3,
                 name: "Cordillera de los Andes",
                 location: "Farellones / Santiago 🏔️",
                 difficultyLabel: "Media",
-                rivalSpeedScale: 1.01,
-                rivalHeadStart: 0.98,
+                weather: "snow",
+                rivalSpeedScale: 1.015,
+                rivalHeadStart: 0.96,
                 curveAmp: 1.1,
-                itemStep: 4100,
-                barrierChance: 0.48,
+                itemStep: 4000,
+                barrierChance: 0.50,
                 weaveAmp: 0.004,
                 circuitControl: [[0.0,0.78],[0.95,0.78],[1.15,0.10],[0.65,-0.65],[0.10,-0.15],[-0.45,-0.72],[-1.15,-0.25],[-0.85,0.65]],
                 skyTop: "#1565C0",
@@ -57,10 +100,11 @@ class LanesGame {
                 decorations: ['snowtree', 'condor', 'mountainrock']
             },
             {
-                id: 3,
+                id: 4,
                 name: "Lagos y Araucarias",
                 location: "Sur de Chile 🌲",
                 difficultyLabel: "Difícil",
+                weather: "rain",
                 rivalSpeedScale: 1.045,
                 rivalHeadStart: 0.90,
                 curveAmp: 1.3,
@@ -81,10 +125,11 @@ class LanesGame {
                 decorations: ['araucaria', 'lake', 'pudu']
             },
             {
-                id: 4,
+                id: 5,
                 name: "Glaciares de la Patagonia",
                 location: "Torres del Paine / Magallanes ❄️",
                 difficultyLabel: "Experto",
+                weather: "night",
                 rivalSpeedScale: 1.065,
                 rivalHeadStart: 0.83,
                 curveAmp: 1.5,
@@ -106,7 +151,9 @@ class LanesGame {
             }
         ];
 
-        this.currentTrackIndex = 0;
+        this.currentTrackIndex = (typeof GAME_CONFIG !== 'undefined' && typeof GAME_CONFIG.selectedTrackIndex === 'number')
+            ? Math.max(0, Math.min(this.tracks.length - 1, GAME_CONFIG.selectedTrackIndex))
+            : 1;
 
         // Configuración del mundo 3D: 3 vueltas (~20s c/u = ~60s total, 120 segmentos/vuelta)
         this.totalLaps = 3;
@@ -282,14 +329,32 @@ class LanesGame {
             }
         }
 
-        // Carteles retro de circuito cada 3600 u
-        for (let z = 2400; z < this.trackLength - 1800; z += 3600) {
-            this.props.push({
-                z: z,
-                x: (z % 7200 === 2400) ? -1.32 : 1.32,
-                type: 'billboard',
-                label: (z % 7200 === 2400) ? 'CHILE F1' : 'TOP GEAR'
-            });
+        // Carteles retro de circuito (o letreros reales de calles de Temuco por sector)
+        if (track.streetSectors && track.streetSectors.length) {
+            for (let lap = 0; lap < this.totalLaps; lap++) {
+                let prevMax = 0;
+                track.streetSectors.forEach((sec, idx) => {
+                    const signZ = (lap * this.lapLength) + (prevMax + 2) * this.segmentLength;
+                    if (signZ < this.trackLength - 600) {
+                        this.props.push({
+                            z: signZ,
+                            x: (idx % 2 === 0) ? -1.30 : 1.30,
+                            type: 'billboard',
+                            label: sec.sign
+                        });
+                    }
+                    prevMax = sec.maxSeg;
+                });
+            }
+        } else {
+            for (let z = 2400; z < this.trackLength - 1800; z += 3600) {
+                this.props.push({
+                    z: z,
+                    x: (z % 7200 === 2400) ? -1.32 : 1.32,
+                    type: 'billboard',
+                    label: (z % 7200 === 2400) ? 'CHILE F1' : 'TOP GEAR'
+                });
+            }
         }
 
         if (window.soundController) {
@@ -1030,14 +1095,14 @@ class LanesGame {
 
         // 6.5 CLIMA TOP GEAR 2 (Nieve ligera en Cordillera Vuelta 2-3 / Lluvia en Lagos Vuelta 2-3)
         if (this.weatherDrops && !this.won) {
-            if (track.id === 2 && this.currentLap >= 2) {
+            if (track.weather === 'snow' && this.currentLap >= 2) {
                 ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
                 this.weatherDrops.forEach((d) => {
                     ctx.beginPath();
                     ctx.arc(d.x * w, d.y * h, 2.5, 0, Math.PI * 2);
                     ctx.fill();
                 });
-            } else if (track.id === 3 && this.currentLap >= 2) {
+            } else if (track.weather === 'rain' && this.currentLap >= 2) {
                 ctx.strokeStyle = 'rgba(180, 235, 255, 0.42)';
                 ctx.lineWidth = 1.5;
                 this.weatherDrops.forEach((d) => {
@@ -1114,11 +1179,11 @@ class LanesGame {
     }
 
     drawSkyAndMountains(ctx, w, h, horizonY, track) {
-        // Cielo dinámico estilo Top Gear 2: Atardecer en Atacama V3 y Noche estrellada en Patagonia
+        // Cielo dinámico estilo Top Gear 2: Atardecer en Atacama/Temuco V3 y Noche estrellada en Patagonia
         let skyTop = track.skyTop;
         let skyBottom = track.skyBottom;
-        const isNight = track.id === 4;
-        const isSunset = track.id === 1 && this.currentLap >= 3;
+        const isNight = track.weather === 'night';
+        const isSunset = (track.weather === 'sunset' || track.weather === 'city') && this.currentLap >= 3;
         if (isSunset) {
             skyTop = '#6A1B9A';
             skyBottom = '#FF8A65';
@@ -1432,7 +1497,7 @@ class LanesGame {
                 ctx.fill();
             });
         } else if (type === 'billboard') {
-            // Cartel publicitario arcade estilo Top Gear 2 al costado de la pista
+            // Cartel publicitario / calle real de Temuco al costado de la pista
             ctx.fillStyle = '#37474F';
             ctx.fillRect(-28, -22, 5, 28);
             ctx.fillRect(23, -22, 5, 28);
@@ -1440,14 +1505,37 @@ class LanesGame {
             ctx.strokeStyle = '#00E5FF';
             ctx.lineWidth = 2.2;
             ctx.beginPath();
-            ctx.roundRect(-36, -54, 72, 34, 4);
+            ctx.roundRect(-40, -54, 80, 34, 4);
             ctx.fill();
             ctx.stroke();
 
             ctx.fillStyle = '#FFD700';
-            ctx.font = 'italic 900 10px "Exo 2", sans-serif';
+            ctx.font = 'italic 900 8.5px "Exo 2", sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(label || 'CHILE F1', 0, -33);
+            ctx.fillText(label || 'CHILE F1', 0, -34, 72);
+        } else if (type === 'building') {
+            // Edificio urbano del sur de Chile con ventanas iluminadas
+            ctx.fillStyle = '#37474F';
+            ctx.beginPath();
+            ctx.roundRect(-22, -64, 44, 64, 3);
+            ctx.fill();
+            ctx.fillStyle = '#546E7A';
+            ctx.fillRect(-24, -67, 48, 5);
+            ctx.fillStyle = '#FFE082';
+            for (let row = -56; row <= -16; row += 12) {
+                for (let col = -15; col <= 9; col += 12) {
+                    ctx.fillRect(col, row, 7, 7);
+                }
+            }
+        } else if (type === 'streetlamp') {
+            // Luminaria urbana brillante estilo circuito callejero
+            ctx.fillStyle = '#78909C';
+            ctx.fillRect(-2.5, -54, 5, 54);
+            ctx.fillRect(-2.5, -54, 15, 4);
+            ctx.fillStyle = '#FFF59D';
+            ctx.beginPath();
+            ctx.ellipse(10, -49, 6, 3.5, 0, 0, Math.PI * 2);
+            ctx.fill();
         } else if (type === 'cactus') {
             ctx.fillStyle = '#2E7D32';
             ctx.beginPath();
@@ -1801,13 +1889,24 @@ class LanesGame {
         this.drawCircuitMinimap(ctx, w, h, track, isMobile, pillY, pillH);
     }
 
+    getCurrentStreetLabel(track) {
+        if (!track || !track.streetSectors || !track.streetSectors.length) return '';
+        const lapSeg = Math.floor(((this.playerZ % this.lapLength) / this.lapLength) * 120);
+        for (let i = 0; i < track.streetSectors.length; i++) {
+            if (lapSeg <= track.streetSectors[i].maxSeg) return track.streetSectors[i].short;
+        }
+        return track.streetSectors[0].short;
+    }
+
     drawCircuitMinimap(ctx, w, h, track, isMobile, pillY, pillH) {
         const circuit = track && track.circuit;
         if (!circuit) return;
 
+        const streetLabel = this.getCurrentStreetLabel(track);
         const isShortLandscape = !isMobile && h < 500;
+        const extraStreetH = streetLabel ? (isMobile ? 13 : 15) : 0;
         const mapW = isMobile ? 122 : (isShortLandscape ? 132 : 168);
-        const mapH = isMobile ? 86 : (isShortLandscape ? 88 : 118);
+        const mapH = (isMobile ? 86 : (isShortLandscape ? 88 : 118)) + extraStreetH;
         const mapX = w - mapW - (isMobile ? 12 : 14);
         const mapY = pillY + pillH + (isMobile ? 8 : 10);
 
@@ -1826,15 +1925,23 @@ class LanesGame {
         ctx.font = isMobile ? 'italic 900 9px "Exo 2", sans-serif' : 'italic 900 10.5px "Exo 2", sans-serif';
         ctx.textAlign = 'left';
         ctx.fillStyle = '#90CAF9';
-        ctx.fillText('CIRCUITO', mapX + 10, mapY + 14);
+        ctx.fillText(streetLabel ? 'TEMUCO GP' : 'CIRCUITO', mapX + 10, mapY + 14);
         ctx.textAlign = 'right';
         ctx.fillStyle = '#FFD700';
         ctx.fillText(`P${this.playerRank}/6`, mapX + mapW - 10, mapY + 14);
 
+        // Nombre de calle real de Temuco en vivo debajo del mapa
+        if (streetLabel) {
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#00E5FF';
+            ctx.font = isMobile ? '700 8.5px "Titillium Web", sans-serif' : '700 10px "Titillium Web", sans-serif';
+            ctx.fillText(`📍 ${streetLabel}`, mapX + mapW / 2, mapY + mapH - 5, mapW - 12);
+        }
+
         // Área interna donde se dibuja el trazado
         const padX = isMobile ? 14 : 18;
         const padTop = 20;
-        const padBot = isMobile ? 10 : 12;
+        const padBot = (isMobile ? 10 : 12) + extraStreetH;
         const innerW = mapW - padX * 2;
         const innerH = mapH - padTop - padBot;
         const boxSize = Math.min(innerW, innerH);

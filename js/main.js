@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const ridersContainer = document.getElementById('riders-container');
     const colorsContainer = document.getElementById('colors-container');
+    const tracksContainer = document.getElementById('tracks-container');
 
     // Botones táctiles de Colinas
     const btnGas = document.getElementById('btn-gas');
@@ -109,6 +110,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.soundController.startEngine();
                 window.soundController.startRaceMusic16Bit();
             }
+            if (typeof GAME_CONFIG.selectedTrackIndex === 'number') {
+                lanesGame.currentTrackIndex = GAME_CONFIG.selectedTrackIndex;
+            }
             lanesGame.initRoad();
         }
     }
@@ -140,6 +144,19 @@ document.addEventListener('DOMContentLoaded', () => {
             window.soundController.playStar();
         }
     });
+
+    if (tracksContainer) {
+        tracksContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('.track-btn');
+            if (!btn) return;
+            document.querySelectorAll('.track-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            GAME_CONFIG.selectedTrackIndex = parseInt(btn.dataset.track, 10) || 0;
+            if (window.soundController) {
+                window.soundController.playJump();
+            }
+        });
+    }
 
     // 5. Botones de Menú y Acciones
     cardHills.addEventListener('click', () => showScreen('hills'));
