@@ -574,11 +574,9 @@ class LanesGame {
         const prevCarZ = prevPlayerZ + vm.carZOffset;
         const currCarZ = this.playerZ + vm.carZOffset;
 
-        // Volante rápido y suave para velocidad de F1 + efecto centrífugo natural en curvas
+        // Paralaje suave del cielo y montañas al recorrer las curvas (sin arrastrar el auto solo)
         const curCurve = this.getSegmentCurveInterpolated(currCarZ / this.segmentLength);
-        const speedRatio = Math.min(1.35, this.speed / 245);
-        this.playerX -= curCurve * 0.0020 * speedRatio * dtFactor;
-        this.skyOffset = (this.skyOffset || 0) + curCurve * (unitsMoved / this.segmentLength) * 3.5;
+        this.skyOffset = (this.skyOffset || 0) + curCurve * (unitsMoved / this.segmentLength) * 3.8;
 
         const steerSpeed = 0.044 * (this.turboTimer > 0 ? 1.15 : 1) * dtFactor;
         if (this.steerInput !== 0) {
@@ -829,7 +827,8 @@ class LanesGame {
         const projectedSegments = [];
         const firstAheadSeg = Math.floor(this.playerZ / this.segmentLength) + 1;
         const playerPercent = (this.playerZ % this.segmentLength) / this.segmentLength;
-        const firstCurve = this.getSegmentCurve(firstAheadSeg) * 0.26;
+        const curveMult = 1.65;
+        const firstCurve = this.getSegmentCurve(firstAheadSeg) * curveMult;
 
         let curveX = 0;
         let dx = -(firstCurve * playerPercent);
@@ -840,9 +839,9 @@ class LanesGame {
             const segZ = segIndex * this.segmentLength;
             const segY = this.getRoadHill(segZ);
 
-            // Solo acumular curvatura por delante del jugador (con inicialización fraccionaria sin saltos)
+            // Curvatura real estilo Top Gear 2 (con inicialización fraccionaria sin saltos)
             if (segZ > this.playerZ) {
-                dx += this.getSegmentCurve(segIndex) * 0.26;
+                dx += this.getSegmentCurve(segIndex) * curveMult;
                 curveX += dx;
             }
 
@@ -1571,8 +1570,7 @@ class LanesGame {
         const isSkidding = this.skidTimer > 0;
         const teamId = GAME_CONFIG.selectedTeam || 'ferrari';
         const teamNum = GAME_CONFIG.teams && GAME_CONFIG.teams[teamId] ? GAME_CONFIG.teams[teamId].number : 1;
-        const curCurve = this.getSegmentCurveInterpolated(playerCarZ / this.segmentLength);
-        const visualTilt = Math.max(-1.45, Math.min(1.45, this.tilt * 1.35 + curCurve * 0.04));
+        const visualTilt = Math.max(-1.35, Math.min(1.35, this.tilt * 1.25));
 
         drawF1CarRearView(
             ctx,
