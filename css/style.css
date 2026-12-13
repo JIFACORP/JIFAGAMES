@@ -339,12 +339,14 @@ body.in-game #btn-qr {
     right: 20px;
     display: flex;
     justify-content: space-between;
+    align-items: flex-end;
     pointer-events: none;
     z-index: 150;
 }
 
 .controls-left, .controls-right {
     display: flex;
+    align-items: flex-end;
     gap: 15px;
     pointer-events: auto;
 }
@@ -420,16 +422,16 @@ body.in-game #btn-qr {
 }
 
 .lanes-right {
-    flex-direction: column;
+    flex-direction: row;
     align-items: flex-end;
-    gap: 10px;
+    gap: 12px;
 }
 
 .btn-nitro {
     background: linear-gradient(135deg, #00e5ff 0%, #0066ff 100%);
-    width: 82px;
-    height: 82px;
-    font-size: 1.7rem;
+    width: 78px;
+    height: 78px;
+    font-size: 1.65rem;
     box-shadow: 0 0 18px rgba(0, 229, 255, 0.55), 0 6px 16px rgba(0, 0, 0, 0.35);
     border: 3.5px solid #ffffff;
     font-family: 'Exo 2', sans-serif;
@@ -574,7 +576,8 @@ body.in-game #btn-qr {
     }
 
     .controls-left, .controls-right {
-        gap: 10px;
+        gap: 8px;
+        align-items: flex-end;
     }
 
     .big-btn {
@@ -600,13 +603,14 @@ body.in-game #btn-qr {
     }
 
     .btn-nitro {
-        width: 66px;
-        height: 66px;
-        font-size: 1.35rem;
+        width: 58px;
+        height: 58px;
+        font-size: 1.2rem;
+        border-width: 3px;
     }
 
     .btn-nitro span {
-        font-size: 0.62rem;
+        font-size: 0.56rem;
     }
 }
 
