@@ -43,11 +43,17 @@ document.addEventListener('DOMContentLoaded', () => {
     let hillsGame = null;
     let lanesGame = null;
     let lastTime = performance.now();
+    let perfSlowFrames = 0;
 
-    // 1. Ajuste Dinámico del Canvas (Con soporte Retina HD para iPhone/iPad)
+    // Detección de dispositivos Android / Gama baja para mantener 60 FPS fluidos
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+    const lowCores = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+    window.GAME_PERF_LOW = isAndroid || lowCores || (window.innerWidth < 640);
+
+    // 1. Ajuste Dinámico del Canvas (Con soporte Retina HD y modo ligero automático en móviles básicos)
     function resizeCanvas() {
         const rect = canvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = window.GAME_PERF_LOW ? 1 : Math.min(window.devicePixelRatio || 1, 2);
         const logicalW = rect.width || window.innerWidth;
         const logicalH = rect.height || window.innerHeight;
         canvas.logicalWidth = logicalW;
@@ -295,10 +301,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // 9. Bucle Principal de Render y Actualización (60 FPS)
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
     function gameLoop(timestamp) {
         const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
         lastTime = timestamp;
+
+        if (!window.GAME_PERF_LOW && currentScreen !== 'menu') {
+            if (dt > 0.032) {
+                perfSlowFrames++;
+                if (perfSlowFrames >= 35) {
+                    window.GAME_PERF_LOW = true;
+                    resizeCanvas();
+                }
+            } else {
+                perfSlowFrames = 0;
+            }
+        }
 
         const dpr = canvas.dpr || 1;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

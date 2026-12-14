@@ -803,26 +803,21 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
         ctx.fillRect(i - 1, 10, 2, 12);
     }
 
-    // Luz de lluvia roja F1 parpadeante en el centro
+    // Luz de lluvia roja F1 parpadeante en el centro (sin shadowBlur para fluidez en móviles)
     const rainLightOn = Math.floor(Date.now() / 150) % 2 === 0;
+    if (rainLightOn) {
+        ctx.fillStyle = 'rgba(255, 23, 68, 0.35)';
+        ctx.beginPath();
+        ctx.arc(0, 15, 7, 0, Math.PI * 2);
+        ctx.fill();
+    }
     ctx.fillStyle = rainLightOn ? '#FF1744' : '#550000';
     ctx.beginPath();
     ctx.roundRect(-4, 12, 8, 6, 2);
     ctx.fill();
-    if (rainLightOn) {
-        ctx.shadowColor = '#FF1744';
-        ctx.shadowBlur = 8;
-        ctx.fill();
-        ctx.shadowBlur = 0;
-    }
 
-    // 8. Chasis / Carrocería Trasera con colores de escudería
-    const bodyGrad = ctx.createLinearGradient(-26, 0, 26, 0);
-    bodyGrad.addColorStop(0, bodyCol);
-    bodyGrad.addColorStop(0.5, lightenColor(bodyCol, 28));
-    bodyGrad.addColorStop(1, bodyCol);
-
-    ctx.fillStyle = bodyGrad;
+    // 8. Chasis / Carrocería Trasera con colores de escudería (sólido + reflejo ligero)
+    ctx.fillStyle = bodyCol;
     ctx.beginPath();
     ctx.moveTo(-24, 12);
     ctx.lineTo(-24, -2);
@@ -835,6 +830,10 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.strokeStyle = stripeCol;
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    // Brillo central ligero en la carrocería
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.fillRect(-5, -24, 10, 34);
 
     // Franja lateral de escudería en los pontones
     ctx.fillStyle = accentCol;
@@ -868,15 +867,12 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.fillRect(-7, -18, 3, 18);
     ctx.fillRect(4, -18, 3, 18);
 
-    const wingGrad = ctx.createLinearGradient(-48, -26, 48, -26);
-    wingGrad.addColorStop(0, wingCol);
-    wingGrad.addColorStop(0.5, lightenColor(wingCol, 32));
-    wingGrad.addColorStop(1, wingCol);
-
-    ctx.fillStyle = wingGrad;
+    ctx.fillStyle = wingCol;
     ctx.beginPath();
     ctx.roundRect(-46, -26, 92, 11, 2);
     ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.fillRect(-20, -25, 40, 9);
     ctx.strokeStyle = stripeCol;
     ctx.lineWidth = 1.6;
     ctx.stroke();

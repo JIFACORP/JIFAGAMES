@@ -3,7 +3,7 @@
 class LanesGame {
     constructor(canvas, onBackToMenu) {
         this.canvas = canvas;
-        this.ctx = canvas.getContext('2d');
+        this.ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
         this.onBackToMenu = onBackToMenu;
 
         // PISTAS INSPIRADAS EN LA GEOGRAFÍA CHILENA 🇨🇱 (Incluye Circuito Urbano Real de Temuco)
@@ -14,8 +14,8 @@ class LanesGame {
                 location: "Norte de Chile 🏜️",
                 difficultyLabel: "Fácil",
                 weather: "sunset",
-                rivalSpeedScale: 0.96,
-                rivalHeadStart: 1.0,
+                rivalSpeedScale: 0.95,
+                rivalHeadStart: 0.95,
                 curveAmp: 0.85,
                 itemStep: 4800,
                 barrierChance: 0.35,
@@ -39,8 +39,8 @@ class LanesGame {
                 location: "Calles de Temuco · Araucanía 🏙️",
                 difficultyLabel: "Media",
                 weather: "city",
-                rivalSpeedScale: 0.99,
-                rivalHeadStart: 0.98,
+                rivalSpeedScale: 0.98,
+                rivalHeadStart: 0.92,
                 curveAmp: 1.0,
                 itemStep: 4300,
                 barrierChance: 0.44,
@@ -80,8 +80,8 @@ class LanesGame {
                 location: "Farellones / Santiago 🏔️",
                 difficultyLabel: "Media",
                 weather: "snow",
-                rivalSpeedScale: 1.015,
-                rivalHeadStart: 0.96,
+                rivalSpeedScale: 1.00,
+                rivalHeadStart: 0.90,
                 curveAmp: 1.1,
                 itemStep: 4000,
                 barrierChance: 0.50,
@@ -105,8 +105,8 @@ class LanesGame {
                 location: "Sur de Chile 🌲",
                 difficultyLabel: "Difícil",
                 weather: "rain",
-                rivalSpeedScale: 1.045,
-                rivalHeadStart: 0.90,
+                rivalSpeedScale: 1.02,
+                rivalHeadStart: 0.88,
                 curveAmp: 1.3,
                 itemStep: 3500,
                 barrierChance: 0.60,
@@ -130,8 +130,8 @@ class LanesGame {
                 location: "Torres del Paine / Magallanes ❄️",
                 difficultyLabel: "Experto",
                 weather: "night",
-                rivalSpeedScale: 1.065,
-                rivalHeadStart: 0.83,
+                rivalSpeedScale: 1.04,
+                rivalHeadStart: 0.85,
                 curveAmp: 1.5,
                 itemStep: 3000,
                 barrierChance: 0.68,
@@ -191,6 +191,9 @@ class LanesGame {
         this.targetSpeed = 245; // Crucero F1 estándar: 245 km/h (= 15 u/frame)
         this.turboTimer = 0;
         this.skidTimer = 0;
+        this.offRoad = false;
+        this.offRoadTimer = 0;
+        this.bumpTimer = 0;
         this.steerInput = 0;
         this.tilt = 0;
 
@@ -228,9 +231,9 @@ class LanesGame {
                 color: '#006F62',
                 number: 14,
                 rider: 'leon',
-                z: 2550 * headScale,
+                z: 1800 * headScale,
                 x: -0.45,
-                speedUnits: 10.65 * spdScale,
+                speedUnits: 13.2 * spdScale,
                 overtaken: false,
                 wobble: 0
             },
@@ -240,9 +243,9 @@ class LanesGame {
                 color: '#FF8000',
                 number: 4,
                 rider: 'conejo',
-                z: 4950 * headScale,
+                z: 3200 * headScale,
                 x: 0.45,
-                speedUnits: 11.25 * spdScale,
+                speedUnits: 13.75 * spdScale,
                 overtaken: false,
                 wobble: 0
             },
@@ -252,9 +255,9 @@ class LanesGame {
                 color: '#00D2BE',
                 number: 44,
                 rider: 'zorro',
-                z: 7050 * headScale,
+                z: 4500 * headScale,
                 x: -0.35,
-                speedUnits: 11.62 * spdScale,
+                speedUnits: 14.15 * spdScale,
                 overtaken: false,
                 wobble: 0
             },
@@ -264,9 +267,9 @@ class LanesGame {
                 color: '#0600EF',
                 number: 33,
                 rider: 'tigre',
-                z: 8460 * headScale,
+                z: 5600 * headScale,
                 x: 0.35,
-                speedUnits: 12.0 * spdScale,
+                speedUnits: 14.55 * spdScale,
                 overtaken: false,
                 wobble: 0
             },
@@ -276,9 +279,9 @@ class LanesGame {
                 color: '#FF1801',
                 number: 16,
                 rider: 'leon',
-                z: 8850 * headScale,
+                z: 6400 * headScale,
                 x: 0.0,
-                speedUnits: 12.20 * spdScale,
+                speedUnits: 14.90 * spdScale,
                 overtaken: false,
                 wobble: 0
             }
@@ -356,6 +359,29 @@ class LanesGame {
                 });
             }
         }
+
+        // Indexación espacial O(1) por segmento para evitar O(N×M) en cada cuadro
+        this.propsBySeg = new Map();
+        this.props.forEach((prop) => {
+            const seg = Math.floor(prop.z / this.segmentLength);
+            let bucket = this.propsBySeg.get(seg);
+            if (!bucket) {
+                bucket = [];
+                this.propsBySeg.set(seg, bucket);
+            }
+            bucket.push(prop);
+        });
+
+        this.itemsBySeg = new Map();
+        this.items.forEach((item) => {
+            const seg = Math.floor(item.z / this.segmentLength);
+            let bucket = this.itemsBySeg.get(seg);
+            if (!bucket) {
+                bucket = [];
+                this.itemsBySeg.set(seg, bucket);
+            }
+            bucket.push(item);
+        });
 
         if (window.soundController) {
             window.soundController.startEngine();
@@ -566,7 +592,8 @@ class LanesGame {
     }
 
     triggerOilSkid() {
-        this.skidTimer = 42; // ~0.7 segundos de frenada al chocar la valla
+        this.skidTimer = 56; // ~0.9 segundos de frenada fuerte al chocar la valla
+        this.speed = Math.min(this.speed, 130);
         this.turboTimer = 0;
         if (window.soundController) {
             window.soundController.playOops();
@@ -617,18 +644,53 @@ class LanesGame {
             return;
         }
 
-        // 2. VELOCIDAD F1 AUMENTADA Y DIRECCIÓN DEL JUGADOR
-        if (this.turboTimer > 0) {
+        // 2. VELOCIDAD F1, PENALIZACIÓN FUERA DE PISTA Y DIRECCIÓN DEL JUGADOR
+        if (this.bumpTimer > 0) this.bumpTimer -= dtFactor;
+
+        this.offRoad = Math.abs(this.playerX) > 0.94;
+        if (this.offRoad) {
+            const prevOffStep = Math.floor(this.offRoadTimer);
+            this.offRoadTimer += dtFactor;
+            const currOffStep = Math.floor(this.offRoadTimer);
+            if (currOffStep > 20 && currOffStep !== prevOffStep && currOffStep % 45 === 0) {
+                this.overtakePopups.push({
+                    text: '🌿 ¡FUERA DE PISTA!',
+                    color: '#FFD600',
+                    y: this.getH() * 0.48,
+                    life: 32
+                });
+            }
+            if (Math.random() < 0.4) {
+                const vmOff = this.getViewportMetrics(this.getW(), this.getH());
+                this.particles.push({
+                    x: this.getW() / 2 + (Math.random() - 0.5) * 44,
+                    y: vmOff.carY + 14,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: -1 - Math.random() * 2.5,
+                    size: 3.5 + Math.random() * 3,
+                    color: '#8D6E63',
+                    life: 16
+                });
+            }
+        } else {
+            this.offRoadTimer = 0;
+        }
+
+        if (this.skidTimer > 0) {
+            this.skidTimer -= dtFactor;
+            this.targetSpeed = 108; // Frenada fuerte al chocar la valla
+        } else if (this.offRoad) {
+            if (this.turboTimer > 0) this.turboTimer -= dtFactor;
+            this.targetSpeed = this.turboTimer > 0 ? 220 : 152; // Frena fuera del asfalto
+        } else if (this.turboTimer > 0) {
             this.turboTimer -= dtFactor;
             this.targetSpeed = 335; // 335 km/h Turbo Red Bull
-        } else if (this.skidTimer > 0) {
-            this.skidTimer -= dtFactor;
-            this.targetSpeed = 135; // 135 km/h en Aceite
         } else {
             this.targetSpeed = 245; // 245 km/h Velocidad estándar F1
         }
 
-        this.speed += (this.targetSpeed - this.speed) * 0.1 * dtFactor;
+        const accelRate = this.offRoad ? 0.14 : 0.10;
+        this.speed += (this.targetSpeed - this.speed) * accelRate * dtFactor;
 
         // A 245 km/h avanza 15 unidades por frame (900 u/s)
         const prevPlayerZ = this.playerZ;
@@ -639,7 +701,7 @@ class LanesGame {
         const prevCarZ = prevPlayerZ + vm.carZOffset;
         const currCarZ = this.playerZ + vm.carZOffset;
 
-        // Paralaje suave del cielo y montañas al recorrer las curvas (sin arrastrar el auto solo)
+        // Paralaje suave del cielo y montañas al recorrer las curvas + leve fuerza centrífuga solo en curvas cerradas
         const curCurve = this.getSegmentCurveInterpolated(currCarZ / this.segmentLength);
         this.skyOffset = (this.skyOffset || 0) + curCurve * (unitsMoved / this.segmentLength) * 3.8;
 
@@ -651,7 +713,11 @@ class LanesGame {
             this.tilt *= Math.pow(0.82, dtFactor);
         }
 
-        this.playerX = Math.max(-0.92, Math.min(0.92, this.playerX));
+        if (Math.abs(curCurve) >= 1.8) {
+            this.playerX -= curCurve * (this.speed / 245) * 0.0023 * dtFactor;
+        }
+
+        this.playerX = Math.max(-1.26, Math.min(1.26, this.playerX));
 
         if (window.soundController) {
             window.soundController.updateEngine(this.speed / 260, true);
@@ -695,6 +761,11 @@ class LanesGame {
 
             if (rival.wobble > 0) rival.wobble -= dtFactor;
 
+            // Permitir que los rivales vuelvan a adelantarte si bajas el ritmo
+            if (rival.overtaken && rival.z > currCarZ + 120) {
+                rival.overtaken = false;
+            }
+
             // Comprobar adelantamiento al pasar la nariz del jugador
             if (!rival.overtaken && currCarZ >= rival.z) {
                 rival.overtaken = true;
@@ -724,16 +795,26 @@ class LanesGame {
                 }
             }
 
-            // Choque amistoso fluido sincronizado con el tamaño visual en pantalla + chispas
+            // Choque con penalización real de velocidad + chispas
             if (Math.abs(rival.z - currCarZ) < 110 && Math.abs(rival.x - this.playerX) < rivalHitThreshold) {
+                if (this.bumpTimer <= 0) {
+                    this.speed = Math.max(125, this.speed - 42);
+                    this.bumpTimer = 24;
+                    if (window.soundController) window.soundController.playOops();
+                    this.overtakePopups.push({
+                        text: '💥 ¡TOQUE!',
+                        color: '#FF5252',
+                        y: this.getH() * 0.44,
+                        life: 36
+                    });
+                }
                 if (rival.wobble <= 0) {
                     rival.wobble = 24;
-                    if (window.soundController) window.soundController.playJump();
                     this.emitSparks(this.getW() / 2 + (rival.x - this.playerX) * vm.rwCar * 0.5, vm.carY - 4, 8, '#FFD700');
                 }
                 const pushDir = this.playerX <= rival.x ? 1 : -1;
                 rival.x = Math.max(-0.82, Math.min(0.82, rival.x + pushDir * 0.032 * dtFactor));
-                this.playerX = Math.max(-0.90, Math.min(0.90, this.playerX - pushDir * 0.018 * dtFactor));
+                this.playerX = Math.max(-1.20, Math.min(1.20, this.playerX - pushDir * 0.018 * dtFactor));
             }
         });
 
@@ -755,25 +836,31 @@ class LanesGame {
             });
         }
 
-        // 5. LLEGADA A LA META
+        // 5. LLEGADA A LA META (Victoria y confeti solo si alcanza el podio 1º-3º)
         if (this.playerZ >= this.trackLength && !this.won) {
             this.won = true;
+            const reachedPodium = this.playerRank <= 3;
             if (window.soundController) {
                 window.soundController.stopEngine();
                 window.soundController.stopRaceMusic16Bit();
-                window.soundController.playWin();
+                if (reachedPodium) window.soundController.playWin();
+                else window.soundController.playOops();
             }
-            const cw = this.getW();
-            for (let i = 0; i < 90; i++) {
-                this.confetti.push({
-                    x: (cw * 0.1) + Math.random() * (cw * 0.8),
-                    y: -Math.random() * 200,
-                    vx: (Math.random() - 0.5) * 5,
-                    vy: 2 + Math.random() * 4,
-                    size: 8 + Math.random() * 8,
-                    color: ['#D52B1E', '#0039A6', '#FFFFFF', '#FFD700', '#00E5FF'][Math.floor(Math.random() * 5)],
-                    rotation: Math.random() * Math.PI
-                });
+            if (reachedPodium) {
+                const cw = this.getW();
+                for (let i = 0; i < 90; i++) {
+                    this.confetti.push({
+                        x: (cw * 0.1) + Math.random() * (cw * 0.8),
+                        y: -Math.random() * 200,
+                        vx: (Math.random() - 0.5) * 5,
+                        vy: 2 + Math.random() * 4,
+                        size: 8 + Math.random() * 8,
+                        color: ['#D52B1E', '#0039A6', '#FFFFFF', '#FFD700', '#00E5FF'][Math.floor(Math.random() * 5)],
+                        rotation: Math.random() * Math.PI
+                    });
+                }
+            } else {
+                this.confetti = [];
             }
         }
 
@@ -886,7 +973,8 @@ class LanesGame {
         const cameraY = this.cameraY + this.getRoadHill(this.playerZ);
         const camOffsetX = this.playerX * this.worldHalfW * 0.65;
 
-        const drawDistance = 100;
+        const isLowPerf = (typeof window !== 'undefined' && window.GAME_PERF_LOW);
+        const drawDistance = isLowPerf ? 56 : 75;
         const baseSeg = Math.floor(cameraZ / this.segmentLength);
 
         const projectedSegments = [];
@@ -1011,19 +1099,24 @@ class LanesGame {
                 };
             };
 
-            // Paisaje chileno, señales de curva Top Gear 2 y carteles laterales
-            this.props.forEach((prop) => {
-                if (prop.z >= segMinZ && prop.z < segMaxZ) {
+            // Paisaje chileno, señales de curva Top Gear 2 y carteles laterales (O(1) por segmento)
+            const segProps = this.propsBySeg ? this.propsBySeg.get(s1.segIndex) : null;
+            if (segProps) {
+                for (let k = 0; k < segProps.length; k++) {
+                    const prop = segProps[k];
                     const p = interpAtZ(prop.z);
-                    if (p.y <= maxClipY + 20 && p.y >= horizonY) {
+                    if (p.scale >= 0.08 && p.y <= maxClipY + 20 && p.y >= horizonY) {
                         this.drawChileanProp(ctx, p.x + prop.x * p.rw, p.y, prop.type, p.scale * vm.objScaleFactor, prop.label);
                     }
                 }
-            });
+            }
 
             // Items en pista (Latas Red Bull / Vallas New Jersey) escalados proporcionalmente al ancho de pista
-            this.items.forEach((item) => {
-                if (!item.hit && item.z >= segMinZ && item.z < segMaxZ) {
+            const segItems = this.itemsBySeg ? this.itemsBySeg.get(s1.segIndex) : null;
+            if (segItems) {
+                for (let k = 0; k < segItems.length; k++) {
+                    const item = segItems[k];
+                    if (item.hit) continue;
                     const p = interpAtZ(item.z);
                     if (p.y <= maxClipY + 20 && p.y >= horizonY) {
                         const ix = p.x + item.x * p.rw;
@@ -1035,7 +1128,7 @@ class LanesGame {
                         }
                     }
                 }
-            });
+            }
 
             // Autos Rivales de F1 (Interpolados cuadro a cuadro, mismo porte que el jugador)
             const playerCarY = vm.carY;
@@ -1093,26 +1186,31 @@ class LanesGame {
             this.drawSpeedLines(ctx, w, h, this.turboTimer > 0);
         }
 
-        // 6.5 CLIMA TOP GEAR 2 (Nieve ligera en Cordillera Vuelta 2-3 / Lluvia en Lagos Vuelta 2-3)
+        // 6.5 CLIMA TOP GEAR 2 (Agrupado en un único path para evitar múltiples draw calls)
         if (this.weatherDrops && !this.won) {
             if (track.weather === 'snow' && this.currentLap >= 2) {
                 ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-                this.weatherDrops.forEach((d) => {
-                    ctx.beginPath();
-                    ctx.arc(d.x * w, d.y * h, 2.5, 0, Math.PI * 2);
-                    ctx.fill();
-                });
+                ctx.beginPath();
+                for (let d = 0; d < this.weatherDrops.length; d++) {
+                    const drop = this.weatherDrops[d];
+                    const sx = drop.x * w;
+                    const sy = drop.y * h;
+                    ctx.moveTo(sx + 2.5, sy);
+                    ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+                }
+                ctx.fill();
             } else if (track.weather === 'rain' && this.currentLap >= 2) {
                 ctx.strokeStyle = 'rgba(180, 235, 255, 0.42)';
                 ctx.lineWidth = 1.5;
-                this.weatherDrops.forEach((d) => {
-                    const rx = d.x * w;
-                    const ry = d.y * h;
-                    ctx.beginPath();
+                ctx.beginPath();
+                for (let d = 0; d < this.weatherDrops.length; d++) {
+                    const drop = this.weatherDrops[d];
+                    const rx = drop.x * w;
+                    const ry = drop.y * h;
                     ctx.moveTo(rx, ry);
                     ctx.lineTo(rx - 5, ry + 14);
-                    ctx.stroke();
-                });
+                }
+                ctx.stroke();
             }
         }
 
@@ -1192,10 +1290,17 @@ class LanesGame {
             skyBottom = '#1C3B70';
         }
 
-        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-        skyGrad.addColorStop(0, skyTop);
-        skyGrad.addColorStop(1, skyBottom);
-        ctx.fillStyle = skyGrad;
+        if (!this._skyGradCache ||
+            this._skyGradCache.w !== w ||
+            this._skyGradCache.h !== horizonY ||
+            this._skyGradCache.top !== skyTop ||
+            this._skyGradCache.bot !== skyBottom) {
+            const grad = ctx.createLinearGradient(0, 0, 0, horizonY);
+            grad.addColorStop(0, skyTop);
+            grad.addColorStop(1, skyBottom);
+            this._skyGradCache = { w, h: horizonY, top: skyTop, bot: skyBottom, grad };
+        }
+        ctx.fillStyle = this._skyGradCache.grad;
         ctx.fillRect(0, 0, w, horizonY);
 
         const skyShift = this.skyOffset || 0;
@@ -1304,9 +1409,11 @@ class LanesGame {
         const halfW = canW / 2;
         const halfH = canH / 2;
 
-        // Resplandor detrás de la lata
-        ctx.shadowColor = '#00E5FF';
-        ctx.shadowBlur = 12;
+        // Resplandor translúcido detrás de la lata (sin shadowBlur para móviles)
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, halfW + 5, halfH + 5, 0, 0, Math.PI * 2);
+        ctx.fill();
 
         // Cuadros icónicos Azul Rey (#0B3B8C) y Plata (#E6EAEE) de Red Bull
         ctx.save();
@@ -1323,17 +1430,11 @@ class LanesGame {
         ctx.fillRect(-halfW, -halfH, halfW, halfH);     // Arriba Izquierda
         ctx.fillRect(0, 0, halfW, halfH);               // Abajo Derecha
 
-        // Brillo vertical cilíndrico en la lata
-        const gloss = ctx.createLinearGradient(-halfW, 0, halfW, 0);
-        gloss.addColorStop(0, 'rgba(0,0,0,0.2)');
-        gloss.addColorStop(0.35, 'rgba(255,255,255,0.4)');
-        gloss.addColorStop(0.7, 'rgba(255,255,255,0.05)');
-        gloss.addColorStop(1, 'rgba(0,0,0,0.25)');
-        ctx.fillStyle = gloss;
-        ctx.fillRect(-halfW, -halfH, canW, canH);
+        // Brillo vertical ligero en la lata
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.fillRect(-halfW + 3, -halfH, 7, canH);
 
         ctx.restore();
-        ctx.shadowBlur = 0;
 
         // Borde metálico superior e inferior de la lata
         ctx.fillStyle = '#B0BEC5';
@@ -1425,13 +1526,8 @@ class LanesGame {
         ctx.closePath();
         ctx.fill();
 
-        // Cuerpo principal trapezoidal de la valla naranja
-        const bodyGrad = ctx.createLinearGradient(-34, -40, 34, 0);
-        bodyGrad.addColorStop(0, '#FF6D1A');
-        bodyGrad.addColorStop(0.5, '#FF5500');
-        bodyGrad.addColorStop(1, '#E64A00');
-
-        ctx.fillStyle = bodyGrad;
+        // Cuerpo principal trapezoidal de la valla naranja (sólido + reflejo ligero)
+        ctx.fillStyle = '#FF5A00';
         ctx.beginPath();
         ctx.moveTo(-30, -40);
         ctx.lineTo(30, -40);
@@ -1440,6 +1536,15 @@ class LanesGame {
         ctx.lineTo(20, 0); ctx.lineTo(18, -5); ctx.lineTo(6, -5); ctx.lineTo(4, 0);
         ctx.lineTo(-4, 0); ctx.lineTo(-6, -5); ctx.lineTo(-18, -5); ctx.lineTo(-20, 0);
         ctx.lineTo(-36, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(-26, -38);
+        ctx.lineTo(0, -38);
+        ctx.lineTo(-4, -8);
+        ctx.lineTo(-30, -8);
         ctx.closePath();
         ctx.fill();
 
@@ -1651,7 +1756,8 @@ class LanesGame {
         // Proyectar exactamente en la profundidad visual playerCarZ (evita desfase lateral en bordes de iPhone)
         const proj = this.project(playerWorldX, this.getRoadHill(this.playerZ), playerCarZ, camOffsetX, cameraY, cameraZ, horizonY, w, h);
         const carX = proj ? proj.x : w / 2;
-        const carY = vm.carY;
+        const rumbleY = (this.offRoad && !this.won) ? (Math.random() - 0.5) * 3.0 : 0;
+        const carY = vm.carY + rumbleY;
         const carScale = vm.carScale;
 
         const hasTurbo = this.turboTimer > 0;
@@ -1676,44 +1782,30 @@ class LanesGame {
     }
 
     drawSpeedLines(ctx, w, h, isTurbo = false) {
-        // Ráfagas radiales reales de velocidad desde el punto de fuga (evita efecto de lluvia vertical)
+        // Ráfagas radiales agrupadas en un solo trazo (sin gradientes ni múltiples draw calls)
         const vx = w / 2;
         const vy = h * 0.40;
         const maxR = Math.hypot(w * 0.65, h * 0.65);
-        const count = isTurbo ? 20 : 8;
+        const low = (typeof window !== 'undefined' && window.GAME_PERF_LOW);
+        const count = isTurbo ? (low ? 10 : 16) : (low ? 4 : 6);
 
         ctx.save();
         ctx.lineCap = 'round';
+        ctx.strokeStyle = isTurbo ? 'rgba(0, 229, 255, 0.45)' : 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = isTurbo ? 2.6 : 1.5;
+        ctx.beginPath();
         for (let i = 0; i < count; i++) {
-            // Solo en los flancos laterales/esquinas inferiores y superiores para no cruzar el centro
             const isLeft = (i % 2) === 0;
-            const spread = (Math.random() - 0.35) * 1.15; // evita el eje vertical puro
+            const spread = (Math.random() - 0.35) * 1.15;
             const angle = isLeft ? (Math.PI - spread) : spread;
             const rInner = Math.min(w, h) * (isTurbo ? 0.34 : 0.42) + Math.random() * (maxR * 0.28);
             const streakLen = isTurbo ? (55 + Math.random() * 80) : (28 + Math.random() * 42);
             const rOuter = rInner + streakLen;
 
-            const x1 = vx + Math.cos(angle) * rInner;
-            const y1 = vy + Math.sin(angle) * rInner;
-            const x2 = vx + Math.cos(angle) * rOuter;
-            const y2 = vy + Math.sin(angle) * rOuter;
-
-            const grad = ctx.createLinearGradient(x1, y1, x2, y2);
-            if (isTurbo) {
-                grad.addColorStop(0, 'rgba(0, 229, 255, 0)');
-                grad.addColorStop(1, 'rgba(0, 229, 255, 0.55)');
-            } else {
-                grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-                grad.addColorStop(1, 'rgba(255, 255, 255, 0.24)');
-            }
-
-            ctx.strokeStyle = grad;
-            ctx.lineWidth = isTurbo ? 2.8 : 1.6;
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.stroke();
+            ctx.moveTo(vx + Math.cos(angle) * rInner, vy + Math.sin(angle) * rInner);
+            ctx.lineTo(vx + Math.cos(angle) * rOuter, vy + Math.sin(angle) * rOuter);
         }
+        ctx.stroke();
         ctx.restore();
     }
 
@@ -1739,17 +1831,17 @@ class LanesGame {
             const ly = sy + 45;
             const active = isGreen || (i < lightsLit);
 
+            if (active) {
+                ctx.fillStyle = isGreen ? 'rgba(0, 230, 118, 0.30)' : 'rgba(255, 23, 68, 0.30)';
+                ctx.beginPath();
+                ctx.arc(lx, ly, 33, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
             ctx.fillStyle = isGreen ? (active ? '#00E676' : '#1B5E20') : (active ? '#FF1744' : '#550000');
             ctx.beginPath();
             ctx.arc(lx, ly, 26, 0, Math.PI * 2);
             ctx.fill();
-
-            if (active) {
-                ctx.shadowColor = isGreen ? '#00E676' : '#FF1744';
-                ctx.shadowBlur = 18;
-                ctx.fill();
-                ctx.shadowBlur = 0;
-            }
         }
     }
 
@@ -1783,12 +1875,17 @@ class LanesGame {
 
         const progress = Math.min(1, Math.max(0, this.playerZ / this.trackLength));
         if (progress > 0.02) {
-            const progGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
-            progGrad.addColorStop(0, '#00E5FF');
-            progGrad.addColorStop(0.7, '#FFD700');
-            progGrad.addColorStop(1, '#00E676');
+            if (!this._progGradCache ||
+                this._progGradCache.x !== barX ||
+                this._progGradCache.w !== barW) {
+                const progGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+                progGrad.addColorStop(0, '#00E5FF');
+                progGrad.addColorStop(0.7, '#FFD700');
+                progGrad.addColorStop(1, '#00E676');
+                this._progGradCache = { x: barX, w: barW, grad: progGrad };
+            }
 
-            ctx.fillStyle = progGrad;
+            ctx.fillStyle = this._progGradCache.grad;
             ctx.beginPath();
             ctx.roundRect(barX + 2, barY + 2, (barW - 4) * progress, barH - 4, (barH - 4) / 2);
             ctx.fill();
@@ -1910,16 +2007,103 @@ class LanesGame {
         const mapX = w - mapW - (isMobile ? 12 : 14);
         const mapY = pillY + pillH + (isMobile ? 8 : 10);
 
+        // Área interna donde se dibuja el trazado
+        const padX = isMobile ? 14 : 18;
+        const padTop = 20;
+        const padBot = (isMobile ? 10 : 12) + extraStreetH;
+        const innerW = mapW - padX * 2;
+        const innerH = mapH - padTop - padBot;
+        const boxSize = Math.min(innerW, innerH);
+        const relOx = (mapW - boxSize) / 2;
+        const relOy = padTop + (innerH - boxSize) / 2;
+        const ox = mapX + relOx;
+        const oy = mapY + relOy;
+
+        const toMapXY = (nx, ny) => ({
+            x: ox + nx * boxSize,
+            y: oy + ny * boxSize
+        });
+
+        const cacheKey = `${track.id}_${mapW}_${mapH}`;
+        const canOffscreen = (typeof document !== 'undefined' && typeof document.createElement === 'function');
+
+        const drawStaticMinimap = (targetCtx, baseX, baseY) => {
+            targetCtx.fillStyle = 'rgba(12, 16, 24, 0.80)';
+            targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+            targetCtx.lineWidth = 2;
+            targetCtx.beginPath();
+            targetCtx.roundRect(baseX + 1, baseY + 1, mapW - 2, mapH - 2, 15);
+            targetCtx.fill();
+            targetCtx.stroke();
+
+            const pts = circuit.points;
+            const buildPath = () => {
+                targetCtx.beginPath();
+                for (let idx = 0; idx < pts.length; idx++) {
+                    const p = pts[idx];
+                    const mx = baseX + relOx + p.nx * boxSize;
+                    const my = baseY + relOy + p.ny * boxSize;
+                    if (idx === 0) targetCtx.moveTo(mx, my);
+                    else targetCtx.lineTo(mx, my);
+                }
+                targetCtx.closePath();
+            };
+
+            targetCtx.lineJoin = 'round';
+            targetCtx.lineCap = 'round';
+
+            buildPath();
+            targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            targetCtx.lineWidth = isMobile ? 5.5 : 7;
+            targetCtx.stroke();
+
+            buildPath();
+            targetCtx.strokeStyle = '#252B36';
+            targetCtx.lineWidth = isMobile ? 3.5 : 4.5;
+            targetCtx.stroke();
+
+            // Línea de Meta / Largada perpendicular en el punto 0
+            const start = this.getCircuitPoint(track, 0);
+            const sx = baseX + relOx + start.nx * boxSize;
+            const sy = baseY + relOy + start.ny * boxSize;
+            const nx = -start.ty;
+            const ny = start.tx;
+            const tickLen = isMobile ? 5.5 : 7;
+            targetCtx.strokeStyle = '#FF1744';
+            targetCtx.lineWidth = 3;
+            targetCtx.beginPath();
+            targetCtx.moveTo(sx - nx * tickLen, sy - ny * tickLen);
+            targetCtx.lineTo(sx + nx * tickLen, sy + ny * tickLen);
+            targetCtx.stroke();
+            targetCtx.strokeStyle = '#FFFFFF';
+            targetCtx.lineWidth = 1.5;
+            targetCtx.beginPath();
+            targetCtx.moveTo(sx - nx * (tickLen * 0.5), sy - ny * (tickLen * 0.5));
+            targetCtx.lineTo(sx + nx * (tickLen * 0.5), sy + ny * (tickLen * 0.5));
+            targetCtx.stroke();
+        };
+
         ctx.save();
 
-        // Tarjeta telemetría del circuito
-        ctx.fillStyle = 'rgba(12, 16, 24, 0.80)';
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(mapX, mapY, mapW, mapH, 16);
-        ctx.fill();
-        ctx.stroke();
+        if (canOffscreen) {
+            if (!this._minimapCache || this._minimapCache.key !== cacheKey) {
+                const offCanvas = document.createElement('canvas');
+                offCanvas.width = mapW;
+                offCanvas.height = mapH;
+                const offCtx = offCanvas.getContext('2d');
+                if (offCtx) {
+                    drawStaticMinimap(offCtx, 0, 0);
+                    this._minimapCache = { key: cacheKey, canvas: offCanvas };
+                }
+            }
+            if (this._minimapCache && this._minimapCache.key === cacheKey) {
+                ctx.drawImage(this._minimapCache.canvas, mapX, mapY);
+            } else {
+                drawStaticMinimap(ctx, mapX, mapY);
+            }
+        } else {
+            drawStaticMinimap(ctx, mapX, mapY);
+        }
 
         // Encabezado compacto
         ctx.font = isMobile ? 'italic 900 9px "Exo 2", sans-serif' : 'italic 900 10.5px "Exo 2", sans-serif';
@@ -1937,65 +2121,6 @@ class LanesGame {
             ctx.font = isMobile ? '700 8.5px "Titillium Web", sans-serif' : '700 10px "Titillium Web", sans-serif';
             ctx.fillText(`📍 ${streetLabel}`, mapX + mapW / 2, mapY + mapH - 5, mapW - 12);
         }
-
-        // Área interna donde se dibuja el trazado
-        const padX = isMobile ? 14 : 18;
-        const padTop = 20;
-        const padBot = (isMobile ? 10 : 12) + extraStreetH;
-        const innerW = mapW - padX * 2;
-        const innerH = mapH - padTop - padBot;
-        const boxSize = Math.min(innerW, innerH);
-        const ox = mapX + (mapW - boxSize) / 2;
-        const oy = mapY + padTop + (innerH - boxSize) / 2;
-
-        const toMapXY = (nx, ny) => ({
-            x: ox + nx * boxSize,
-            y: oy + ny * boxSize
-        });
-
-        // Trazar circuito cerrado (borde blanco + asfalto oscuro + línea media)
-        const pts = circuit.points;
-        const buildPath = () => {
-            ctx.beginPath();
-            pts.forEach((p, idx) => {
-                const mp = toMapXY(p.nx, p.ny);
-                if (idx === 0) ctx.moveTo(mp.x, mp.y);
-                else ctx.lineTo(mp.x, mp.y);
-            });
-            ctx.closePath();
-        };
-
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-
-        buildPath();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = isMobile ? 5.5 : 7;
-        ctx.stroke();
-
-        buildPath();
-        ctx.strokeStyle = '#252B36';
-        ctx.lineWidth = isMobile ? 3.5 : 4.5;
-        ctx.stroke();
-
-        // Línea de Meta / Largada perpendicular en el punto 0
-        const start = this.getCircuitPoint(track, 0);
-        const sp = toMapXY(start.nx, start.ny);
-        const nx = -start.ty;
-        const ny = start.tx;
-        const tickLen = isMobile ? 5.5 : 7;
-        ctx.strokeStyle = '#FF1744';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(sp.x - nx * tickLen, sp.y - ny * tickLen);
-        ctx.lineTo(sp.x + nx * tickLen, sp.y + ny * tickLen);
-        ctx.stroke();
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(sp.x - nx * (tickLen * 0.5), sp.y - ny * (tickLen * 0.5));
-        ctx.lineTo(sp.x + nx * (tickLen * 0.5), sp.y + ny * (tickLen * 0.5));
-        ctx.stroke();
 
         // Corredores rivales en vivo sobre el circuito
         this.rivals.forEach((rival) => {
