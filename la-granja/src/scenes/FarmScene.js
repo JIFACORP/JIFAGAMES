@@ -33,6 +33,18 @@ export class FarmScene extends Phaser.Scene {
   }
 
   create() {
+    let chosen = 'joaquin';
+    try {
+      const urlPlayer = new URLSearchParams(window.location.search).get('player');
+      const saved = window.localStorage ? window.localStorage.getItem('jifa_selected_rider') : null;
+      const candidate = urlPlayer || saved;
+      if (candidate === 'ignacio' || candidate === 'joaquin') chosen = candidate;
+    } catch (_) {}
+    this.playerKey = chosen;
+    if (typeof document !== 'undefined' && this.playerKey === 'ignacio') {
+      document.title = 'La Granja de Ignacio';
+    }
+
     this.state = SaveManager.load();
     this.isTransitioning = false;
     this.joystickVector = { x: 0, y: 0 };
@@ -229,7 +241,7 @@ export class FarmScene extends Phaser.Scene {
     const startY = this.state.playerPos ? this.state.playerPos.y : 340;
 
     this.playerShadow = this.add.image(startX, startY + 26, 'shadow-soft').setDepth(startY - 1);
-    this.player = this.add.image(startX, startY, 'joaquin-down-0').setDepth(startY + 24);
+    this.player = this.add.image(startX, startY, `${this.playerKey}-down-0`).setDepth(startY + 24);
 
     // Objeto que Joaquín lleva sobre la cabeza
     this.carriedSprite = this.add
@@ -419,12 +431,12 @@ export class FarmScene extends Phaser.Scene {
         this.walkTimer = 0;
         this.walkFrame = this.walkFrame === 0 ? 1 : 0;
       }
-      this.player.setTexture(`joaquin-${this.facing}-${this.walkFrame}`);
+      this.player.setTexture(`${this.playerKey}-${this.facing}-${this.walkFrame}`);
     } else {
       this.walkTimer = 0;
       if (this.walkFrame !== 0) {
         this.walkFrame = 0;
-        this.player.setTexture(`joaquin-${this.facing}-0`);
+        this.player.setTexture(`${this.playerKey}-${this.facing}-0`);
       }
     }
 

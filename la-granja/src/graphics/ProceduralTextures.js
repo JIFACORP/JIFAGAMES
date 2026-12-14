@@ -713,58 +713,83 @@ function generateJoaquinSprites(scene) {
         fillRoundRect(ctx, 34, 62 + footR * 0.6, 12, 9, 4, '#6D4325', '#3D2210', 2);
       }
 
-      // Cuerpo con overol azul + camisa cálida roja (estilo Joaquín)
-      fillRoundRect(ctx, 17, 40 + bob, 30, 24, 9, '#E24A42', '#612A1E', 2.6);
-      fillRoundRect(ctx, 19, 48 + bob, 26, 16, 7, '#4B7FB5', '#27496E', 2.4);
+      // Pantalón azul + suéter rojo tejido estilo "Mi Pobre Angelito"
+      fillRoundRect(ctx, 19, 51 + bob, 26, 14, 6, '#4B7FB5', '#27496E', 2.4);
+      fillRoundRect(ctx, 17, 39 + bob, 30, 17, 8, '#D32F2F', '#7F1D1D', 2.4);
+      ctx.fillStyle = '#B71C1C';
+      ctx.fillRect(19, 45 + bob, 26, 2.5);
+      ctx.fillRect(19, 50 + bob, 26, 2.5);
 
       if (dir === 'down') {
-        // Tirantes y botones del overol
-        fillRoundRect(ctx, 22, 42 + bob, 5, 9, 2, '#4B7FB5');
-        fillRoundRect(ctx, 37, 42 + bob, 5, 9, 2, '#4B7FB5');
-        drawCircle(ctx, 24.5, 50 + bob, 2, '#FFE066');
-        drawCircle(ctx, 39.5, 50 + bob, 2, '#FFE066');
+        // Cuello blanco de camisa asomando sobre el suéter rojo
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#7F1D1D';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(23, 39 + bob);
+        ctx.lineTo(41, 39 + bob);
+        ctx.lineTo(36, 45 + bob);
+        ctx.lineTo(32, 42 + bob);
+        ctx.lineTo(28, 45 + bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (dir === 'side') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(31, 39 + bob);
+        ctx.lineTo(41, 39 + bob);
+        ctx.lineTo(37, 45 + bob);
+        ctx.closePath();
+        ctx.fill();
       }
 
-      // Brazos
+      // Brazos con mangas del suéter rojo y manitos
       const armSwing = step === 1 ? 2.5 : -1.5;
       if (dir === 'side') {
-        fillRoundRect(ctx, 27 + armSwing, 42 + bob, 11, 14, 5, '#F2C7A2', '#7A4F33', 2.2);
+        fillRoundRect(ctx, 27 + armSwing, 41 + bob, 11, 10, 4, '#D32F2F', '#7F1D1D', 2.0);
+        fillRoundRect(ctx, 28 + armSwing, 49 + bob, 9, 7, 4, '#F2C7A2', '#7A4F33', 2.0);
       } else {
-        fillRoundRect(ctx, 10, 42 + bob + armSwing * 0.5, 9, 14, 4.5, '#F2C7A2', '#7A4F33', 2.2);
-        fillRoundRect(ctx, 45, 42 + bob - armSwing * 0.5, 9, 14, 4.5, '#F2C7A2', '#7A4F33', 2.2);
+        fillRoundRect(ctx, 10, 41 + bob + armSwing * 0.5, 9, 10, 4, '#D32F2F', '#7F1D1D', 2.0);
+        fillRoundRect(ctx, 10.5, 49 + bob + armSwing * 0.5, 8, 7, 4, '#F2C7A2', '#7A4F33', 2.0);
+        fillRoundRect(ctx, 45, 41 + bob - armSwing * 0.5, 9, 10, 4, '#D32F2F', '#7F1D1D', 2.0);
+        fillRoundRect(ctx, 45.5, 49 + bob - armSwing * 0.5, 8, 7, 4, '#F2C7A2', '#7A4F33', 2.0);
       }
 
       // Cabeza grande tierna estilo chibi
       fillRoundRect(ctx, 14, 11 + bob, 36, 32, 15, '#F4CBA6', '#7A4F33', 2.8);
 
-      // Cabello castaño
-      ctx.fillStyle = '#5D4037';
-      ctx.strokeStyle = '#3B261F';
-      ctx.lineWidth = 2.4;
+      // Melena castaña dorada esponjosa y despeinada (sin boina, estilo "Mi Pobre Angelito")
       if (dir === 'up') {
-        fillRoundRect(ctx, 14, 11 + bob, 36, 29, 14, '#5D4037', '#3B261F', 2.6);
+        fillRoundRect(ctx, 13, 9 + bob, 38, 30, 14, '#C68B49', '#8C5826', 2.4);
+        drawCircle(ctx, 23, 12 + bob, 7, '#C68B49');
+        drawCircle(ctx, 36, 11 + bob, 7.5, '#C68B49');
+        drawCircle(ctx, 30, 14 + bob, 8, '#E0AC69');
       } else if (dir === 'side') {
-        fillRoundRect(ctx, 14, 10 + bob, 28, 16, 10, '#5D4037', '#3B261F', 2.2);
+        fillRoundRect(ctx, 13, 9 + bob, 32, 15, 9, '#C68B49', '#8C5826', 2.2);
+        fillRoundRect(ctx, 13, 15 + bob, 11, 14, 5, '#C68B49', '#8C5826', 2.0);
+        // Flequillo despeinado al frente
+        ctx.fillStyle = '#E0AC69';
+        ctx.beginPath();
+        ctx.moveTo(27, 10 + bob);
+        ctx.quadraticCurveTo(42, 10 + bob, 47, 20 + bob);
+        ctx.quadraticCurveTo(37, 19 + bob, 28, 17 + bob);
+        ctx.closePath();
+        ctx.fill();
       } else {
-        fillRoundRect(ctx, 14, 10 + bob, 36, 13, 8, '#5D4037', '#3B261F', 2.2);
+        fillRoundRect(ctx, 13, 8 + bob, 38, 14, 9, '#C68B49', '#8C5826', 2.2);
+        // Mechones despeinados con flequillo lateral suave
+        drawCircle(ctx, 22, 11 + bob, 5.5, '#C68B49');
+        drawCircle(ctx, 33, 10 + bob, 6, '#C68B49');
+        drawCircle(ctx, 43, 12 + bob, 5, '#C68B49');
+        ctx.fillStyle = '#E0AC69';
+        ctx.beginPath();
+        ctx.moveTo(19, 13 + bob);
+        ctx.quadraticCurveTo(30, 9 + bob, 44, 16 + bob);
+        ctx.quadraticCurveTo(36, 21 + bob, 27, 18 + bob);
+        ctx.quadraticCurveTo(22, 20 + bob, 19, 13 + bob);
+        ctx.fill();
       }
-
-      // Boina icónica de Joaquín
-      ctx.save();
-      ctx.translate(32, 12 + bob);
-      ctx.rotate(dir === 'side' ? -0.1 : -0.15);
-      ctx.fillStyle = '#22242A';
-      ctx.strokeStyle = '#111216';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 21, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#3B3E47';
-      ctx.beginPath();
-      ctx.ellipse(-4, -2, 8, 2.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
 
       // Carita
       if (dir === 'down') {
@@ -775,7 +800,7 @@ function generateJoaquinSprites(scene) {
         // Mejillas rosadas
         drawCircle(ctx, 20, 34 + bob, 3.4, 'rgba(255, 138, 138, 0.55)');
         drawCircle(ctx, 44, 34 + bob, 3.4, 'rgba(255, 138, 138, 0.55)');
-        // Sonrisa
+        // Sonrisa alegre
         ctx.strokeStyle = '#7A4932';
         ctx.lineWidth = 2.2;
         ctx.lineCap = 'round';
@@ -796,9 +821,99 @@ function generateJoaquinSprites(scene) {
     });
   };
 
+  const drawIgnacio = (dir, step) => {
+    makeTex(scene, `ignacio-${dir}-${step}`, 64, 78, (ctx) => {
+      const bob = step === 1 ? -2.5 : 0;
+      const footL = step === 1 ? 3 : -2;
+      const footR = step === 1 ? -3 : 2;
+
+      // Zapatillas oscuras
+      if (dir === 'side') {
+        fillRoundRect(ctx, 22 + footL, 62, 13, 9, 4, '#2B3A4A', '#111827', 2);
+        fillRoundRect(ctx, 30 + footR, 62, 13, 9, 4, '#2B3A4A', '#111827', 2);
+      } else {
+        fillRoundRect(ctx, 18, 62 + footL * 0.6, 12, 9, 4, '#2B3A4A', '#111827', 2);
+        fillRoundRect(ctx, 34, 62 + footR * 0.6, 12, 9, 4, '#2B3A4A', '#111827', 2);
+      }
+
+      // Pantalón oscuro + chaqueta amarilla con capucha estilo Funko Pop Ignacio
+      fillRoundRect(ctx, 19, 51 + bob, 26, 14, 6, '#2B3A4A', '#111827', 2.4);
+      fillRoundRect(ctx, 17, 39 + bob, 30, 17, 8, '#F5A623', '#9A5B00', 2.4);
+      // Cuello de capucha naranja/dorado
+      fillRoundRect(ctx, 21, 37 + bob, 22, 7, 4, '#D98200', '#9A5B00', 1.8);
+
+      // Brazos chaqueta amarilla y manitos
+      const armSwing = step === 1 ? 2.5 : -1.5;
+      if (dir === 'side') {
+        fillRoundRect(ctx, 27 + armSwing, 41 + bob, 11, 10, 4, '#F5A623', '#9A5B00', 2.0);
+        fillRoundRect(ctx, 28 + armSwing, 49 + bob, 9, 7, 4, '#F2C7A2', '#7A4F33', 2.0);
+      } else {
+        fillRoundRect(ctx, 10, 41 + bob + armSwing * 0.5, 9, 10, 4, '#F5A623', '#9A5B00', 2.0);
+        fillRoundRect(ctx, 10.5, 49 + bob + armSwing * 0.5, 8, 7, 4, '#F2C7A2', '#7A4F33', 2.0);
+        fillRoundRect(ctx, 45, 41 + bob - armSwing * 0.5, 9, 10, 4, '#F5A623', '#9A5B00', 2.0);
+        fillRoundRect(ctx, 45.5, 49 + bob - armSwing * 0.5, 8, 7, 4, '#F2C7A2', '#7A4F33', 2.0);
+      }
+
+      // Cabeza grande estilo Funko/chibi
+      fillRoundRect(ctx, 14, 11 + bob, 36, 32, 15, '#F4CBA6', '#7A4F33', 2.8);
+
+      // Cabello corto oscuro
+      if (dir === 'up') {
+        fillRoundRect(ctx, 14, 10 + bob, 36, 29, 14, '#2B211E', '#181210', 2.4);
+      } else if (dir === 'side') {
+        fillRoundRect(ctx, 14, 9 + bob, 31, 14, 9, '#2B211E', '#181210', 2.2);
+      } else {
+        fillRoundRect(ctx, 14, 9 + bob, 36, 13, 8, '#2B211E', '#181210', 2.2);
+      }
+
+      // Lentes de sol sobre la cabeza
+      if (dir === 'side') {
+        fillRoundRect(ctx, 24, 5 + bob, 20, 6, 2.5, '#181818', '#000000', 1.4);
+        ctx.fillStyle = '#546E7A';
+        ctx.fillRect(34, 6.5 + bob, 8, 3);
+      } else {
+        fillRoundRect(ctx, 18, 5 + bob, 28, 6, 2.5, '#181818', '#000000', 1.4);
+        ctx.fillStyle = '#546E7A';
+        ctx.fillRect(20, 6.5 + bob, 10, 3);
+        ctx.fillRect(34, 6.5 + bob, 10, 3);
+      }
+
+      // Carita con barba sutil
+      if (dir === 'down') {
+        ctx.fillStyle = 'rgba(60, 45, 38, 0.25)';
+        drawRoundedRectPath(ctx, 18, 31 + bob, 28, 10, 5);
+        ctx.fill();
+        drawCircle(ctx, 24, 28 + bob, 3.3, '#1E1A18');
+        drawCircle(ctx, 40, 28 + bob, 3.3, '#1E1A18');
+        drawCircle(ctx, 25, 26.8 + bob, 1.1, '#FFFFFF');
+        drawCircle(ctx, 41, 26.8 + bob, 1.1, '#FFFFFF');
+        ctx.strokeStyle = '#7A4932';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(32, 33 + bob, 4.5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+      } else if (dir === 'side') {
+        ctx.fillStyle = 'rgba(60, 45, 38, 0.25)';
+        drawRoundedRectPath(ctx, 28, 31 + bob, 18, 10, 5);
+        ctx.fill();
+        drawCircle(ctx, 39, 28 + bob, 3.3, '#1E1A18');
+        drawCircle(ctx, 40, 26.8 + bob, 1.1, '#FFFFFF');
+        ctx.strokeStyle = '#7A4932';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(39, 34 + bob, 4, 0.1, 1.3);
+        ctx.stroke();
+      }
+    });
+  };
+
   ['down', 'up', 'side'].forEach((dir) => {
     drawJoaquin(dir, 0);
     drawJoaquin(dir, 1);
+    drawIgnacio(dir, 0);
+    drawIgnacio(dir, 1);
   });
 }
 

@@ -125,12 +125,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 4. Selección de Personajes y Colores
+    try {
+        const savedRider = localStorage.getItem('jifa_selected_rider');
+        if (savedRider === 'joaquin' || savedRider === 'ignacio') {
+            GAME_CONFIG.selectedRider = savedRider;
+            document.querySelectorAll('.rider-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.rider === savedRider);
+            });
+        }
+    } catch (_) {}
+
     ridersContainer.addEventListener('click', (e) => {
         const btn = e.target.closest('.rider-btn');
         if (!btn) return;
         document.querySelectorAll('.rider-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         GAME_CONFIG.selectedRider = btn.dataset.rider;
+        try {
+            localStorage.setItem('jifa_selected_rider', GAME_CONFIG.selectedRider);
+        } catch (_) {}
 
         if (window.soundController) {
             window.soundController.playJump();
@@ -173,7 +186,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (window.soundController) {
                 window.soundController.stopBgMusic();
             }
-            window.location.href = './granja/';
+            const rider = encodeURIComponent(GAME_CONFIG.selectedRider || 'joaquin');
+            window.location.href = `./granja/?player=${rider}`;
         });
     }
 
