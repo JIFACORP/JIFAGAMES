@@ -1,0 +1,19 @@
+{
+  "name": "La Granja de Joaquín",
+  "short_name": "Granja Joaquín",
+  "description": "Juego RPG acogedor en 2D para niños pequeños.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#7BB661",
+  "theme_color": "#6BBF59",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

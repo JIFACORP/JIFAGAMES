@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8FD8FF"/>
+      <stop offset="100%" stop-color="#DDF6E8"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8BD36D"/>
+      <stop offset="100%" stop-color="#69B34C"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fondo redondeado -->
+  <rect width="512" height="512" rx="112" fill="url(#sky)"/>
+
+  <!-- Sol cálido -->
+  <circle cx="395" cy="115" r="52" fill="#FFE066"/>
+  <circle cx="395" cy="115" r="38" fill="#FFD13B"/>
+
+  <!-- Nubes esponjosas -->
+  <g fill="#FFFFFF" opacity="0.92">
+    <circle cx="115" cy="108" r="32"/>
+    <circle cx="152" cy="98" r="38"/>
+    <circle cx="192" cy="112" r="28"/>
+    <rect x="92" y="108" width="124" height="32" rx="16"/>
+  </g>
+
+  <!-- Colina de pasto -->
+  <path d="M0 320 Q256 260 512 320 L512 512 L0 512 Z" fill="url(#grass)"/>
+
+  <!-- Cabaña acogedora -->
+  <rect x="115" y="218" width="175" height="145" rx="22" fill="#FFF2D6" stroke="#7A5134" stroke-width="10"/>
+  <!-- Chimenea -->
+  <rect x="235" y="128" width="32" height="58" rx="8" fill="#D97458" stroke="#7A5134" stroke-width="8"/>
+  <!-- Techo -->
+  <path d="M88 232 L202 132 Q208 126 214 132 L318 232 Z" fill="#E67E56" stroke="#7A5134" stroke-width="10" stroke-linejoin="round"/>
+  <!-- Puerta -->
+  <rect x="176" y="272" width="52" height="90" rx="26" fill="#A46B3E" stroke="#7A5134" stroke-width="8"/>
+  <circle cx="214" cy="318" r="5" fill="#FFD966"/>
+  <!-- Ventana -->
+  <rect x="132" y="252" width="32" height="32" rx="8" fill="#9EE6FF" stroke="#7A5134" stroke-width="6"/>
+
+  <!-- Parcela y brote gigante alegre -->
+  <rect x="305" y="348" width="132" height="72" rx="26" fill="#8C593B" stroke="#5E3A24" stroke-width="8"/>
+  <path d="M371 372 L371 268" stroke="#4F9D45" stroke-width="14" stroke-linecap="round"/>
+  <ellipse cx="341" cy="296" rx="34" ry="20" transform="rotate(-28 341 296)" fill="#7AD957" stroke="#3D7F35" stroke-width="7"/>
+  <ellipse cx="401" cy="296" rx="34" ry="20" transform="rotate(28 401 296)" fill="#91E86B" stroke="#3D7F35" stroke-width="7"/>
+
+  <!-- Girasol / flor sonriente -->
+  <circle cx="371" cy="240" r="28" fill="#FFD43B" stroke="#D9821E" stroke-width="7"/>
+  <circle cx="371" cy="240" r="14" fill="#8C522B"/>
+
+  <!-- Borde sutil interior -->
+  <rect x="8" y="8" width="496" height="496" rx="106" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="8"/>
+</svg>

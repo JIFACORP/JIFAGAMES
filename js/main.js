@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const cardHills = document.getElementById('card-hills');
     const cardLanes = document.getElementById('card-lanes');
+    const cardFarm = document.getElementById('card-farm');
 
     const ridersContainer = document.getElementById('riders-container');
     const colorsContainer = document.getElementById('colors-container');
@@ -167,6 +168,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // 5. Botones de Menú y Acciones
     cardHills.addEventListener('click', () => showScreen('hills'));
     cardLanes.addEventListener('click', () => showScreen('lanes'));
+    if (cardFarm) {
+        cardFarm.addEventListener('click', () => {
+            if (window.soundController) {
+                window.soundController.stopBgMusic();
+            }
+            window.location.href = './granja/';
+        });
+    }
 
     btnHome.addEventListener('click', () => showScreen('menu'));
 

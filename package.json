@@ -1,0 +1,18 @@
+{
+  "name": "la-granja-de-joaquin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "La Granja de Joaquín - Juego cozy RPG 2D en Phaser 3 integrado en JIFAGAMES",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "phaser": "^3.88.2"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5"
+  }
+}
