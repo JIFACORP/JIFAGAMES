@@ -31,7 +31,53 @@ class HillsGame {
     }
 
     resetGame() {
-        const startY = this.getGroundHeight(200) - 30;
+        this.levelLength = 3800 + (this.level - 1) * 700; // L1: 3800, L2: 4500, L3: 5200
+        this.lives = 3;
+        this.maxLives = 3;
+        this.gameOver = false;
+        this.safeX = 200;
+        this.airRotation = 0;
+        this.popups = [];
+
+        // Definir huecos / precipicios saltables según el nivel
+        this.gaps = [];
+        if (this.level === 1) {
+            this.gaps = [
+                { start: 1080, end: 1235 },
+                { start: 2380, end: 2555 }
+            ];
+        } else if (this.level === 2) {
+            this.gaps = [
+                { start: 980, end: 1165 },
+                { start: 2150, end: 2350 },
+                { start: 3320, end: 3530 }
+            ];
+        } else {
+            this.gaps = [
+                { start: 920, end: 1125 },
+                { start: 1960, end: 2180 },
+                { start: 3020, end: 3255 },
+                { start: 4050, end: 4290 }
+            ];
+        }
+
+        // Obstáculos sobre la pista (rocas / troncos) que obligan a saltar
+        this.obstacles = [];
+        const obsSpots = this.level === 1
+            ? [680, 1740, 2980]
+            : (this.level === 2
+                ? [680, 1450, 2730, 3990]
+                : [630, 1490, 2650, 3490, 4670]);
+        obsSpots.forEach((ox, idx) => {
+            this.obstacles.push({
+                x: ox,
+                w: 36,
+                h: this.level === 1 ? 28 : (this.level === 2 ? 32 : 35),
+                type: idx % 2 === 0 ? 'rock' : 'log'
+            });
+        });
+
+        const startY = this.getGroundHeight(200) - 22;
         this.bike = {
             x: 200,
             y: startY,
@@ -42,7 +88,8 @@ class HillsGame {
             wheelAngle: 0,
             isGrounded: false,
             crashed: false,
-            crashTimer: 0
+            crashTimer: 0,
+            invulnTimer: 0
         };
 
         this.starsCollected = 0;
@@ -50,13 +97,13 @@ class HillsGame {
         this.winTimer = 0;
         this.cameraX = 0;
 
-        // Generar estrellas en arcos sobre las colinas
+        // Generar estrellas en arcos sobre colinas, obstáculos y huecos
         this.stars = [];
-        for (let x = 350; x < this.levelLength - 200; x += 180) {
-            const groundY = this.getGroundHeight(x);
-            // Algunas en el suelo y otras en el aire para saltar
-            const isHigh = Math.sin(x * 0.015) > 0.3;
-            const starY = isHigh ? groundY - 110 - Math.random() * 40 : groundY - 45;
+        for (let x = 360; x < this.levelLength - 220; x += 200) {
+            const overGap = this.isOverGap(x);
+            const groundY = overGap ? this.getBaseHeight() : this.getGroundHeight(x);
+            const isHigh = overGap || Math.sin(x * 0.015) > 0.25;
+            const starY = isHigh ? groundY - 115 - Math.random() * 35 : groundY - 45;
             this.stars.push({
                 x: x,
                 y: starY,
@@ -64,6 +111,16 @@ class HillsGame {
                 sparkle: Math.random() * Math.PI
             });
         }
+    }
+
+    getBaseHeight() {
+        const ch = this.canvas ? this.getH() : 0;
+        return ch ? Math.max(340, ch - 200) : 400;
+    }
+
+    isOverGap(x) {
+        if (!this.gaps) return false;
+        return this.gaps.some((g) => x >= g.start && x <= g.end);
     }
 
     getW() {
@@ -79,34 +136,40 @@ class HillsGame {
         this.resetGame();
     }
 
-    // Curva del terreno suave y ondulada
+    // Curva del terreno suave y ondulada (con transición suave al inicio/meta y rampas antes de huecos)
     getGroundHeight(x) {
-        const ch = this.canvas ? this.getH() : 0;
-        const baseH = ch ? Math.max(340, ch - 200) : 400;
-        if (x < 150) return baseH; // Zona plana de inicio
-        
-        let h = baseH;
+        const baseH = this.getBaseHeight();
+        if (x < 220) return baseH; // Zona plana de inicio
+
+        let wave = 0;
         if (this.level === 1) {
-            // Parque verde: colinas suaves
-            h += Math.sin(x * 0.004) * 80 + Math.sin(x * 0.012) * 35;
-            // Rampita divertida
-            if (x > 1200 && x < 1450) {
-                h -= Math.sin((x - 1200) / 250 * Math.PI) * 70;
-            }
+            wave = Math.sin(x * 0.0042) * 75 + Math.sin(x * 0.012) * 32;
         } else if (this.level === 2) {
-            // Desierto: dunas pronunciadas
-            h += Math.sin(x * 0.005) * 100 + Math.cos(x * 0.015) * 45;
-            if (x > 1800 && x < 2100) {
-                h -= Math.sin((x - 1800) / 300 * Math.PI) * 90;
-            }
+            wave = Math.sin(x * 0.0052) * 95 + Math.cos(x * 0.015) * 44;
         } else {
-            // Nieve: saltos gigantes
-            h += Math.sin(x * 0.0035) * 110 + Math.sin(x * 0.009) * 55;
+            wave = Math.sin(x * 0.0045) * 110 + Math.sin(x * 0.011) * 52;
         }
 
-        // Meta siempre plana
-        if (x >= this.levelLength - 300) {
-            return baseH;
+        // Suavizado al salir de la zona plana inicial y al entrar a la meta plana
+        let blend = 1;
+        if (x < 440) {
+            const t = (x - 220) / 220;
+            blend = t * t * (3 - 2 * t);
+        } else if (x > this.levelLength - 420) {
+            const t = Math.max(0, Math.min(1, (this.levelLength - 220 - x) / 200));
+            blend = t * t * (3 - 2 * t);
+        }
+
+        let h = baseH + wave * blend;
+
+        // Pequeña rampa de despegue justo antes de cada hueco
+        if (this.gaps) {
+            this.gaps.forEach((g) => {
+                if (x >= g.start - 150 && x <= g.start) {
+                    const t = (x - (g.start - 150)) / 150;
+                    h -= Math.sin(t * Math.PI * 0.5) * 38;
+                }
+            });
         }
 
         return h;
@@ -120,11 +183,15 @@ class HillsGame {
         return Math.atan2(y2 - y1, delta * 2);
     }
 
-    // Salto impulsado (botón especial para niños)
+    // Salto impulsado (esencial para saltar huecos y obstáculos incluso en subida)
     boostJump() {
-        if (this.bike.isGrounded && !this.bike.crashed) {
-            this.bike.vy = -12;
-            this.bike.vx += 3;
+        if (this.bike.isGrounded && !this.bike.crashed && !this.gameOver && !this.won) {
+            const vxNext = Math.min(12.2, Math.max(5.5, this.bike.vx + 2.6));
+            const slopeVy = Math.tan(this.getGroundSlope(this.bike.x)) * vxNext;
+            this.bike.vy = Math.max(-16.5, Math.min(-12.2, slopeVy - 12.6));
+            this.bike.vx = vxNext;
+            this.bike.isGrounded = false;
+            this.airRotation = 0;
             if (window.soundController) {
                 window.soundController.playJump();
             }
@@ -143,19 +210,33 @@ class HillsGame {
     }
 
     update(dt) {
+        const dtFactor = Math.min((dt || 1 / 60) * 60, 2.2);
         const b = this.bike;
 
-        // FÍSICA DE LA MOTO
+        if (this.gameOver) {
+            for (let i = this.particles.length - 1; i >= 0; i--) {
+                const p = this.particles[i];
+                p.x += p.vx * dtFactor;
+                p.y += p.vy * dtFactor;
+                p.life -= dtFactor;
+                if (p.life <= 0) this.particles.splice(i, 1);
+            }
+            return;
+        }
+
+        // FÍSICA DE LA MOTO (Calibrada a 60 FPS independiente de 60/120Hz)
         if (!b.crashed && !this.won) {
+            if (b.invulnTimer > 0) b.invulnTimer -= dtFactor;
+
             // Gravedad
-            b.vy += 0.42;
+            b.vy += 0.44 * dtFactor;
 
             // Entrada de controles
             if (this.keys.gas) {
-                b.vx += 0.35;
-                b.wheelAngle += 0.35;
-                b.angularVel += 0.002; // Hace un leve caballito emocionante
-                // Humito de escape
+                b.vx += 0.34 * dtFactor;
+                b.wheelAngle += 0.35 * dtFactor;
+                // Caballito / rotación atrás en el aire
+                b.angularVel -= (b.isGrounded ? 0.0022 : 0.0052) * dtFactor;
                 if (Math.random() < 0.35) {
                     this.particles.push({
                         x: b.x - Math.cos(b.angle) * 40,
@@ -168,59 +249,94 @@ class HillsGame {
                     });
                 }
             } else if (this.keys.brake) {
-                b.vx *= 0.94;
-                if (b.vx < -1.5) b.vx = -1.5;
+                if (b.isGrounded) {
+                    b.vx *= Math.pow(0.92, dtFactor);
+                    if (b.vx < -1.5) b.vx = -1.5;
+                } else {
+                    // En el aire permite nivelar la nariz hacia abajo
+                    b.angularVel += 0.0062 * dtFactor;
+                }
             } else {
-                b.vx *= 0.985; // Fricción natural
+                b.vx *= Math.pow(0.985, dtFactor);
             }
 
-            // Inclinación / Balance en el aire o suelo
-            if (this.keys.tiltLeft) {
-                b.angularVel -= 0.007;
-            }
-            if (this.keys.tiltRight) {
-                b.angularVel += 0.007;
-            }
+            if (this.keys.tiltLeft) b.angularVel -= 0.0065 * dtFactor;
+            if (this.keys.tiltRight) b.angularVel += 0.0065 * dtFactor;
 
             // Amortiguación angular
-            b.angularVel *= 0.92;
-            b.angle += b.angularVel;
+            b.angularVel *= Math.pow(0.92, dtFactor);
+            b.angle += b.angularVel * dtFactor;
+            if (!b.isGrounded) {
+                this.airRotation += b.angularVel * dtFactor;
+            }
 
-            // Límites de velocidad amigables
-            b.vx = Math.max(-2, Math.min(b.vx, 11));
+            // Límites de velocidad
+            b.vx = Math.max(-2, Math.min(b.vx, 12.2));
 
             // Mover moto
-            b.x += b.vx;
-            b.y += b.vy;
+            b.x += b.vx * dtFactor;
+            if (b.x < 60) { b.x = 60; b.vx = 0; }
+            b.y += b.vy * dtFactor;
 
-            // COMPROBACIÓN CON EL SUELO
+            // COMPROBACIÓN CON EL SUELO Y HUECOS
+            const overGap = this.isOverGap(b.x);
             const groundY = this.getGroundHeight(b.x);
             const slope = this.getGroundSlope(b.x);
             const wheelRadius = 20;
+            const abyssY = this.getBaseHeight() + 140;
 
-            if (b.y + wheelRadius >= groundY) {
-                // Toca el suelo
+            if (overGap) {
+                b.isGrounded = false;
+                b.wheelAngle += b.vx * 0.05 * dtFactor;
+                if (b.y > abyssY) {
+                    this.triggerCrash('¡AL AGUA! 💦');
+                }
+            } else if (b.y + wheelRadius >= groundY) {
+                const wasAirborne = !b.isGrounded;
                 b.y = groundY - wheelRadius;
                 b.vy = 0;
                 b.isGrounded = true;
 
-                // Alinear suavemente el ángulo de la moto al terreno
                 let angleDiff = slope - b.angle;
-                // Normalizar ángulo entre -PI y PI
                 while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
                 while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
 
-                // Auto-estabilización para que un niño de 4 años no se frustre
-                b.angle += angleDiff * 0.18;
+                // Si aterriza demasiado inclinado (> ~68°), se cae de la moto
+                if (Math.abs(angleDiff) > 1.18 && (wasAirborne || Math.abs(b.vx) > 2.5)) {
+                    this.triggerCrash('¡CAÍDA! 🙃');
+                } else {
+                    // Aterrizaje limpio: premiar si hizo una vuelta completa en el aire
+                    if (wasAirborne && Math.abs(this.airRotation) >= Math.PI * 1.65) {
+                        this.starsCollected += 3;
+                        b.vx = Math.min(12.5, b.vx + 2.5);
+                        if (window.soundController) window.soundController.playTurbo();
+                        this.popups.push({ text: '🔥 ¡ACROBACIA +3 ⭐!', x: b.x, y: b.y - 60, life: 50, color: '#FFD700' });
+                    }
+                    this.airRotation = 0;
+                    b.angle += angleDiff * 0.14 * dtFactor;
 
-                // Si cae muy de cabeza (más de 80 grados inclinada respecto al suelo)
-                if (Math.abs(angleDiff) > 1.45 && Math.abs(b.vx) > 3) {
-                    this.triggerCrash();
+                    // Guardar checkpoint seguro lejos de huecos y obstáculos
+                    const nearGap = this.gaps.some((g) => b.x >= g.start - 170 && b.x <= g.end + 90);
+                    const nearObs = this.obstacles.some((o) => Math.abs(b.x - o.x) < 120);
+                    if (!nearGap && !nearObs) {
+                        this.safeX = b.x;
+                    }
                 }
             } else {
                 b.isGrounded = false;
-                // En el aire la rueda gira por inercia
-                b.wheelAngle += b.vx * 0.05;
+                b.wheelAngle += b.vx * 0.05 * dtFactor;
+            }
+
+            // COLISIÓN CON OBSTÁCULOS EN PISTA (Rocas / Troncos)
+            if (!b.crashed && b.invulnTimer <= 0 && this.obstacles) {
+                for (let i = 0; i < this.obstacles.length; i++) {
+                    const obs = this.obstacles[i];
+                    const obsY = this.getGroundHeight(obs.x);
+                    if (Math.abs(b.x - obs.x) < 20 && (b.y + wheelRadius) > (obsY - obs.h + 10)) {
+                        this.triggerCrash(obs.type === 'rock' ? '🪨 ¡ROCA!' : '🪵 ¡TRONCO!');
+                        break;
+                    }
+                }
             }
 
             // Actualizar sonido de motor
@@ -228,29 +344,46 @@ class HillsGame {
                 window.soundController.updateEngine(Math.abs(b.vx) / 10, this.keys.gas);
             }
         } else if (b.crashed) {
-            // Si tropieza, animación simpática y recuperación automática
-            b.crashTimer++;
-            b.vx *= 0.9;
-            b.x += b.vx;
-            b.angle += 0.05;
+            // Animación de caída y respawn en checkpoint (o Game Over si perdió las 3 vidas)
+            b.crashTimer += dtFactor;
+            b.vx *= Math.pow(0.90, dtFactor);
+            b.x += b.vx * dtFactor;
+            b.angle += 0.08 * dtFactor;
 
-            const groundY = this.getGroundHeight(b.x);
-            if (b.y < groundY - 20) {
-                b.vy += 0.3;
-                b.y += b.vy;
+            if (!this.isOverGap(b.x)) {
+                const groundY = this.getGroundHeight(b.x);
+                if (b.y < groundY - 20) {
+                    b.vy += 0.35 * dtFactor;
+                    b.y += b.vy * dtFactor;
+                } else {
+                    b.y = groundY - 20;
+                }
             } else {
-                b.y = groundY - 20;
+                b.vy += 0.35 * dtFactor;
+                b.y += b.vy * dtFactor;
             }
 
-            if (b.crashTimer > 60) {
-                // Recuperar la moto en pie
+            if (b.crashTimer > 55) {
                 b.crashed = false;
                 b.crashTimer = 0;
-                b.angle = this.getGroundSlope(b.x);
-                b.angularVel = 0;
-                b.vy = -4; // Leve rebote
-                if (window.soundController) {
-                    window.soundController.playJump();
+                if (this.lives <= 0) {
+                    this.gameOver = true;
+                    if (window.soundController) {
+                        window.soundController.stopEngine();
+                    }
+                } else {
+                    // Reaparecer en el último punto seguro antes del peligro
+                    b.x = Math.max(120, this.safeX - 40);
+                    b.y = this.getGroundHeight(b.x) - 22;
+                    b.vx = 0;
+                    b.vy = 0;
+                    b.angle = this.getGroundSlope(b.x);
+                    b.angularVel = 0;
+                    b.invulnTimer = 50;
+                    this.airRotation = 0;
+                    if (window.soundController) {
+                        window.soundController.playJump();
+                    }
                 }
             }
         }
@@ -320,18 +453,29 @@ class HillsGame {
             }
         }
 
+        // Actualizar popups flotantes
+        for (let i = this.popups.length - 1; i >= 0; i--) {
+            this.popups[i].y -= 0.8 * dtFactor;
+            this.popups[i].life -= dtFactor;
+            if (this.popups[i].life <= 0) this.popups.splice(i, 1);
+        }
+
         // Suave seguimiento de cámara
         const targetCamX = b.x - this.getW() * 0.35;
         this.cameraX += (targetCamX - this.cameraX) * 0.1;
     }
 
-    triggerCrash() {
-        if (this.bike.crashed) return;
+    triggerCrash(msg = '💥 ¡CAÍDA!') {
+        if (this.bike.crashed || this.won || this.gameOver) return;
         this.bike.crashed = true;
         this.bike.crashTimer = 0;
-        this.bike.vy = -5;
+        this.bike.vy = -5.5;
+        this.bike.vx = -Math.max(2, this.bike.vx * 0.35);
+        this.lives = Math.max(0, this.lives - 1);
+        this.popups.push({ text: msg, x: this.bike.x, y: this.bike.y - 50, life: 48, color: '#FF3B30' });
         if (window.soundController) {
-            window.soundController.playOops();
+            if (msg.indexOf('AGUA') !== -1) window.soundController.playSplash();
+            else window.soundController.playOops();
         }
     }
 
@@ -388,6 +532,9 @@ class HillsGame {
         // Decoraciones: Flores, árboles o muñecos de nieve
         this.drawScenery(ctx);
 
+        // Obstáculos sobre la pista (rocas / troncos)
+        this.drawObstacles(ctx);
+
         // Estrellas coleccionables
         this.stars.forEach((star) => {
             if (!star.collected) {
@@ -407,9 +554,26 @@ class HillsGame {
             ctx.fill();
         });
 
-        // Moto y Piloto
+        // Moto y Piloto (parpadea brevemente al reaparecer)
         const b = this.bike;
-        drawSideMotorcycle(ctx, b.x, b.y, b.angle, b.wheelAngle, 0, this.keys.gas);
+        if (b.invulnTimer <= 0 || Math.floor(b.invulnTimer / 5) % 2 === 0) {
+            drawSideMotorcycle(ctx, b.x, b.y, b.angle, b.wheelAngle, 0, this.keys.gas);
+        }
+
+        // Popups de acrobacias / choques
+        if (this.popups) {
+            this.popups.forEach((pop) => {
+                ctx.save();
+                ctx.font = 'italic 900 22px "Exo 2", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = pop.color || '#FF3B30';
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.lineWidth = 4;
+                ctx.strokeText(pop.text, pop.x, pop.y);
+                ctx.fillText(pop.text, pop.x, pop.y);
+                ctx.restore();
+            });
+        }
 
         // Confeti de victoria
         if (this.won) {
@@ -428,9 +592,11 @@ class HillsGame {
         // 4. Interfaz Superior (HUD amigable para niños)
         this.drawHUD(ctx, w);
 
-        // Cartel de victoria si ganó
+        // Cartel de victoria o Game Over
         if (this.won) {
             this.drawWinBanner(ctx, w, h);
+        } else if (this.gameOver) {
+            this.drawGameOverBanner(ctx, w, h);
         }
     }
 
@@ -506,31 +672,107 @@ class HillsGame {
         const startX = Math.max(0, this.cameraX - 50);
         const endX = this.cameraX + w + 100;
         const step = 15;
+        const dirtCol = this.level === 1 ? '#8B5A2B' : (this.level === 2 ? '#C68B59' : '#C7D9EC');
+        const topCol = this.level === 1 ? '#4CD964' : (this.level === 2 ? '#FFAA33' : '#FFFFFF');
 
-        // Capa de tierra / roca debajo
-        ctx.fillStyle = this.level === 1 ? '#8B5A2B' : (this.level === 2 ? '#C68B59' : '#C7D9EC');
-        ctx.beginPath();
-        ctx.moveTo(startX, h + 200);
-        for (let x = startX; x <= endX; x += step) {
-            ctx.lineTo(x, this.getGroundHeight(x));
+        // Construir tramos sólidos excluyendo los huecos (gaps)
+        const spans = [];
+        let curStart = startX;
+        (this.gaps || []).forEach((g) => {
+            if (g.end > curStart && g.start < endX) {
+                if (g.start > curStart) {
+                    spans.push([curStart, Math.min(endX, g.start)]);
+                }
+                curStart = Math.max(curStart, g.end);
+            }
+        });
+        if (curStart < endX) {
+            spans.push([curStart, endX]);
         }
-        ctx.lineTo(endX, h + 200);
-        ctx.closePath();
-        ctx.fill();
 
-        // Capa superior: Pasto verde / Arena dorada / Nieve blanca
-        ctx.fillStyle = this.level === 1 ? '#4CD964' : (this.level === 2 ? '#FFAA33' : '#FFFFFF');
-        ctx.beginPath();
-        ctx.moveTo(startX, this.getGroundHeight(startX));
-        for (let x = startX; x <= endX; x += step) {
-            ctx.lineTo(x, this.getGroundHeight(x));
-        }
-        // Grosor del césped
-        for (let x = endX; x >= startX; x -= step) {
-            ctx.lineTo(x, this.getGroundHeight(x) + 22);
-        }
-        ctx.closePath();
-        ctx.fill();
+        // Fondo de agua/precipicio dentro de cada hueco visible
+        const waterY = this.getBaseHeight() + 70;
+        (this.gaps || []).forEach((g) => {
+            if (g.end >= startX && g.start <= endX) {
+                ctx.fillStyle = this.level === 2 ? '#5D4037' : '#0288D1';
+                ctx.fillRect(g.start - 12, waterY, (g.end - g.start) + 24, h + 200);
+                ctx.fillStyle = this.level === 2 ? '#8D6E63' : '#4FC3F7';
+                ctx.fillRect(g.start - 12, waterY, (g.end - g.start) + 24, 10);
+
+                // Señal amarilla de rampa de salto antes del hueco
+                const lipY = this.getGroundHeight(g.start - 16);
+                ctx.fillStyle = '#FF3B30';
+                ctx.fillRect(g.start - 18, lipY - 34, 5, 34);
+                ctx.fillStyle = '#FFCC00';
+                ctx.beginPath();
+                ctx.moveTo(g.start - 26, lipY - 46);
+                ctx.lineTo(g.start - 6, lipY - 34);
+                ctx.lineTo(g.start - 26, lipY - 22);
+                ctx.closePath();
+                ctx.fill();
+            }
+        });
+
+        spans.forEach(([sx, ex]) => {
+            ctx.fillStyle = dirtCol;
+            ctx.beginPath();
+            ctx.moveTo(sx, h + 200);
+            for (let x = sx; x <= ex; x += step) {
+                ctx.lineTo(x, this.getGroundHeight(x));
+            }
+            ctx.lineTo(ex, this.getGroundHeight(ex));
+            ctx.lineTo(ex, h + 200);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = topCol;
+            ctx.beginPath();
+            ctx.moveTo(sx, this.getGroundHeight(sx));
+            for (let x = sx; x <= ex; x += step) {
+                ctx.lineTo(x, this.getGroundHeight(x));
+            }
+            ctx.lineTo(ex, this.getGroundHeight(ex));
+            ctx.lineTo(ex, this.getGroundHeight(ex) + 22);
+            for (let x = ex; x >= sx; x -= step) {
+                ctx.lineTo(x, this.getGroundHeight(x) + 22);
+            }
+            ctx.closePath();
+            ctx.fill();
+        });
+    }
+
+    drawObstacles(ctx) {
+        if (!this.obstacles) return;
+        const startX = Math.max(0, this.cameraX - 80);
+        const endX = this.cameraX + this.getW() + 80;
+        this.obstacles.forEach((obs) => {
+            if (obs.x < startX || obs.x > endX) return;
+            const y = this.getGroundHeight(obs.x);
+            if (obs.type === 'rock') {
+                ctx.fillStyle = this.level === 3 ? '#90CAF9' : '#6D7A86';
+                ctx.beginPath();
+                ctx.moveTo(obs.x - 20, y + 2);
+                ctx.lineTo(obs.x - 10, y - obs.h);
+                ctx.lineTo(obs.x + 8, y - obs.h + 4);
+                ctx.lineTo(obs.x + 20, y + 2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#37474F';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+            } else {
+                // Tronco / barril de madera
+                ctx.fillStyle = '#795548';
+                ctx.beginPath();
+                ctx.roundRect(obs.x - 17, y - obs.h, 34, obs.h + 2, 7);
+                ctx.fill();
+                ctx.strokeStyle = '#4E342E';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                ctx.fillStyle = '#FFD54F';
+                ctx.fillRect(obs.x - 14, y - obs.h * 0.6, 28, 5);
+            }
+        });
     }
 
     drawScenery(ctx) {
@@ -538,6 +780,7 @@ class HillsGame {
         const endX = this.cameraX + this.getW() + 100;
 
         for (let x = Math.floor(startX / 160) * 160; x <= endX; x += 160) {
+            if (this.isOverGap(x) || this.isOverGap(x + 60)) continue;
             const y = this.getGroundHeight(x);
             if (this.level === 1) {
                 // Margaritas y flores
@@ -720,39 +963,99 @@ class HillsGame {
 
         // Contador de Estrellas (debajo de botón Menú para nunca taparse)
         const pillY = isMobile ? 92 : 66;
-        const starW = isMobile ? 120 : 155;
-        const pillH = isMobile ? 42 : 48;
+        const starW = isMobile ? 104 : 145;
+        const pillH = isMobile ? 40 : 48;
 
         ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.strokeStyle = '#FFCC00';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.roundRect(14, pillY, starW, pillH, pillH / 2);
+        ctx.roundRect(12, pillY, starW, pillH, pillH / 2);
         ctx.fill();
         ctx.stroke();
 
         // Estrella dorada grande en el HUD
-        this.drawStar(ctx, 38, pillY + pillH / 2, 0);
+        this.drawStar(ctx, isMobile ? 33 : 38, pillY + pillH / 2, 0);
 
         ctx.fillStyle = '#333';
-        ctx.font = isMobile ? '900 19px "Orbitron", sans-serif' : '900 22px "Orbitron", sans-serif';
+        ctx.font = isMobile ? '900 17px "Orbitron", sans-serif' : '900 22px "Orbitron", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`× ${this.starsCollected}`, 66, pillY + pillH / 2 + 7);
+        ctx.fillText(`×${this.starsCollected}`, isMobile ? 54 : 66, pillY + pillH / 2 + 6);
+
+        // Vidas / Corazones en el centro
+        const heartsW = isMobile ? 96 : 124;
+        const heartsX = (w - heartsW) / 2;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.strokeStyle = '#FF3B30';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(heartsX, pillY, heartsW, pillH, pillH / 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = isMobile ? '16px sans-serif' : '21px sans-serif';
+        ctx.textAlign = 'center';
+        let heartsStr = '';
+        for (let i = 0; i < this.maxLives; i++) {
+            heartsStr += i < this.lives ? '❤️' : '🖤';
+        }
+        ctx.fillText(heartsStr, w / 2, pillY + pillH / 2 + 6);
 
         // Nivel Actual
-        const lvlW = isMobile ? 128 : 155;
+        const lvlW = isMobile ? 104 : 150;
         ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.strokeStyle = '#007AFF';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.roundRect(w - lvlW - 14, pillY, lvlW, pillH, pillH / 2);
+        ctx.roundRect(w - lvlW - 12, pillY, lvlW, pillH, pillH / 2);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#007AFF';
-        ctx.font = isMobile ? 'italic 900 15px "Exo 2", sans-serif' : 'italic 900 18px "Exo 2", sans-serif';
+        ctx.font = isMobile ? 'italic 900 13.5px "Exo 2", sans-serif' : 'italic 900 18px "Exo 2", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`NIVEL ${this.level} / ${this.maxLevel}`, w - lvlW / 2 - 14, pillY + pillH / 2 + 6);
+        ctx.fillText(`NIVEL ${this.level}/${this.maxLevel}`, w - lvlW / 2 - 12, pillY + pillH / 2 + 5);
+    }
+
+    drawGameOverBanner(ctx, w, h) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.fillRect(0, 0, w, h);
+
+        const bannerW = Math.min(500, w - 32);
+        const bannerH = 265;
+        const bx = (w - bannerW) / 2;
+        const by = (h - bannerH) / 2;
+        const maxTxtW = bannerW - 36;
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#FF3B30';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bannerW, bannerH, 28);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#FF3B30';
+        ctx.font = 'italic 900 28px "Exo 2", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('💥 ¡SE ACABARON LAS VIDAS!', w / 2, by + 65, maxTxtW);
+
+        ctx.fillStyle = '#444';
+        ctx.font = '700 19px "Titillium Web", sans-serif';
+        ctx.fillText('¡Salta los huecos y rocas para llegar a la meta!', w / 2, by + 114, maxTxtW);
+
+        this.retryBtnRect = { x: bx + 36, y: by + 155, w: bannerW - 72, h: 62 };
+        ctx.fillStyle = '#007AFF';
+        ctx.beginPath();
+        ctx.roundRect(this.retryBtnRect.x, this.retryBtnRect.y, this.retryBtnRect.w, this.retryBtnRect.h, 31);
+        ctx.fill();
+        ctx.strokeStyle = '#0056B3';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'italic 900 21px "Exo 2", sans-serif';
+        ctx.fillText('🔄 ¡INTENTAR DE NUEVO!', w / 2, by + 194, this.retryBtnRect.w - 20);
     }
 
     drawWinBanner(ctx, w, h) {
@@ -807,6 +1110,16 @@ class HillsGame {
                     this.setLevel(this.level + 1);
                 } else {
                     this.setLevel(1);
+                }
+                return true;
+            }
+        }
+        if (this.gameOver && this.retryBtnRect) {
+            const r = this.retryBtnRect;
+            if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+                this.resetGame();
+                if (window.soundController) {
+                    window.soundController.startEngine();
                 }
                 return true;
             }
