@@ -267,6 +267,21 @@ body.in-game #btn-qr {
     gap: 8px;
 }
 
+.pilot-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.15;
+}
+
+.pilot-perk {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #555;
+    font-style: normal;
+    text-transform: none;
+}
+
 .pilot-avatar {
     width: 44px;
     height: 44px;
@@ -563,6 +578,10 @@ body.in-game #btn-qr {
         font-size: 0.9rem;
         padding: 5px 11px;
         gap: 6px;
+    }
+
+    .pilot-perk {
+        font-size: 0.64rem;
     }
 
     .pilot-avatar {

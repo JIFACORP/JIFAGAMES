@@ -182,13 +182,42 @@ class LanesGame {
         return this.tracks[this.currentTrackIndex];
     }
 
+    getPilotStats() {
+        const riderId = (typeof GAME_CONFIG !== 'undefined' && GAME_CONFIG.selectedRider) ? GAME_CONFIG.selectedRider : 'joaquin';
+        if (riderId === 'ignacio') {
+            return {
+                id: 'ignacio',
+                name: 'IGNACIO',
+                startNitro: 3,
+                maxNitro: 4,
+                cruiseSpeed: 255,
+                turboSpeed: 345,
+                offRoadSpeed: 174,
+                offRoadTurboSpeed: 232,
+                steerMult: 1.0
+            };
+        }
+        return {
+            id: 'joaquin',
+            name: 'JOAQUÍN',
+            startNitro: 4,
+            maxNitro: 5,
+            cruiseSpeed: 245,
+            turboSpeed: 335,
+            offRoadSpeed: 152,
+            offRoadTurboSpeed: 220,
+            steerMult: 1.14
+        };
+    }
+
     initRoad() {
         const track = this.getCurrentTrack();
+        const pilot = this.getPilotStats();
 
         this.playerX = 0;       // -1 (izquierda) a +1 (derecha)
         this.playerZ = 0;       // Distancia recorrida
-        this.speed = 0;         // Velocidad visual en km/h (0 - 335)
-        this.targetSpeed = 245; // Crucero F1 estándar: 245 km/h (= 15 u/frame)
+        this.speed = 0;         // Velocidad visual en km/h (0 - 345)
+        this.targetSpeed = pilot.cruiseSpeed;
         this.turboTimer = 0;
         this.skidTimer = 0;
         this.offRoad = false;
@@ -200,8 +229,8 @@ class LanesGame {
         this.playerRank = 6;    // Empieza en 6º lugar
         this.currentLap = 1;    // Vuelta actual (1 a 3)
         this.skyOffset = 0;     // Desplazamiento horizontal suave del horizonte al doblar
-        this.nitroCharges = 3;  // Cargas de Nitro Top Gear 2 (máx 4)
-        this.maxNitro = 4;
+        this.nitroCharges = pilot.startNitro;
+        this.maxNitro = pilot.maxNitro;
         this.currentGear = 1;   // Marcha automática (1ª a 6ª)
         this.won = false;
         this.startCountdown = 110; // ~1.8 segundos de semáforo de largada
@@ -676,17 +705,19 @@ class LanesGame {
             this.offRoadTimer = 0;
         }
 
+        const pilot = this.getPilotStats();
+
         if (this.skidTimer > 0) {
             this.skidTimer -= dtFactor;
             this.targetSpeed = 108; // Frenada fuerte al chocar la valla
         } else if (this.offRoad) {
             if (this.turboTimer > 0) this.turboTimer -= dtFactor;
-            this.targetSpeed = this.turboTimer > 0 ? 220 : 152; // Frena fuera del asfalto
+            this.targetSpeed = this.turboTimer > 0 ? pilot.offRoadTurboSpeed : pilot.offRoadSpeed; // Frena fuera del asfalto
         } else if (this.turboTimer > 0) {
             this.turboTimer -= dtFactor;
-            this.targetSpeed = 335; // 335 km/h Turbo Red Bull
+            this.targetSpeed = pilot.turboSpeed; // Turbo Red Bull / Nitro según piloto
         } else {
-            this.targetSpeed = 245; // 245 km/h Velocidad estándar F1
+            this.targetSpeed = pilot.cruiseSpeed; // Velocidad crucero según piloto
         }
 
         const accelRate = this.offRoad ? 0.14 : 0.10;
@@ -705,7 +736,7 @@ class LanesGame {
         const curCurve = this.getSegmentCurveInterpolated(currCarZ / this.segmentLength);
         this.skyOffset = (this.skyOffset || 0) + curCurve * (unitsMoved / this.segmentLength) * 3.8;
 
-        const steerSpeed = 0.044 * (this.turboTimer > 0 ? 1.15 : 1) * dtFactor;
+        const steerSpeed = 0.044 * pilot.steerMult * (this.turboTimer > 0 ? 1.15 : 1) * dtFactor;
         if (this.steerInput !== 0) {
             this.playerX += this.steerInput * steerSpeed;
             this.tilt += (this.steerInput - this.tilt) * 0.22 * dtFactor;
@@ -1907,9 +1938,10 @@ class LanesGame {
         ctx.fillText('🏎️', carProgressX, barY + barH - 3);
         ctx.fillText('🏁', barX + barW + 12, barY + barH - 3);
 
-        // PLACA DE POSICIÓN (Debajo de barra en móvil, o debajo del botón Menú en desktop)
+        // PLACA DE POSICIÓN + PILOTO ACTIVO (Debajo de barra en móvil, o debajo del botón Menú en desktop)
+        const pilot = this.getPilotStats();
         const pillY = isMobile ? 102 : 70;
-        const rankW = isMobile ? 116 : 156;
+        const rankW = isMobile ? 132 : 186;
         const pillH = isMobile ? 40 : 48;
 
         ctx.fillStyle = 'rgba(20, 20, 20, 0.85)';
@@ -1920,13 +1952,34 @@ class LanesGame {
         ctx.fill();
         ctx.stroke();
 
-        ctx.font = isMobile ? '18px sans-serif' : '25px sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(this.playerRank === 1 ? '🏆' : (isPodium ? '🥇' : '🏎️'), 21, pillY + pillH - 12);
+        const avR = isMobile ? 14 : 18;
+        const avCx = 14 + avR + 6;
+        const avCy = pillY + pillH / 2;
+        const hudAvatar = (typeof window !== 'undefined' && window.PILOT_AVATARS) ? window.PILOT_AVATARS[pilot.id] : null;
+        if (hudAvatar && hudAvatar.complete && hudAvatar.naturalWidth > 0) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.clip();
+            ctx.drawImage(hudAvatar, avCx - avR * 1.1, avCy - avR * 0.95, avR * 2.2, avR * 2.2);
+            ctx.restore();
+            ctx.strokeStyle = '#FFD700';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
+            ctx.stroke();
+        } else {
+            ctx.font = isMobile ? '17px sans-serif' : '22px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(this.playerRank === 1 ? '🏆' : (isPodium ? '🥇' : '🏎️'), avCx, avCy + 6);
+        }
 
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = isMobile ? 'italic 900 14px "Exo 2", sans-serif' : 'italic 900 19px "Exo 2", sans-serif';
-        ctx.fillText(`${this.playerRank}º LUGAR`, isMobile ? 44 : 58, pillY + pillH - 14);
+        ctx.textAlign = 'left';
+        ctx.font = isMobile ? 'italic 900 12.5px "Exo 2", sans-serif' : 'italic 900 16px "Exo 2", sans-serif';
+        ctx.fillText(`${this.playerRank}º · ${pilot.name}`, avCx + avR + 6, pillY + pillH - (isMobile ? 14 : 16), rankW - (avR * 2 + 18));
 
         // PLACA CENTRAL DE VUELTA (3 LAPS)
         const lapW = isMobile ? 92 : 122;
@@ -2349,7 +2402,7 @@ class LanesGame {
         ctx.fill();
 
         // Brazos levantados celebrando
-        ctx.strokeStyle = isJoaquin ? '#FFFFFF' : '#F5A623';
+        ctx.strokeStyle = isJoaquin ? '#D32F2F' : '#F5A623';
         ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         // Brazo izquierdo sosteniendo copa dorada
@@ -2368,21 +2421,22 @@ class LanesGame {
         ctx.textAlign = 'center';
         ctx.fillText('🏆', -26, -54 - wave * 0.5);
 
-        // Torso con vestimenta del piloto (Joaquín: chaleco rojo + pañuelo negro; Ignacio: chaqueta amarilla)
+        // Torso con vestimenta del piloto (Joaquín: suéter rojo "Mi Pobre Angelito"; Ignacio: chaqueta amarilla)
         ctx.fillStyle = isJoaquin ? '#D32F2F' : '#F5A623';
         ctx.beginPath();
         ctx.roundRect(-13, -40, 26, 28, 7);
         ctx.fill();
 
         if (isJoaquin) {
-            // Camisa blanca central y pañuelo negro
+            // Suéter rojo tejido + cuello de camisa blanca en V (sin pañuelo)
+            ctx.fillStyle = '#B71C1C';
+            ctx.fillRect(-12, -31, 24, 3);
+            ctx.fillRect(-12, -22, 24, 3);
             ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(-4, -39, 8, 25);
-            ctx.fillStyle = '#181818';
             ctx.beginPath();
-            ctx.moveTo(-9, -40);
-            ctx.lineTo(9, -40);
-            ctx.lineTo(0, -30);
+            ctx.moveTo(-7, -40);
+            ctx.lineTo(7, -40);
+            ctx.lineTo(0, -32);
             ctx.closePath();
             ctx.fill();
         } else {

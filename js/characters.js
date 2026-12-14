@@ -21,7 +21,7 @@ const PILOT_AVATARS = {
     joaquin: new Image(),
     ignacio: new Image()
 };
-PILOT_AVATARS.joaquin.src = 'assets/joaquin.jpg';
+PILOT_AVATARS.joaquin.src = 'assets/joaquin.jpg?v=20261214c';
 PILOT_AVATARS.ignacio.src = 'assets/ignacio.jpg';
 window.PILOT_AVATARS = PILOT_AVATARS;
 
@@ -31,8 +31,8 @@ const GAME_CONFIG = {
     selectedTeam: 'ferrari',  // 'ferrari', 'mercedes', 'redbull', 'mclaren'
     selectedTrackIndex: 1,    // 0: Atacama, 1: Temuco (Real), 2: Andes, 3: Lagos, 4: Patagonia
     riders: [
-        { id: 'joaquin', name: 'Joaquín', desc: '¡Piloto estrella con boina!' },
-        { id: 'ignacio', name: 'Ignacio', desc: '¡Piloto experto con estilo!' }
+        { id: 'joaquin', name: 'Joaquín', desc: '⚡ 4 Nitros · Giro Ágil' },
+        { id: 'ignacio', name: 'Ignacio', desc: '🏎️ +10 km/h · Agarre Pro' }
     ],
     teams: {
         ferrari:  { name: 'Ferrari',  body: '#DC0000', accent: '#FFCC00', wing: '#DC0000', endplate: '#181818', stripe: '#FFFFFF', number: 16 },
@@ -215,12 +215,13 @@ function drawSideRider(ctx, rider, helmetColor) {
     ctx.fill();
 
     if (isJoaquin) {
-        // Camisa blanca y pañuelo negro en el cuello
+        // Suéter rojo tejido estilo "Mi Pobre Angelito" con franjas sutiles y cuello blanco
+        ctx.fillStyle = '#B71C1C';
+        ctx.fillRect(-5, -8, 13, 2.5);
+        ctx.fillRect(-5, -2, 13, 2.5);
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(4, -13, 5, 14);
-        ctx.fillStyle = '#181818';
         ctx.beginPath();
-        ctx.moveTo(-2, -14); ctx.lineTo(8, -14); ctx.lineTo(6, -7);
+        ctx.moveTo(1, -14); ctx.lineTo(9, -14); ctx.lineTo(6, -9);
         ctx.closePath();
         ctx.fill();
     } else if (rider === 'ignacio') {
@@ -232,7 +233,7 @@ function drawSideRider(ctx, rider, helmetColor) {
     }
 
     // Brazos
-    ctx.strokeStyle = isJoaquin ? '#FFFFFF' : torsoColor;
+    ctx.strokeStyle = torsoColor;
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -276,19 +277,31 @@ function drawSideRider(ctx, rider, helmetColor) {
         ctx.stroke();
 
         if (isJoaquin) {
-            // Pelo castaño + boina negra ladeada
-            ctx.fillStyle = '#5D4037';
+            // Mejilla rosada + melena castaña dorada despeinada estilo "Mi Pobre Angelito"
+            ctx.fillStyle = 'rgba(255, 120, 120, 0.35)';
             ctx.beginPath();
-            ctx.roundRect(-14, -13, 24, 9, 4);
+            ctx.arc(3, 5, 3.5, 0, Math.PI * 2);
             ctx.fill();
 
-            ctx.fillStyle = '#1B1B1E';
+            ctx.fillStyle = '#C68B49';
             ctx.beginPath();
-            ctx.ellipse(-2, -12, 17, 6.5, -0.18, 0, Math.PI * 2);
+            ctx.roundRect(-15, -17, 29, 11, 5);
             ctx.fill();
-            ctx.strokeStyle = '#3A3A40';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
+
+            // Mechón esponjoso superior y flequillo lateral despeinado
+            ctx.fillStyle = '#B07436';
+            ctx.beginPath();
+            ctx.arc(-5, -16, 6, Math.PI, 0);
+            ctx.arc(4, -15, 6.5, Math.PI, 0);
+            ctx.fill();
+
+            ctx.fillStyle = '#E0AC69';
+            ctx.beginPath();
+            ctx.moveTo(-2, -13);
+            ctx.quadraticCurveTo(8, -14, 14, -7);
+            ctx.quadraticCurveTo(6, -7, 0, -9);
+            ctx.closePath();
+            ctx.fill();
         } else {
             // Pelo corto oscuro + barba sutil + lentes de sol sobre la cabeza
             ctx.fillStyle = '#2B211E';
@@ -583,11 +596,16 @@ function drawF1PilotHead(ctx, x, y, helmetColor, rider) {
         ctx.arc(-3.5, 0, 2, 0, Math.PI * 2);
         ctx.arc(3.5, 0, 2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#5D4037';
-        ctx.fillRect(-7, -7, 14, 4);
-        ctx.fillStyle = '#19191D';
+        // Melena castaña dorada esponjosa estilo "Mi Pobre Angelito"
+        ctx.fillStyle = '#C68B49';
         ctx.beginPath();
-        ctx.ellipse(-1.5, -7, 10, 4, -0.2, 0, Math.PI * 2);
+        ctx.roundRect(-9, -10, 18, 6, 3);
+        ctx.fill();
+        ctx.fillStyle = '#E0AC69';
+        ctx.beginPath();
+        ctx.moveTo(-7, -7);
+        ctx.quadraticCurveTo(0, -11, 7, -6);
+        ctx.quadraticCurveTo(1, -4, -7, -7);
         ctx.fill();
         ctx.restore();
         return;
@@ -859,20 +877,17 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.ellipse(0, -26, 4.5, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 9. Piloto y Casco en el Cockpit
-    drawF1PilotRear(ctx, 0, -12, bodyCol, rider);
-
-    // 10. Gran Alerón Trasero de F1 (Rear Wing)
+    // 9. Gran Alerón Trasero de F1 (dibujado primero para no tapar al piloto)
     ctx.fillStyle = '#222222';
-    ctx.fillRect(-7, -18, 3, 18);
-    ctx.fillRect(4, -18, 3, 18);
+    ctx.fillRect(-7, -14, 3, 16);
+    ctx.fillRect(4, -14, 3, 16);
 
     ctx.fillStyle = wingCol;
     ctx.beginPath();
-    ctx.roundRect(-46, -26, 92, 11, 2);
+    ctx.roundRect(-46, -19, 92, 10, 2);
     ctx.fill();
     ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
-    ctx.fillRect(-20, -25, 40, 9);
+    ctx.fillRect(-20, -18, 40, 8);
     ctx.strokeStyle = stripeCol;
     ctx.lineWidth = 1.6;
     ctx.stroke();
@@ -880,37 +895,44 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     // Endplates laterales verticales del alerón
     ctx.fillStyle = endplateCol;
     ctx.beginPath();
-    ctx.roundRect(-49, -32, 6, 20, 2);
-    ctx.roundRect(43, -32, 6, 20, 2);
+    ctx.roundRect(-49, -24, 6, 18, 2);
+    ctx.roundRect(43, -24, 6, 18, 2);
     ctx.fill();
 
     // Número de carrera en el centro del alerón
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.arc(0, -20.5, 6.5, 0, Math.PI * 2);
+    ctx.arc(0, -14, 6.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#111111';
     ctx.font = '900 8px "Orbitron", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${number}`, 0, -20.5);
+    ctx.fillText(`${number}`, 0, -14);
+
+    // 10. Piloto Funko Pop visible sobre el cockpit y el alerón
+    drawF1PilotRear(ctx, 0, -28, bodyCol, rider, tilt);
 
     ctx.restore();
 }
 
-function drawF1PilotRear(ctx, x, y, helmetColor, rider) {
+function drawF1PilotRear(ctx, x, y, helmetColor, rider, tilt = 0) {
     ctx.save();
     ctx.translate(x, y);
+    ctx.rotate(tilt * 0.14);
 
     if (rider === 'joaquin') {
-        // Hombros: chaleco rojo + pañuelo negro estilo Funko Pop Joaquín
+        ctx.scale(1.18, 1.18);
+        // Suéter rojo tejido "Mi Pobre Angelito" + cuello camisa blanca
         ctx.fillStyle = '#D32F2F';
         ctx.beginPath();
         ctx.roundRect(-13, 3, 26, 9, 4);
         ctx.fill();
-        ctx.fillStyle = '#181818';
+        ctx.fillStyle = '#B71C1C';
+        ctx.fillRect(-12, 6, 24, 2);
+        ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.moveTo(-7, 3); ctx.lineTo(7, 3); ctx.lineTo(0, 9);
+        ctx.moveTo(-6, 3); ctx.lineTo(6, 3); ctx.lineTo(0, 8);
         ctx.closePath();
         ctx.fill();
 
@@ -926,26 +948,31 @@ function drawF1PilotRear(ctx, x, y, helmetColor, rider) {
         ctx.roundRect(-11, -12, 22, 16, 6);
         ctx.fill();
 
-        // Cabello castaño posterior
-        ctx.fillStyle = '#5D4037';
+        // Cabello castaño dorado esponjoso y despeinado estilo "Mi Pobre Angelito"
+        ctx.fillStyle = '#C68B49';
         ctx.beginPath();
-        ctx.roundRect(-11, -12, 22, 13, 5);
+        ctx.roundRect(-12, -14, 24, 15, 6);
         ctx.fill();
 
-        // Boina negra ladeada a la izquierda (rasgo icónico de Joaquín)
-        ctx.fillStyle = '#19191D';
+        // Mechones superiores despeinados (sin boina)
+        ctx.fillStyle = '#B07436';
         ctx.beginPath();
-        ctx.ellipse(-2.5, -11, 14.5, 6.5, -0.22, 0, Math.PI * 2);
+        ctx.arc(-5, -13, 5.5, Math.PI, 0);
+        ctx.arc(3, -14, 6, Math.PI, 0);
+        ctx.arc(9, -11, 4, Math.PI, 0);
         ctx.fill();
-        ctx.strokeStyle = '#42424A';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
+
+        ctx.fillStyle = '#E0AC69';
+        ctx.beginPath();
+        ctx.ellipse(-2, -12, 8, 3, -0.15, 0, Math.PI * 2);
+        ctx.fill();
 
         ctx.restore();
         return;
     }
 
     if (rider === 'ignacio') {
+        ctx.scale(1.18, 1.18);
         // Hombros: chaqueta amarilla con capucha estilo Funko Pop Ignacio
         ctx.fillStyle = '#F5A623';
         ctx.beginPath();
@@ -987,7 +1014,8 @@ function drawF1PilotRear(ctx, x, y, helmetColor, rider) {
         return;
     }
 
-    // Rivales de F1 con casco integral clásico
+    // Rivales de F1 con casco integral clásico más bajo dentro del cockpit
+    ctx.translate(0, 6);
     ctx.fillStyle = helmetColor;
     ctx.beginPath();
     ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
