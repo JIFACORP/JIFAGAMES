@@ -4,14 +4,19 @@ import {
   BUNNY_SPAWN,
   CLUTTER_SPOTS,
   CLUTTER_TYPES,
+  FOREST_MUSHROOMS,
   FRUIT_TREES,
+  isZombieNightDay,
+  LAUNCHER_PADS,
   MAX_WATER_CHARGES,
   PLAYER_SPAWN,
   PLOT_POSITIONS,
   ROOM_SPAWN,
   SAVE_STORAGE_KEY,
+  WATERMELON_PATCHES,
   WORLD_H,
   WORLD_W,
+  ZONES,
 } from '../config/gameConfig.js';
 
 function clampInt(val, min, max, fallback) {
@@ -53,7 +58,7 @@ export function pickDailyClutter(day = 1) {
 
 export function createDefaultState() {
   return {
-    version: 2,
+    version: 3,
     day: 1,
     stars: 0,
     dayCelebrated: false,
@@ -73,7 +78,19 @@ export function createDefaultState() {
     clutter: pickDailyClutter(1),
     animalsPetted: ANIMAL_SPOTS.map(() => false),
     treesShaken: FRUIT_TREES.map(() => false),
+    watermelonsPicked: WATERMELON_PATCHES.map(() => false),
+    mushroomsPicked: FOREST_MUSHROOMS.map(() => false),
     harvestDeposited: 0,
+    unlockedZones: {
+      pond: false,
+      watermelon: false,
+      forest: false,
+    },
+    zombieNight: {
+      status: 'idle', // 'idle' | 'prep' | 'wave' | 'won' | 'lost'
+      crateStock: 3,
+      launchers: LAUNCHER_PADS.map(() => false),
+    },
     bunny: {
       status: 'wild', // 'wild' | 'pet'
       hunger: 100,
@@ -132,6 +149,14 @@ function sanitizeState(raw) {
     Boolean(Array.isArray(raw.treesShaken) && raw.treesShaken[idx])
   );
 
+  const watermelonsPicked = WATERMELON_PATCHES.map((_, idx) =>
+    Boolean(Array.isArray(raw.watermelonsPicked) && raw.watermelonsPicked[idx])
+  );
+
+  const mushroomsPicked = FOREST_MUSHROOMS.map((_, idx) =>
+    Boolean(Array.isArray(raw.mushroomsPicked) && raw.mushroomsPicked[idx])
+  );
+
   const carryingItemType =
     typeof raw.carryingItemType === 'string' && ALL_CARRY_TYPES.includes(raw.carryingItemType)
       ? raw.carryingItemType
@@ -155,6 +180,31 @@ function sanitizeState(raw) {
     y: clampInt(raw.outdoorPos && raw.outdoorPos.y, 80, WORLD_H - 70, PLAYER_SPAWN.y),
   };
 
+  const rawZones = raw.unlockedZones && typeof raw.unlockedZones === 'object' ? raw.unlockedZones : {};
+  const unlockedZones = {
+    pond: Boolean(rawZones.pond) || stars >= ZONES[0].starsRequired,
+    watermelon: Boolean(rawZones.watermelon) || stars >= ZONES[1].starsRequired,
+    forest: Boolean(rawZones.forest) || stars >= ZONES[2].starsRequired,
+  };
+
+  const rawZombie = raw.zombieNight && typeof raw.zombieNight === 'object' ? raw.zombieNight : {};
+  const validStatuses = ['idle', 'prep', 'wave', 'won', 'lost'];
+  let zombieStatus = validStatuses.includes(rawZombie.status) ? rawZombie.status : 'idle';
+  if (!isZombieNightDay(day) && zombieStatus !== 'idle') {
+    zombieStatus = 'idle';
+  }
+  // Si recargó en medio de la oleada, volvemos a fase de preparación para que sea justo
+  if (zombieStatus === 'wave') {
+    zombieStatus = 'prep';
+  }
+  const zombieNight = {
+    status: zombieStatus,
+    crateStock: clampInt(rawZombie.crateStock, 0, 12, 3),
+    launchers: LAUNCHER_PADS.map((_, idx) =>
+      Boolean(Array.isArray(rawZombie.launchers) && rawZombie.launchers[idx])
+    ),
+  };
+
   const rawBunny = raw.bunny && typeof raw.bunny === 'object' ? raw.bunny : {};
   const bunnyStatus = rawBunny.status === 'pet' ? 'pet' : 'wild';
   const bunny = {
@@ -168,11 +218,13 @@ function sanitizeState(raw) {
   const allWatered = plots.every((p) => p.wateredToday);
   const allStored = clutter.every((c) => c.collected) && !carryingClutter;
   const allAnimals = animalsPetted.every(Boolean);
-  const dayCelebrated = Boolean(raw.dayCelebrated) && allWatered && allStored && allAnimals;
-  const bedEnabled = Boolean(raw.bedEnabled) || (allWatered && allStored && allAnimals);
+  const missionsDone = allWatered && allStored && allAnimals;
+  const dayCelebrated = Boolean(raw.dayCelebrated) && missionsDone;
+  const zombieBlockingBed = isZombieNightDay(day) && zombieNight.status !== 'won';
+  const bedEnabled = zombieBlockingBed ? false : Boolean(raw.bedEnabled) || missionsDone;
 
   return {
-    version: 2,
+    version: 3,
     day,
     stars,
     dayCelebrated,
@@ -187,7 +239,11 @@ function sanitizeState(raw) {
     clutter,
     animalsPetted,
     treesShaken,
+    watermelonsPicked,
+    mushroomsPicked,
     harvestDeposited,
+    unlockedZones,
+    zombieNight,
     bunny,
   };
 }

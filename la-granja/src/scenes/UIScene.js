@@ -20,6 +20,12 @@ const ACTION_THEME = {
   'exit-house': { fill: 0xb67b49, stroke: 0x5e3418, icon: 'icon-door-out', active: true },
   'toggle-lamp': { fill: 0xf4c542, stroke: 0x8c6212, icon: 'icon-lamp', active: true },
   sleep: { fill: 0x7b8cde, stroke: 0x35438a, icon: 'icon-sleep', active: true },
+  'take-watermelon': { fill: 0x66cc5a, stroke: 0x1f631d, icon: 'icon-watermelon', active: true },
+  'plant-launcher': { fill: 0x58cf48, stroke: 0x1f631d, icon: 'icon-launcher', active: true },
+  'boop-zombie': { fill: 0xffd447, stroke: 0xb5630a, icon: 'icon-boop', active: true },
+  fish: { fill: 0x4dbdf2, stroke: 0x1b5e85, icon: 'icon-fish', active: true },
+  'pick-watermelon': { fill: 0x66cc5a, stroke: 0x1f631d, icon: 'icon-watermelon', active: true },
+  'pick-mushroom': { fill: 0xff6b81, stroke: 0x8f1d2b, icon: 'icon-mushroom', active: true },
 };
 
 export class UIScene extends Phaser.Scene {
@@ -37,6 +43,10 @@ export class UIScene extends Phaser.Scene {
       inHouse: false,
       bunnyStatus: 'wild',
       bunnyHungry: false,
+      zombieStatus: 'idle',
+      zombiePrepSec: 0,
+      zombieRemaining: 0,
+      crateStock: 0,
     };
     this.actionType = 'idle';
     this.joyPointerId = null;
@@ -46,6 +56,7 @@ export class UIScene extends Phaser.Scene {
 
   create() {
     this.createTopHud();
+    this.createZombieHud();
     this.createJoystick();
     this.createActionButton();
     this.layoutUI();
@@ -247,6 +258,86 @@ export class UIScene extends Phaser.Scene {
         window.location.href = '../';
       });
     }
+  }
+
+  createZombieHud() {
+    // Píldora de Noche de Zombies (arriba al centro, debajo de misiones)
+    this.zombiePill = this.add.container(0, 0).setDepth(102).setVisible(false);
+    const zBg = this.add.graphics();
+    zBg.fillStyle(0x2f254f, 0.92);
+    zBg.lineStyle(3.5, 0x9be082, 1);
+    zBg.fillRoundedRect(-115, -22, 230, 44, 22);
+    zBg.strokeRoundedRect(-115, -22, 230, 44, 22);
+
+    this.zombieHudIcon = this.add.image(-82, 0, 'icon-zombie').setScale(0.52);
+    this.zombieHudText = this.add
+      .text(-34, 0, '20s', {
+        fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
+        fontSize: '21px',
+        fontStyle: 'bold',
+        color: '#FFF9EB',
+      })
+      .setOrigin(0.5);
+
+    this.zombieCrateIcon = this.add.image(34, 0, 'icon-watermelon').setScale(0.48);
+    this.zombieCrateText = this.add
+      .text(72, 0, '3', {
+        fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
+        fontSize: '21px',
+        fontStyle: 'bold',
+        color: '#B8FF57',
+      })
+      .setOrigin(0.5);
+
+    this.zombiePill.add([
+      zBg,
+      this.zombieHudIcon,
+      this.zombieHudText,
+      this.zombieCrateIcon,
+      this.zombieCrateText,
+    ]);
+
+    // Overlay amigable cuando un zombie llega a la cama (botón grande Reintentar)
+    this.retryOverlay = this.add.container(0, 0).setDepth(260).setVisible(false);
+    this.retryBackdrop = this.add.rectangle(0, 0, 2000, 1400, 0x162447, 0.65).setInteractive();
+
+    const card = this.add.graphics();
+    card.fillStyle(0xfff8e6, 0.98);
+    card.lineStyle(5, 0xffd447, 1);
+    card.fillRoundedRect(-150, -110, 300, 220, 30);
+    card.strokeRoundedRect(-150, -110, 300, 220, 30);
+
+    const sleepyMoon = this.add.image(-42, -52, 'icon-moon').setScale(0.9);
+    const sleepyZombie = this.add.image(42, -52, 'icon-zombie').setScale(0.95);
+
+    const retryBtnBg = this.add.circle(0, 36, 48, 0x58cf48).setStrokeStyle(5, 0xffffff);
+    const retryIcon = this.add.image(0, 36, 'icon-retry').setScale(0.95);
+    const retryHit = this.add.circle(0, 36, 54, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+
+    retryHit.on('pointerdown', () => {
+      soundManager.unlock();
+      retryBtnBg.setScale(0.92);
+      retryIcon.setScale(0.88);
+      this.game.events.emit('retry-zombie-night');
+    });
+    retryHit.on('pointerup', () => {
+      retryBtnBg.setScale(1);
+      retryIcon.setScale(0.95);
+    });
+    retryHit.on('pointerout', () => {
+      retryBtnBg.setScale(1);
+      retryIcon.setScale(0.95);
+    });
+
+    this.retryOverlay.add([
+      this.retryBackdrop,
+      card,
+      sleepyMoon,
+      sleepyZombie,
+      retryBtnBg,
+      retryIcon,
+      retryHit,
+    ]);
   }
 
   async applyOrientationLock() {
@@ -505,6 +596,21 @@ export class UIScene extends Phaser.Scene {
     this.bunnyWildDot.setVisible(!isPet);
     this.bunnyStatusIcon.setVisible(isPet && !isHungry);
     this.bunnyHungryIcon.setVisible(isHungry);
+
+    const zStatus = this.hudState.zombieStatus || 'idle';
+    const showZombiePill = zStatus === 'prep' || zStatus === 'wave';
+    if (this.zombiePill) {
+      this.zombiePill.setVisible(showZombiePill);
+      if (showZombiePill) {
+        this.zombieHudText.setText(
+          zStatus === 'prep' ? `${this.hudState.zombiePrepSec}s` : `${this.hudState.zombieRemaining}`
+        );
+        this.zombieCrateText.setText(`${this.hudState.crateStock}`);
+      }
+    }
+    if (this.retryOverlay) {
+      this.retryOverlay.setVisible(zStatus === 'lost');
+    }
   }
 
   showStarCelebration() {
@@ -567,9 +673,21 @@ export class UIScene extends Phaser.Scene {
 
     const centerX = Math.round(w / 2 - 22 * hudScale);
     this.centerPill.setScale(hudScale).setPosition(centerX, topY);
+    if (this.zombiePill) {
+      this.zombiePill
+        .setScale(hudScale)
+        .setPosition(centerX, Math.round(topY + 56 * hudScale));
+    }
     this.bedBadge
       .setScale(hudScale)
       .setPosition(Math.round(centerX + 212 * hudScale), topY);
+
+    if (this.retryOverlay) {
+      this.retryOverlay.setScale(hudScale).setPosition(w / 2, h / 2);
+      if (this.retryBackdrop) {
+        this.retryBackdrop.setSize(w / hudScale + 40, h / hudScale + 40);
+      }
+    }
 
     const rightEdge = w - Math.round(30 * hudScale + 10);
     const btnStep = Math.round(50 * hudScale);

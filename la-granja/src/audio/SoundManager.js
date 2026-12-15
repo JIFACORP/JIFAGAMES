@@ -319,6 +319,51 @@ class SoundManager {
       this.playTone({ freq: n.f, duration: n.d, type: 'sine', volume: 0.1, delay: n.t });
     });
   }
+
+  playZombieYawn() {
+    // Bostezo tierno y chistoso (sin dar miedo)
+    this.playTone({ freq: 240, endFreq: 310, duration: 0.18, type: 'sine', volume: 0.09, delay: 0 });
+    this.playTone({ freq: 310, endFreq: 165, duration: 0.34, type: 'triangle', volume: 0.09, delay: 0.16 });
+  }
+
+  playLaunch() {
+    // Disparo suave de sandía "plop-fiuu"
+    this.playTone({ freq: 290, endFreq: 640, duration: 0.11, type: 'triangle', volume: 0.11, delay: 0 });
+  }
+
+  playSplat() {
+    // Chapoteo jugoso de sandía
+    this.playTone({ freq: 420, endFreq: 140, duration: 0.1, type: 'triangle', volume: 0.12, delay: 0 });
+    this.playTone({ freq: 580, endFreq: 320, duration: 0.08, type: 'sine', volume: 0.09, delay: 0.04 });
+  }
+
+  playZombieLaugh() {
+    // Risita alegre "¡ja-ja-ja!" cuando el zombie se va a casa
+    [523.25, 659.25, 783.99, 987.77].forEach((f, idx) => {
+      this.playTone({ freq: f, endFreq: f * 1.12, duration: 0.09, type: 'sine', volume: 0.11, delay: idx * 0.07 });
+    });
+  }
+
+  playNightLose() {
+    // Melodía cómica suave para reintentar
+    const notes = [392.0, 349.23, 311.13, 261.63];
+    notes.forEach((f, idx) => {
+      this.playTone({ freq: f, endFreq: f * 0.94, duration: 0.22, type: 'triangle', volume: 0.12, delay: idx * 0.18 });
+    });
+  }
+
+  playGateUnlock() {
+    // Campanitas mágicas al abrir una zona nueva
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, idx) => {
+      this.playTone({ freq: f, duration: 0.18, type: 'sine', volume: 0.13, delay: idx * 0.075 });
+    });
+  }
+
+  playFishSplash() {
+    this.playTone({ freq: 420, endFreq: 780, duration: 0.12, type: 'sine', volume: 0.12, delay: 0 });
+    this.playTone({ freq: 620, endFreq: 980, duration: 0.15, type: 'triangle', volume: 0.12, delay: 0.09 });
+  }
 }
 
 export const soundManager = new SoundManager();

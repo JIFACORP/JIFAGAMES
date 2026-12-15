@@ -1,5 +1,7 @@
-export const WORLD_W = 1360;
-export const WORLD_H = 820;
+export const WORLD_W = 2160;
+export const WORLD_H = 1160;
+export const BASE_WORLD_W = 1360;
+export const BASE_WORLD_H = 820;
 
 export const SAVE_STORAGE_KEY = 'la_granja_de_joaquin_v1';
 
@@ -35,6 +37,7 @@ export const CHEST_POS = { x: 305, y: 440 };
 export const WELL_POS = { x: 535, y: 500 };
 export const FEED_BOX_POS = { x: 710, y: 255 };
 export const BASKET_POS = { x: 710, y: 465 };
+export const WATERMELON_CRATE_POS = { x: 415, y: 445 };
 
 export const PLOT_POSITIONS = [
   { id: 0, x: 845, y: 265, cropType: 'strawberry' },
@@ -65,6 +68,7 @@ export const CLUTTER_TYPES = [
 export const CARRIED_FOOD_TYPES = [
   'carrot-food',
   'apple',
+  'watermelon',
   'harvest-strawberry',
   'harvest-sunflower',
   'harvest-carrot',
@@ -73,13 +77,16 @@ export const CARRIED_FOOD_TYPES = [
 
 export const CARRIED_HARVEST_TYPES = [
   'apple',
+  'watermelon',
+  'fish',
+  'mushroom',
   'harvest-strawberry',
   'harvest-sunflower',
   'harvest-carrot',
   'harvest-tomato',
 ];
 
-export const ALL_CARRY_TYPES = [...CLUTTER_TYPES, ...CARRIED_FOOD_TYPES];
+export const ALL_CARRY_TYPES = [...CLUTTER_TYPES, ...CARRIED_FOOD_TYPES, 'fish', 'mushroom'];
 
 export const CLUTTER_SPOTS = [
   { x: 410, y: 235 },
@@ -94,15 +101,86 @@ export const CLUTTER_SPOTS = [
   { x: 750, y: 145 },
 ];
 
+// Zonas desbloqueables por estrellas
+export const ZONES = [
+  {
+    id: 'pond',
+    starsRequired: 3,
+    gatePos: { x: 1345, y: 290 },
+    gateType: 'v',
+  },
+  {
+    id: 'watermelon',
+    starsRequired: 5,
+    gatePos: { x: 1345, y: 710 },
+    gateType: 'v',
+  },
+  {
+    id: 'forest',
+    starsRequired: 8,
+    gatePos: { x: 680, y: 805 },
+    gateType: 'h',
+  },
+];
+
+export const POND_POS = { x: 1760, y: 280 };
+export const FISHING_SPOT = { x: 1555, y: 285 };
+export const POND_DUCKS = [
+  { id: 0, x: 1710, y: 255 },
+  { id: 1, x: 1835, y: 315 },
+];
+
+export const WATERMELON_PATCHES = [
+  { id: 0, x: 1610, y: 755 },
+  { id: 1, x: 1835, y: 765 },
+  { id: 2, x: 1720, y: 945 },
+];
+
+export const FOREST_MUSHROOMS = [
+  { id: 0, x: 320, y: 960 },
+  { id: 1, x: 540, y: 1020 },
+  { id: 2, x: 860, y: 990 },
+  { id: 3, x: 1120, y: 945 },
+];
+
+// Configuración de Noche de Zombies y Lanzadores de Sandías
+export const ZOMBIE_FIRST_DAY = 3;
+export const ZOMBIE_NIGHT_EVERY = 3;
+export const ZOMBIE_PREP_DURATION = 15;
+export const ZOMBIE_MAX_HP = 3;
+export const ZOMBIE_SPEED = 42;
+export const LAUNCHER_FIRE_INTERVAL = 1.65;
+export const LAUNCHER_RANGE = 430;
+
+export const LAUNCHER_PADS = [
+  { id: 0, x: 465, y: 245, zone: 'base' },
+  { id: 1, x: 465, y: 365, zone: 'base' },
+  { id: 2, x: 645, y: 355, zone: 'base' },
+  { id: 3, x: 345, y: 555, zone: 'base' },
+  { id: 4, x: 1470, y: 395, zone: 'pond' },
+  { id: 5, x: 680, y: 895, zone: 'forest' },
+];
+
+export const ZOMBIE_SPAWNS = [
+  { x: 1280, y: 280, zone: 'base' },
+  { x: 1280, y: 515, zone: 'base' },
+  { x: 940, y: 740, zone: 'base' },
+  { x: 1960, y: 390, zone: 'pond' },
+  { x: 1960, y: 840, zone: 'watermelon' },
+  { x: 680, y: 1080, zone: 'forest' },
+];
+
 // Rectángulos suaves de colisión en el patio exterior
 export const SOLID_OBSTACLES = [
   { x: 140, y: 112, w: 190, h: 120 }, // Cabaña
   { x: 271, y: 414, w: 68, h: 48 },   // Baúl de guardado
+  { x: 383, y: 421, w: 64, h: 44 },   // Caja de sandías
   { x: 499, y: 472, w: 72, h: 52 },   // Pozo de agua
   { x: 678, y: 231, w: 64, h: 44 },   // Caja de zanahorias
   { x: 678, y: 441, w: 64, h: 44 },   // Canasta de cosecha
   { x: 515, y: 178, w: 40, h: 28 },   // Tronco manzano 1
   { x: 1145, y: 632, w: 40, h: 28 },  // Tronco manzano 2
+  { x: 1605, y: 205, w: 310, h: 155 }, // Estanque de patos
 ];
 
 export const WALKABLE_BOUNDS = {
@@ -112,12 +190,54 @@ export const WALKABLE_BOUNDS = {
   maxY: WORLD_H - 68,
 };
 
+export function getActiveObstacles(unlockedZones = {}) {
+  const obs = [...SOLID_OBSTACLES];
+  // Valla divisoria este (x = 1345)
+  obs.push({ x: 1326, y: 40, w: 38, h: 185 });
+  obs.push({ x: 1326, y: 355, w: 38, h: 295 });
+  obs.push({ x: 1326, y: 775, w: 38, h: 345 });
+  if (!unlockedZones.pond) {
+    obs.push({ x: 1322, y: 225, w: 46, h: 130 });
+  }
+  if (!unlockedZones.watermelon) {
+    obs.push({ x: 1322, y: 650, w: 46, h: 125 });
+  }
+  // Valla divisoria entre Estanque y Campo de Sandías (y = 580)
+  obs.push({ x: 1345, y: 562, w: 345, h: 36 });
+  obs.push({ x: 1830, y: 562, w: 300, h: 36 });
+  if (!(unlockedZones.pond && unlockedZones.watermelon)) {
+    obs.push({ x: 1690, y: 562, w: 140, h: 36 });
+  }
+  // Valla divisoria sur hacia el Bosque (y = 805)
+  obs.push({ x: 40, y: 788, w: 575, h: 36 });
+  obs.push({ x: 745, y: 788, w: 600, h: 36 });
+  if (!unlockedZones.forest) {
+    obs.push({ x: 615, y: 784, w: 130, h: 44 });
+  }
+  return obs;
+}
+
+export function isZombieNightDay(day) {
+  return day >= ZOMBIE_FIRST_DAY && day % ZOMBIE_NIGHT_EVERY === 0;
+}
+
 export const DECOR_TREES = [
   { x: 90, y: 94 },
   { x: 1270, y: 96 },
   { x: 94, y: 735 },
   { x: 1265, y: 735 },
   { x: 760, y: 72 },
+  // Zona Estanque
+  { x: 2050, y: 115 },
+  { x: 2040, y: 475 },
+  // Zona Sandías
+  { x: 2045, y: 1055 },
+  { x: 1465, y: 1050 },
+  // Zona Bosque
+  { x: 145, y: 930 },
+  { x: 430, y: 1060 },
+  { x: 980, y: 1065 },
+  { x: 1235, y: 925 },
 ];
 
 export const DECOR_BUSHES = [
@@ -127,6 +247,12 @@ export const DECOR_BUSHES = [
   { x: 1210, y: 485 },
   { x: 845, y: 695 },
   { x: 1045, y: 695 },
+  { x: 1520, y: 145 },
+  { x: 1960, y: 210 },
+  { x: 1510, y: 880 },
+  { x: 1970, y: 910 },
+  { x: 250, y: 1045 },
+  { x: 730, y: 1055 },
 ];
 
 // Constantes del Conejo Negro mascota
