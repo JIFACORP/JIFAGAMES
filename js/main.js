@@ -1,5 +1,7 @@
 // js/main.js - Coordinador Principal de la Aplicación y Juegos
 
+const RACE_PREFS_STORAGE_KEY = 'jifagames_race_prefs_v1';
+
 document.addEventListener('DOMContentLoaded', () => {
     // Precargar fuentes de Fórmula 1 para el Canvas
     if (document.fonts && document.fonts.load) {
@@ -10,20 +12,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const canvas = document.getElementById('game-canvas');
     const menuScreen = document.getElementById('menu-screen');
+    const raceSetupScreen = document.getElementById('race-setup-screen');
     const controlsHills = document.getElementById('controls-hills');
     const controlsLanes = document.getElementById('controls-lanes');
-    
+
     const btnHome = document.getElementById('btn-home');
     const btnSound = document.getElementById('btn-sound');
     const soundIcon = document.getElementById('sound-icon');
     const btnFullscreen = document.getElementById('btn-fullscreen');
-    const btnQr = document.getElementById('btn-qr');
-    const qrModal = document.getElementById('qr-modal');
-    const btnCloseQr = document.getElementById('btn-close-qr');
 
     const cardHills = document.getElementById('card-hills');
     const cardLanes = document.getElementById('card-lanes');
     const cardFarm = document.getElementById('card-farm');
+
+    const btnSetupBack = document.getElementById('btn-setup-back');
+    const btnStartRace = document.getElementById('btn-start-race');
+    const setupIcon = document.getElementById('setup-icon');
+    const setupTitle = document.getElementById('setup-title');
+    const setupColorLabel = document.getElementById('setup-color-label');
+    const setupTracksGroup = document.getElementById('setup-tracks-group');
 
     const ridersContainer = document.getElementById('riders-container');
     const colorsContainer = document.getElementById('colors-container');
@@ -40,7 +47,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnLaneRight = document.getElementById('btn-lane-right');
     const btnLaneNitro = document.getElementById('btn-lane-nitro');
 
-    let currentScreen = 'menu'; // 'menu', 'hills', 'lanes'
+    let currentScreen = 'menu'; // 'menu', 'setup', 'hills', 'lanes'
+    let pendingRaceGame = null; // 'hills' | 'lanes'
     let hillsGame = null;
     let lanesGame = null;
     let lastTime = performance.now();
@@ -74,6 +82,80 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.soundController) window.soundController.init();
     }, { once: true });
 
+    // Persistencia de piloto, escudería y circuito en localStorage
+    function syncSelectionButtons() {
+        document.querySelectorAll('.rider-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.rider === GAME_CONFIG.selectedRider);
+        });
+        document.querySelectorAll('.team-btn, .color-btn').forEach((btn) => {
+            const matchesTeam = btn.dataset.team && btn.dataset.team === GAME_CONFIG.selectedTeam;
+            const matchesColor = !btn.dataset.team && btn.dataset.color === GAME_CONFIG.selectedColor;
+            btn.classList.toggle('active', Boolean(matchesTeam || matchesColor));
+        });
+        document.querySelectorAll('.track-btn').forEach((btn) => {
+            btn.classList.toggle(
+                'active',
+                parseInt(btn.dataset.track, 10) === GAME_CONFIG.selectedTrackIndex
+            );
+        });
+    }
+
+    function saveRacePrefs() {
+        try {
+            window.localStorage.setItem(
+                RACE_PREFS_STORAGE_KEY,
+                JSON.stringify({
+                    rider: GAME_CONFIG.selectedRider,
+                    team: GAME_CONFIG.selectedTeam,
+                    color: GAME_CONFIG.selectedColor,
+                    trackIndex: GAME_CONFIG.selectedTrackIndex,
+                })
+            );
+        } catch {
+            // Ignorar si localStorage no está disponible
+        }
+    }
+
+    function loadRacePrefs() {
+        try {
+            const raw = window.localStorage.getItem(RACE_PREFS_STORAGE_KEY);
+            if (!raw) {
+                syncSelectionButtons();
+                return;
+            }
+            const prefs = JSON.parse(raw);
+            if (prefs && (prefs.rider === 'joaquin' || prefs.rider === 'ignacio')) {
+                GAME_CONFIG.selectedRider = prefs.rider;
+            }
+            if (prefs && prefs.team && GAME_CONFIG.teams && GAME_CONFIG.teams[prefs.team]) {
+                GAME_CONFIG.selectedTeam = prefs.team;
+                const matchingBtn = colorsContainer
+                    ? colorsContainer.querySelector(`[data-team="${prefs.team}"]`)
+                    : null;
+                if (matchingBtn && matchingBtn.dataset.color) {
+                    GAME_CONFIG.selectedColor = matchingBtn.dataset.color;
+                } else if (typeof prefs.color === 'string') {
+                    GAME_CONFIG.selectedColor = prefs.color;
+                }
+            } else if (prefs && typeof prefs.color === 'string') {
+                GAME_CONFIG.selectedColor = prefs.color;
+            }
+            if (
+                prefs &&
+                Number.isInteger(prefs.trackIndex) &&
+                prefs.trackIndex >= 0 &&
+                prefs.trackIndex <= 4
+            ) {
+                GAME_CONFIG.selectedTrackIndex = prefs.trackIndex;
+            }
+        } catch {
+            // Usar valores por defecto de GAME_CONFIG si hay datos corruptos
+        }
+        syncSelectionButtons();
+    }
+
+    loadRacePrefs();
+
     // 2. Inicializar Juegos
     hillsGame = new HillsGame(canvas, () => showScreen('menu'));
     lanesGame = new LanesGame(canvas, () => showScreen('menu'));
@@ -84,8 +166,9 @@ document.addEventListener('DOMContentLoaded', () => {
         resizeCanvas();
         if (screen === 'menu') {
             document.body.classList.add('on-menu');
-            document.body.classList.remove('in-game');
+            document.body.classList.remove('on-setup', 'in-game');
             menuScreen.style.display = 'flex';
+            if (raceSetupScreen) raceSetupScreen.style.display = 'none';
             controlsHills.style.display = 'none';
             controlsLanes.style.display = 'none';
             if (window.soundController) {
@@ -93,10 +176,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.soundController.stopRaceMusic16Bit();
                 window.soundController.startBgMusic();
             }
+        } else if (screen === 'setup') {
+            document.body.classList.remove('on-menu', 'in-game');
+            document.body.classList.add('on-setup');
+            menuScreen.style.display = 'none';
+            if (raceSetupScreen) raceSetupScreen.style.display = 'flex';
+            controlsHills.style.display = 'none';
+            controlsLanes.style.display = 'none';
         } else if (screen === 'hills') {
-            document.body.classList.remove('on-menu');
+            document.body.classList.remove('on-menu', 'on-setup');
             document.body.classList.add('in-game');
             menuScreen.style.display = 'none';
+            if (raceSetupScreen) raceSetupScreen.style.display = 'none';
             controlsHills.style.display = 'flex';
             controlsLanes.style.display = 'none';
             hillsGame.resetGame();
@@ -107,9 +198,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.soundController.startEngine();
             }
         } else if (screen === 'lanes') {
-            document.body.classList.remove('on-menu');
+            document.body.classList.remove('on-menu', 'on-setup');
             document.body.classList.add('in-game');
             menuScreen.style.display = 'none';
+            if (raceSetupScreen) raceSetupScreen.style.display = 'none';
             controlsHills.style.display = 'none';
             controlsLanes.style.display = 'flex';
             if (window.soundController) {
@@ -124,70 +216,103 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // 4. Selección de Personajes y Colores
-    try {
-        const savedRider = localStorage.getItem('jifa_selected_rider');
-        if (savedRider === 'joaquin' || savedRider === 'ignacio') {
-            GAME_CONFIG.selectedRider = savedRider;
-            document.querySelectorAll('.rider-btn').forEach(b => {
-                b.classList.toggle('active', b.dataset.rider === savedRider);
-            });
+    function openRaceSetup(gameType) {
+        pendingRaceGame = gameType;
+        const isLanes = gameType === 'lanes';
+
+        if (raceSetupScreen) {
+            raceSetupScreen.classList.toggle('lanes-setup', isLanes);
+            raceSetupScreen.classList.toggle('hills-setup', !isLanes);
         }
-    } catch (_) {}
+        if (setupIcon) setupIcon.textContent = isLanes ? '🏎️🇨🇱' : '🏔️🛵';
+        if (setupTitle) {
+            setupTitle.textContent = isLanes ? 'Gran Premio de Chile' : 'Colinas y Saltos';
+        }
+        if (setupColorLabel) {
+            setupColorLabel.textContent = isLanes ? 'Escudería' : 'Color de moto';
+        }
+        if (setupTracksGroup) {
+            setupTracksGroup.style.display = isLanes ? 'flex' : 'none';
+        }
+        if (btnStartRace) {
+            btnStartRace.textContent = isLanes ? 'Correr' : 'Jugar';
+            btnStartRace.classList.toggle('lanes-mode', isLanes);
+            btnStartRace.classList.toggle('hills-mode', !isLanes);
+        }
 
-    ridersContainer.addEventListener('click', (e) => {
-        const btn = e.target.closest('.rider-btn');
-        if (!btn) return;
-        document.querySelectorAll('.rider-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        GAME_CONFIG.selectedRider = btn.dataset.rider;
-        try {
-            localStorage.setItem('jifa_selected_rider', GAME_CONFIG.selectedRider);
-        } catch (_) {}
-
+        syncSelectionButtons();
         if (window.soundController) {
             window.soundController.playJump();
         }
-    });
+        showScreen('setup');
+    }
 
-    colorsContainer.addEventListener('click', (e) => {
-        const btn = e.target.closest('.team-btn, .color-btn');
-        if (!btn) return;
-        document.querySelectorAll('.team-btn, .color-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        GAME_CONFIG.selectedColor = btn.dataset.color;
-        if (btn.dataset.team) {
-            GAME_CONFIG.selectedTeam = btn.dataset.team;
-        }
-
-        if (window.soundController) {
-            window.soundController.playStar();
-        }
-    });
-
-    if (tracksContainer) {
-        tracksContainer.addEventListener('click', (e) => {
-            const btn = e.target.closest('.track-btn');
+    // 4. Selección de Personajes, Colores y Circuito dentro de la pantalla previa
+    if (ridersContainer) {
+        ridersContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('.rider-btn');
             if (!btn) return;
-            document.querySelectorAll('.track-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            GAME_CONFIG.selectedTrackIndex = parseInt(btn.dataset.track, 10) || 0;
+            GAME_CONFIG.selectedRider = btn.dataset.rider;
+            syncSelectionButtons();
+            saveRacePrefs();
+
             if (window.soundController) {
                 window.soundController.playJump();
             }
         });
     }
 
-    // 5. Botones de Menú y Acciones
-    cardHills.addEventListener('click', () => showScreen('hills'));
-    cardLanes.addEventListener('click', () => showScreen('lanes'));
+    if (colorsContainer) {
+        colorsContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('.team-btn, .color-btn');
+            if (!btn) return;
+            GAME_CONFIG.selectedColor = btn.dataset.color;
+            if (btn.dataset.team) {
+                GAME_CONFIG.selectedTeam = btn.dataset.team;
+            }
+            syncSelectionButtons();
+            saveRacePrefs();
+
+            if (window.soundController) {
+                window.soundController.playStar();
+            }
+        });
+    }
+
+    if (tracksContainer) {
+        tracksContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('.track-btn');
+            if (!btn) return;
+            GAME_CONFIG.selectedTrackIndex = parseInt(btn.dataset.track, 10) || 0;
+            syncSelectionButtons();
+            saveRacePrefs();
+
+            if (window.soundController) {
+                window.soundController.playJump();
+            }
+        });
+    }
+
+    // 5. Botones de Menú, Pantalla Previa y Acciones
+    cardHills.addEventListener('click', () => openRaceSetup('hills'));
+    cardLanes.addEventListener('click', () => openRaceSetup('lanes'));
     if (cardFarm) {
         cardFarm.addEventListener('click', () => {
             if (window.soundController) {
                 window.soundController.stopBgMusic();
             }
-            const rider = encodeURIComponent(GAME_CONFIG.selectedRider || 'joaquin');
-            window.location.href = `./granja/?player=${rider}`;
+            window.location.href = './granja/';
+        });
+    }
+
+    if (btnSetupBack) {
+        btnSetupBack.addEventListener('click', () => showScreen('menu'));
+    }
+    if (btnStartRace) {
+        btnStartRace.addEventListener('click', () => {
+            if (pendingRaceGame) {
+                showScreen(pendingRaceGame);
+            }
         });
     }
 
@@ -208,20 +333,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    if (btnQr && qrModal) {
-        btnQr.addEventListener('click', () => {
-            qrModal.style.display = 'flex';
-        });
-        if (btnCloseQr) {
-            btnCloseQr.addEventListener('click', () => {
-                qrModal.style.display = 'none';
-            });
-        }
-        qrModal.addEventListener('click', (e) => {
-            if (e.target === qrModal) qrModal.style.display = 'none';
-        });
-    }
-
     // 6. Controles Táctiles y de Ratón (Juego 1: Colinas)
     const setupHoldButton = (btn, onStart, onEnd) => {
         const start = (e) => {
@@ -240,13 +351,13 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('touchcancel', end, { passive: false });
     };
 
-    setupHoldButton(btnGas, 
-        () => { if (hillsGame) hillsGame.keys.gas = true; }, 
+    setupHoldButton(btnGas,
+        () => { if (hillsGame) hillsGame.keys.gas = true; },
         () => { if (hillsGame) hillsGame.keys.gas = false; }
     );
 
-    setupHoldButton(btnBrake, 
-        () => { if (hillsGame) hillsGame.keys.brake = true; }, 
+    setupHoldButton(btnBrake,
+        () => { if (hillsGame) hillsGame.keys.brake = true; },
         () => { if (hillsGame) hillsGame.keys.brake = false; }
     );
 
@@ -282,6 +393,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 7. Controles de Teclado (Ideal para PC / Laptop)
     window.addEventListener('keydown', (e) => {
+        if (currentScreen === 'setup') {
+            if (e.code === 'Escape') {
+                e.preventDefault();
+                showScreen('menu');
+            } else if (e.code === 'Enter' && pendingRaceGame) {
+                e.preventDefault();
+                showScreen(pendingRaceGame);
+            }
+            return;
+        }
+
         if (currentScreen === 'hills' && hillsGame) {
             if (e.code === 'ArrowRight' || e.code === 'KeyD') hillsGame.keys.gas = true;
             if (e.code === 'ArrowLeft' || e.code === 'KeyA') hillsGame.keys.brake = true;
@@ -329,7 +451,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
         lastTime = timestamp;
 
-        if (!window.GAME_PERF_LOW && currentScreen !== 'menu') {
+        if (!window.GAME_PERF_LOW && currentScreen !== 'menu' && currentScreen !== 'setup') {
             if (dt > 0.032) {
                 perfSlowFrames++;
                 if (perfSlowFrames >= 35) {

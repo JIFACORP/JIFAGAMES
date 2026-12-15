@@ -1,4 +1,4 @@
-/* css/style.css - Estilos divertidos para niños de 4 años */
+/* css/style.css - Estilos minimalistas y controles táctiles para niños */
 
 * {
     margin: 0;
@@ -10,8 +10,8 @@
 }
 
 body {
-    font-family: 'Titillium Web', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    font-family: 'Nunito', 'Titillium Web', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: linear-gradient(155deg, #eaf4ff 0%, #fffaf2 52%, #edf7ef 100%);
     min-height: 100vh;
     min-height: 100dvh;
     display: flex;
@@ -19,6 +19,7 @@ body {
     align-items: center;
     overflow: hidden;
     touch-action: manipulation;
+    color: #1e293b;
 }
 
 #app-container {
@@ -27,10 +28,11 @@ body {
     height: 100vh;
     height: 100dvh;
     max-width: 1200px;
-    max-height: 800px;
-    background: #ffffff;
-    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
-    border-radius: 24px;
+    max-height: 780px;
+    background: #fffdf9;
+    box-shadow: 0 22px 55px rgba(15, 23, 42, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 28px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -44,12 +46,12 @@ body {
     background: #87CEEB;
 }
 
-/* Barra Superior de Controles (Volver, Sonido, Pantalla Completa) */
+/* Barra Superior de Controles */
 #top-bar {
     position: absolute;
-    top: calc(12px + env(safe-area-inset-top, 0px));
-    left: 15px;
-    right: 15px;
+    top: calc(14px + env(safe-area-inset-top, 0px));
+    left: 16px;
+    right: 16px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -57,100 +59,116 @@ body {
     z-index: 250;
 }
 
-body.on-menu #btn-home {
+body.on-menu #btn-home,
+body.on-setup #btn-home {
     visibility: hidden;
     pointer-events: none;
 }
 
-body.in-game #btn-qr {
-    display: none;
+.top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
 .top-btn {
     pointer-events: auto;
-    font-family: 'Titillium Web', sans-serif;
-    background: #ffffff;
-    border: 3px solid #ffcc00;
-    border-radius: 50px;
-    padding: 8px 18px;
-    font-size: 1.15rem;
-    font-weight: 700;
+    font-family: 'Nunito', sans-serif;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(15, 23, 42, 0.1);
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #1e293b;
     cursor: pointer;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
-    display: flex;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
-    transition: transform 0.1s, background-color 0.15s;
+    gap: 6px;
+    transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
 .top-btn:active {
+    transform: scale(0.93);
+}
+
+.icon-btn {
+    pointer-events: auto;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #1e293b;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.icon-btn:hover {
+    background: #ffffff;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+}
+
+.icon-btn:active {
     transform: scale(0.92);
 }
 
-/* MENU PRINCIPAL */
+/* PANTALLA DE INICIO MINIMALISTA */
 #menu-screen {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, #68d8d6 0%, #07b1ca 100%);
+    background: linear-gradient(155deg, #eaf4ff 0%, #fffaf2 52%, #edf7ef 100%);
     z-index: 200;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between;
-    padding: 68px 20px 14px;
+    justify-content: center;
+    gap: clamp(22px, 4vh, 38px);
+    padding: 64px 28px 28px;
     overflow-y: auto;
 }
 
-.title-container {
+.menu-header {
     text-align: center;
-    margin-top: 0;
-    padding: 0 12px;
 }
 
-.title-container h1 {
-    font-family: 'Exo 2', sans-serif;
-    font-style: italic;
+.menu-header h1 {
+    font-family: 'Nunito', sans-serif;
     font-weight: 900;
-    text-transform: uppercase;
-    font-size: clamp(1.75rem, 3vw, 2.35rem);
-    color: #ffffff;
-    text-shadow: 3px 3px 0 #e10600, 6px 6px 0 rgba(0,0,0,0.25);
-    letter-spacing: 1.5px;
-    animation: bounce 2s infinite alternate ease-in-out;
+    font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+    color: #1e293b;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
 }
 
-@keyframes bounce {
-    0% { transform: translateY(0); }
-    100% { transform: translateY(-6px); }
-}
-
-.title-container p {
-    font-size: 1.15rem;
-    color: #fff9a6;
-    font-weight: bold;
-    text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
-}
-
-/* Selector de Juegos */
+/* Grid de 3 tarjetas limpias */
 .games-grid {
-    display: flex;
-    gap: 18px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
     width: 100%;
-    max-width: 1040px;
-    justify-content: center;
-    margin: 10px 0;
+    max-width: 960px;
 }
 
 .game-card {
-    flex: 1;
+    font-family: inherit;
     background: #ffffff;
-    border-radius: 25px;
-    padding: 14px 16px;
+    border-radius: 28px;
+    padding: 30px 20px 24px;
     text-align: center;
     cursor: pointer;
-    border: 5px solid #ffcc00;
-    box-shadow: 0 10px 20px rgba(0,0,0,0.2);
-    transition: transform 0.15s, box-shadow 0.15s;
+    border: 1.5px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -158,211 +176,310 @@ body.in-game #btn-qr {
 }
 
 .game-card:hover {
-    transform: translateY(-6px) scale(1.02);
-    box-shadow: 0 15px 25px rgba(0,0,0,0.25);
+    transform: translateY(-5px);
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.1);
 }
 
 .game-card:active {
-    transform: scale(0.96);
+    transform: scale(0.97);
 }
 
-.card-icon {
-    font-size: 4rem;
-    margin-bottom: 8px;
-    filter: drop-shadow(2px 4px 4px rgba(0,0,0,0.15));
+.card-icon-wrap {
+    width: 96px;
+    height: 96px;
+    border-radius: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+    margin-bottom: 18px;
+}
+
+.hills-tint {
+    background: #fff3db;
+}
+
+.lanes-tint {
+    background: #e8f3ff;
+}
+
+.farm-tint {
+    background: #e8f7ea;
 }
 
 .game-card h2 {
-    font-family: 'Exo 2', sans-serif;
-    font-style: italic;
-    font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    font-size: 1.45rem;
-    color: #e10600;
-    margin-bottom: 8px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 1.3rem;
+    color: #1e293b;
+    letter-spacing: -0.01em;
+    margin-bottom: 18px;
+    line-height: 1.25;
 }
 
-.game-card p {
-    font-size: 1rem;
-    font-weight: 600;
-    color: #444;
-    margin-bottom: 14px;
-}
-
-.play-badge {
-    font-family: 'Exo 2', sans-serif;
-    font-style: italic;
-    font-weight: 900;
-    letter-spacing: 1px;
-    background: #34c759;
-    color: white;
-    font-size: 1.15rem;
-    padding: 10px 22px;
-    border-radius: 30px;
-    box-shadow: 0 4px 10px rgba(52, 199, 89, 0.4);
-}
-
-.game-card.farm-card {
-    border-color: #6bbf59;
-    background: linear-gradient(180deg, #fffdf5 0%, #f4fbe9 100%);
-}
-
-.game-card.farm-card h2 {
-    color: #2e7d32;
-}
-
-.play-badge.farm-badge {
-    background: #ff9800;
-    box-shadow: 0 4px 10px rgba(255, 152, 0, 0.4);
-}
-
-/* Personalización: Piloto y Color */
-.customization-section {
-    background: rgba(255, 255, 255, 0.92);
-    border-radius: 20px;
-    padding: 15px 25px;
-    width: 100%;
-    max-width: 850px;
-    display: flex;
-    justify-content: space-around;
+.play-pill {
+    display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 15px;
-    border: 3px solid #ffffff;
+    justify-content: center;
+    padding: 10px 30px;
+    border-radius: 999px;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.01em;
+    transition: filter 0.15s ease;
 }
 
-.cust-group {
+.hills-pill {
+    background: #f59e0b;
+    box-shadow: 0 6px 16px rgba(245, 158, 11, 0.28);
+}
+
+.lanes-pill {
+    background: #ef4444;
+    box-shadow: 0 6px 16px rgba(239, 68, 68, 0.28);
+}
+
+.farm-pill {
+    background: #22c55e;
+    box-shadow: 0 6px 16px rgba(34, 197, 94, 0.28);
+}
+
+/* PANTALLA PREVIA DE CARRERAS (Piloto / Escudería / Circuito) */
+#race-setup-screen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(155deg, #eaf4ff 0%, #fffaf2 52%, #edf7ef 100%);
+    z-index: 210;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 64px 20px 20px;
+    overflow-y: auto;
+}
+
+.setup-card {
+    width: 100%;
+    max-width: 660px;
+    background: rgba(255, 255, 255, 0.96);
+    border-radius: 30px;
+    padding: 24px 28px 26px;
+    border: 1.5px solid rgba(15, 23, 42, 0.07);
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.setup-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.setup-back-btn {
+    width: 42px;
+    height: 42px;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+}
+
+.setup-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.setup-icon {
+    font-size: 1.75rem;
+    line-height: 1;
+}
+
+.setup-title-wrap h2 {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 900;
+    font-size: clamp(1.25rem, 2.5vw, 1.55rem);
+    color: #1e293b;
+}
+
+.setup-spacer {
+    width: 42px;
+    flex-shrink: 0;
+}
+
+.setup-groups {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin: 22px 0 24px;
+}
+
+.setup-group {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
 }
 
-.cust-label {
-    font-size: 1.15rem;
-    font-weight: bold;
-    color: #333;
+.setup-label {
+    font-size: 0.84rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #64748b;
 }
 
 .options-row {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
 }
 
 .rider-btn {
-    background: #f4f6f9;
-    border: 3px solid #d0d7de;
+    font-family: 'Nunito', sans-serif;
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
     border-radius: 18px;
-    padding: 6px 14px;
-    font-family: 'Exo 2', sans-serif;
-    font-style: italic;
+    padding: 7px 16px 7px 9px;
     font-weight: 800;
     font-size: 1rem;
-    color: #222;
+    color: #334155;
     cursor: pointer;
-    transition: all 0.15s;
+    transition: all 0.15s ease;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
 .pilot-info {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    line-height: 1.15;
+    line-height: 1.2;
 }
 
 .pilot-perk {
-    font-size: 0.7rem;
+    display: none;
+    font-size: 0.72rem;
     font-weight: 700;
-    color: #555;
-    font-style: normal;
-    text-transform: none;
+    color: #64748b;
+}
+
+#race-setup-screen.lanes-setup .pilot-perk {
+    display: block;
 }
 
 .pilot-avatar {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     object-fit: cover;
     object-position: center 20%;
-    border: 2.5px solid #ffffff;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
     background: #ffffff;
 }
 
 .rider-btn.active {
-    background: #ffecb3;
-    border-color: #ff9800;
-    transform: scale(1.08);
-    box-shadow: 0 4px 12px rgba(255, 152, 0, 0.4);
+    background: #fff7ed;
+    border-color: #f59e0b;
+    color: #1e293b;
+    box-shadow: 0 6px 14px rgba(245, 158, 11, 0.18);
+    transform: translateY(-1px);
 }
 
-.color-btn {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    border: 3px solid #ffffff;
-    box-shadow: 0 3px 6px rgba(0,0,0,0.2);
-    cursor: pointer;
-    transition: transform 0.15s;
-}
-
-.color-btn.active {
-    transform: scale(1.25);
-    border: 4px solid #333;
-}
-
-/* Botones Escuderías de Fórmula 1 */
 .team-btn {
-    font-family: 'Exo 2', sans-serif;
-    font-style: italic;
-    font-weight: 900;
-    text-transform: uppercase;
-    font-size: 0.9rem;
-    letter-spacing: 0.5px;
-    color: #ffffff;
-    text-shadow: 1px 1px 2px rgba(0,0,0,0.65);
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: #334155;
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
+    border-radius: 16px;
     padding: 9px 14px;
-    border-radius: 14px;
-    border: 3px solid #ffffff;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.22);
     cursor: pointer;
-    transition: transform 0.15s, box-shadow 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s ease;
+}
+
+.team-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--swatch, #dc0000) 50%, var(--swatch-end, #ffcc00) 50%);
+    border: 1.5px solid rgba(15, 23, 42, 0.18);
+    flex-shrink: 0;
 }
 
 .team-btn.active {
-    transform: scale(1.12);
-    border: 3.5px solid #111111;
-    box-shadow: 0 6px 14px rgba(0,0,0,0.35), 0 0 0 3px #ffcc00;
+    background: #1e293b;
+    border-color: #1e293b;
+    color: #ffffff;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+    transform: translateY(-1px);
 }
 
-/* Botones de Selección de Circuito */
+.team-btn.active .team-dot {
+    border-color: rgba(255, 255, 255, 0.85);
+}
+
 .track-btn {
-    font-family: 'Exo 2', sans-serif;
-    font-style: italic;
+    font-family: 'Nunito', sans-serif;
     font-weight: 800;
-    font-size: 0.85rem;
-    background: #eef2f6;
-    color: #222222;
-    border: 2.5px solid #cfd8dc;
-    border-radius: 12px;
-    padding: 6px 11px;
+    font-size: 0.9rem;
+    background: #f8fafc;
+    color: #334155;
+    border: 2px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 8px 13px;
     cursor: pointer;
-    transition: transform 0.15s, background 0.15s, border-color 0.15s;
+    transition: all 0.15s ease;
 }
 
 .track-btn.active {
-    background: #111827;
-    color: #ffd700;
-    border-color: #00e5ff;
-    transform: scale(1.08);
-    box-shadow: 0 4px 10px rgba(0, 229, 255, 0.35);
+    background: #1e293b;
+    color: #ffffff;
+    border-color: #1e293b;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+    transform: translateY(-1px);
 }
 
-/* BOTONES TÁCTILES GRANDES EN PANTALLA (Para niños de 4 años) */
+.start-race-btn {
+    font-family: 'Nunito', sans-serif;
+    min-width: 220px;
+    padding: 13px 40px;
+    border: none;
+    border-radius: 999px;
+    font-size: 1.15rem;
+    font-weight: 900;
+    color: #ffffff;
+    background: #22c55e;
+    box-shadow: 0 10px 22px rgba(34, 197, 94, 0.28);
+    cursor: pointer;
+    transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.start-race-btn.hills-mode {
+    background: #f59e0b;
+    box-shadow: 0 10px 22px rgba(245, 158, 11, 0.28);
+}
+
+.start-race-btn.lanes-mode {
+    background: #ef4444;
+    box-shadow: 0 10px 22px rgba(239, 68, 68, 0.28);
+}
+
+.start-race-btn:active {
+    transform: scale(0.96);
+}
+
+/* BOTONES TÁCTILES GRANDES EN PANTALLA (Dentro de las partidas) */
 .touch-controls {
     position: absolute;
     bottom: 20px;
@@ -484,124 +601,117 @@ body.in-game #btn-qr {
     opacity: 0.55;
 }
 
-/* Estilos Responsivos para Pantallas Pequeñas, iPhone y Tablets */
+/* Estilos Responsivos para Móviles y Pantallas Pequeñas */
 @media (max-width: 768px) {
     #app-container {
         border-radius: 0;
+        border: none;
         max-width: 100%;
         max-height: 100%;
     }
 
     #top-bar {
-        top: calc(8px + env(safe-area-inset-top, 0px));
-        left: 10px;
-        right: 10px;
+        top: calc(10px + env(safe-area-inset-top, 0px));
+        left: 12px;
+        right: 12px;
     }
 
     .top-btn {
-        padding: 6px 12px;
-        font-size: 0.95rem;
-        border-width: 2.5px;
+        padding: 7px 12px;
+        font-size: 0.92rem;
     }
 
-    #sound-text,
-    #btn-fullscreen {
-        display: none;
+    .icon-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 1.05rem;
     }
 
     #menu-screen {
         justify-content: flex-start;
-        gap: 10px;
-        padding: calc(52px + env(safe-area-inset-top, 0px)) 14px calc(24px + env(safe-area-inset-bottom, 0px));
-    }
-
-    .title-container {
-        margin-top: 0;
-    }
-
-    .title-container h1 {
-        font-size: 1.75rem;
-    }
-
-    .title-container p {
-        font-size: 0.95rem;
+        gap: 20px;
+        padding: calc(64px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
     }
 
     .games-grid {
-        flex-direction: column;
-        gap: 12px;
-        margin: 4px 0;
+        grid-template-columns: 1fr;
+        gap: 14px;
     }
 
     .game-card {
-        padding: 12px 14px;
-        border-width: 4px;
-        border-radius: 20px;
+        flex-direction: row;
+        justify-content: space-between;
+        text-align: left;
+        padding: 14px 16px;
+        border-radius: 22px;
+        gap: 14px;
     }
 
-    .card-icon {
-        font-size: 2.6rem;
-        margin-bottom: 4px;
+    .card-icon-wrap {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        font-size: 2.1rem;
+        margin-bottom: 0;
+        flex-shrink: 0;
     }
 
     .game-card h2 {
-        font-size: 1.3rem;
-        margin-bottom: 4px;
+        flex: 1;
+        font-size: 1.12rem;
+        margin-bottom: 0;
     }
 
-    .game-card p {
-        font-size: 0.9rem;
-        margin-bottom: 10px;
+    .play-pill {
+        padding: 8px 18px;
+        font-size: 0.92rem;
+        flex-shrink: 0;
     }
 
-    .play-badge {
-        font-size: 1.05rem;
-        padding: 7px 18px;
+    #race-setup-screen {
+        align-items: flex-start;
+        padding: calc(60px + env(safe-area-inset-top, 0px)) 14px calc(20px + env(safe-area-inset-bottom, 0px));
     }
 
-    .customization-section {
-        padding: 12px;
-        gap: 10px;
+    .setup-card {
+        padding: 18px 16px 20px;
+        border-radius: 24px;
     }
 
-    .cust-label {
-        font-size: 1rem;
-    }
-
-    .options-row {
-        gap: 8px;
-        flex-wrap: wrap;
-        justify-content: center;
+    .setup-groups {
+        gap: 14px;
+        margin: 16px 0 18px;
     }
 
     .rider-btn {
-        font-size: 0.9rem;
-        padding: 5px 11px;
-        gap: 6px;
-    }
-
-    .pilot-perk {
-        font-size: 0.64rem;
+        font-size: 0.92rem;
+        padding: 6px 12px 6px 7px;
+        gap: 7px;
     }
 
     .pilot-avatar {
-        width: 36px;
-        height: 36px;
+        width: 34px;
+        height: 34px;
     }
 
-    .color-btn {
-        width: 32px;
-        height: 32px;
+    .pilot-perk {
+        font-size: 0.65rem;
     }
 
     .team-btn {
-        font-size: 0.78rem;
+        font-size: 0.85rem;
         padding: 7px 11px;
     }
 
     .track-btn {
-        font-size: 0.74rem;
-        padding: 5px 9px;
+        font-size: 0.82rem;
+        padding: 6px 10px;
+    }
+
+    .start-race-btn {
+        width: 100%;
+        padding: 12px 24px;
+        font-size: 1.05rem;
     }
 
     .touch-controls {
@@ -649,106 +759,63 @@ body.in-game #btn-qr {
     }
 }
 
-/* Modal QR para Tablets y Celulares */
-.modal-overlay {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.65);
-    z-index: 500;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 20px;
-}
+/* Ajuste compacto para teléfonos en orientación horizontal (ej. Galaxy A20) */
+@media (max-height: 460px) and (orientation: landscape) {
+    #app-container {
+        border-radius: 0;
+        border: none;
+        max-width: 100%;
+        max-height: 100%;
+    }
 
-.qr-modal-card {
-    position: relative;
-    background: #ffffff;
-    border-radius: 28px;
-    padding: 30px 25px;
-    max-width: 440px;
-    width: 100%;
-    text-align: center;
-    box-shadow: 0 20px 40px rgba(0,0,0,0.3);
-    border: 5px solid #4caf50;
-    animation: popIn 0.25s ease-out;
-}
+    #menu-screen {
+        justify-content: center;
+        gap: 14px;
+        padding: 46px 18px 14px;
+    }
 
-@keyframes popIn {
-    0% { transform: scale(0.85); opacity: 0; }
-    100% { transform: scale(1); opacity: 1; }
-}
+    .games-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+    }
 
-.btn-close-modal {
-    position: absolute;
-    top: 15px;
-    right: 15px;
-    background: #f0f0f0;
-    border: none;
-    border-radius: 50%;
-    width: 36px;
-    height: 36px;
-    font-size: 1.2rem;
-    font-weight: bold;
-    cursor: pointer;
-}
+    .card-icon-wrap {
+        width: 64px;
+        height: 64px;
+        font-size: 2rem;
+        margin-bottom: 10px;
+        border-radius: 18px;
+    }
 
-.btn-close-modal:hover {
-    background: #e0e0e0;
-}
+    .game-card {
+        flex-direction: column;
+        text-align: center;
+        justify-content: space-between;
+        padding: 14px 12px;
+        gap: 0;
+    }
 
-.qr-modal-card h2 {
-    font-size: 1.5rem;
-    color: #2e7d32;
-    margin-bottom: 8px;
-}
+    .game-card h2 {
+        font-size: 1rem;
+        margin-bottom: 10px;
+    }
 
-.qr-modal-card p {
-    font-size: 1rem;
-    color: #555;
-    margin-bottom: 15px;
-}
+    .play-pill {
+        padding: 7px 18px;
+        font-size: 0.88rem;
+    }
 
-.qr-box {
-    display: inline-block;
-    padding: 12px;
-    background: #ffffff;
-    border-radius: 16px;
-    border: 3px solid #ffcc00;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-    margin-bottom: 15px;
-}
+    #race-setup-screen {
+        align-items: flex-start;
+        padding: 48px 16px 14px;
+    }
 
-.qr-box img {
-    display: block;
-    max-width: 100%;
-    height: auto;
-}
+    .setup-card {
+        padding: 14px 20px 16px;
+    }
 
-.url-badge {
-    background: #f1f8e9;
-    border: 2px dashed #81c784;
-    border-radius: 12px;
-    padding: 10px;
-    margin-bottom: 12px;
-    color: #333;
+    .setup-groups {
+        gap: 10px;
+        margin: 12px 0 14px;
+    }
 }
-
-.url-badge span {
-    font-size: 0.85rem;
-    display: block;
-    color: #666;
-}
-
-.url-badge strong {
-    font-size: 1.25rem;
-    color: #1b5e20;
-    letter-spacing: 0.5px;
-}
-
-.qr-hint {
-    font-size: 0.85rem !important;
-    color: #888 !important;
-    margin-bottom: 0 !important;
-}
-

@@ -5,161 +5,151 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>🎮 ¡Juegos de Joaquín e Ignacio! - Moto, F1 y Granja 🌟</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
+    <title>Juegos de Joaquín</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,900;1,800;1,900&family=Orbitron:wght@700;900&family=Titillium+Web:ital,wght@0,600;0,700;0,900;1,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=20261214d">
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,900;1,800;1,900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Titillium+Web:ital,wght@0,600;0,700;0,900;1,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css?v=20261215">
 </head>
-<body>
+<body class="on-menu">
     <div id="app-container">
         <!-- Barra de herramientas superior -->
         <header id="top-bar">
-            <button id="btn-home" class="top-btn" title="Volver al Menú">
-                <span>🏠 Menú</span>
+            <button id="btn-home" class="top-btn" type="button" title="Volver al Inicio" aria-label="Volver al Inicio">
+                <span>🏠</span> <span class="home-label">Menú</span>
             </button>
-            <div style="display: flex; gap: 10px;">
-                <button id="btn-qr" class="top-btn" title="Jugar en Tablet o Celular" style="background: #e8f5e9; border-color: #4caf50; color: #2e7d32;">
-                    <span>📲 En Tablet</span>
+            <div class="top-actions">
+                <button id="btn-sound" class="icon-btn" type="button" title="Activar o silenciar sonido" aria-label="Activar o silenciar sonido">
+                    <span id="sound-icon">🔊</span>
                 </button>
-                <button id="btn-sound" class="top-btn" title="Activar/Silenciar Sonido">
-                    <span id="sound-icon">🔊</span> <span id="sound-text">Sonido</span>
-                </button>
-                <button id="btn-fullscreen" class="top-btn" title="Pantalla Completa">
+                <button id="btn-fullscreen" class="icon-btn" type="button" title="Pantalla completa" aria-label="Pantalla completa">
                     <span>⛶</span>
                 </button>
             </div>
         </header>
 
-        <!-- Modal QR para conectar Tablet / Celular -->
-        <div id="qr-modal" class="modal-overlay" style="display: none;">
-            <div class="qr-modal-card">
-                <button id="btn-close-qr" class="btn-close-modal">✕</button>
-                <h2>📲 ¡Jugar en Tablet o Celular! 🎮</h2>
-                <p>Apunta la cámara de tu tablet o celular aquí para abrir el juego al instante:</p>
-                <div class="qr-box">
-                    <img src="qr.png" alt="Código QR del juego" width="220" height="220">
-                </div>
-                <div class="url-badge">
-                    <span>Enlace público web:</span>
-                    <strong>https://jifacorp.github.io/JIFAGAMES/</strong>
-                </div>
-                <p class="qr-hint">💡 Funciona desde cualquier tablet o celular, en cualquier lugar con internet.</p>
-            </div>
-        </div>
-
-        <!-- Canvas donde se dibuja el juego -->
+        <!-- Canvas donde se dibujan Moto y F1 -->
         <canvas id="game-canvas"></canvas>
 
-        <!-- Pantalla de Menú Principal -->
-        <div id="menu-screen">
-            <div class="title-container">
-                <h1>🎮 ¡AVENTURAS DE JOAQUÍN! 🌟</h1>
-                <p>¡Elige tu juego favorito y a divertirte!</p>
-            </div>
+        <!-- Pantalla de Inicio Minimalista -->
+        <section id="menu-screen" aria-label="Juegos de Joaquín">
+            <header class="menu-header">
+                <h1>Juegos de Joaquín</h1>
+            </header>
 
-            <!-- Selector de Juegos -->
             <div class="games-grid">
-                <!-- Juego 1: Colinas y Saltos -->
-                <div class="game-card" id="card-hills">
-                    <div class="card-icon">🏔️🛵</div>
+                <button class="game-card hills-card" id="card-hills" type="button">
+                    <div class="card-icon-wrap hills-tint">🏔️🛵</div>
                     <h2>Colinas y Saltos</h2>
-                    <p>Acelera, frena, haz saltos en las montañas y llega a la meta sin caerte.</p>
-                    <div class="play-badge">¡JUGAR AHORA! ▶</div>
-                </div>
+                    <span class="play-pill hills-pill">Jugar</span>
+                </button>
 
-                <!-- Juego 2: Gran Premio de F1 de Chile -->
-                <div class="game-card" id="card-lanes">
-                    <div class="card-icon">🏎️🇨🇱</div>
+                <button class="game-card lanes-card" id="card-lanes" type="button">
+                    <div class="card-icon-wrap lanes-tint">🏎️🇨🇱</div>
                     <h2>Gran Premio de Chile</h2>
-                    <p>¡Carrera de 1 minuto en Atacama, los Andes y el Sur! Sube al podio (1º, 2º o 3º) para avanzar de pista.</p>
-                    <div class="play-badge">¡A CORRER! ▶</div>
-                </div>
+                    <span class="play-pill lanes-pill">Jugar</span>
+                </button>
 
-                <!-- Juego 3: La Granja de Joaquín -->
-                <div class="game-card farm-card" id="card-farm">
-                    <div class="card-icon">🌱🏡</div>
+                <button class="game-card farm-card" id="card-farm" type="button">
+                    <div class="card-icon-wrap farm-tint">🌱🏡</div>
                     <h2>La Granja de Joaquín</h2>
-                    <p>Riega las plantas, guarda los objetos en el baúl y duerme para ver crecer tu granja.</p>
-                    <div class="play-badge farm-badge">¡A LA GRANJA! ▶</div>
-                </div>
+                    <span class="play-pill farm-pill">Jugar</span>
+                </button>
             </div>
+        </section>
 
-            <!-- Personalización: Piloto y Color de la Moto -->
-            <div class="customization-section">
-                <!-- Elegir Personaje -->
-                <div class="cust-group">
-                    <span class="cust-label">Elige tu Personaje (Todos los juegos):</span>
-                    <div class="options-row" id="riders-container">
-                        <button class="rider-btn pilot-card active" data-rider="joaquin" title="Joaquín">
-                            <img src="assets/joaquin.jpg?v=20261214c" alt="Joaquín" class="pilot-avatar">
-                            <div class="pilot-info">
-                                <span>Joaquín</span>
-                                <small class="pilot-perk">⚡ 4 Nitros · Giro Ágil</small>
-                            </div>
-                        </button>
-                        <button class="rider-btn pilot-card" data-rider="ignacio" title="Ignacio">
-                            <img src="assets/ignacio.jpg" alt="Ignacio" class="pilot-avatar">
-                            <div class="pilot-info">
-                                <span>Ignacio</span>
-                                <small class="pilot-perk">🏎️ +Velocidad · Agarre</small>
-                            </div>
-                        </button>
+        <!-- Pantalla Previa de Configuración para Juegos de Carrera -->
+        <section id="race-setup-screen" style="display: none;" aria-label="Configurar carrera">
+            <div class="setup-card">
+                <div class="setup-header">
+                    <button id="btn-setup-back" class="icon-btn setup-back-btn" type="button" title="Volver" aria-label="Volver">
+                        ←
+                    </button>
+                    <div class="setup-title-wrap">
+                        <span id="setup-icon" class="setup-icon">🏎️</span>
+                        <h2 id="setup-title">Gran Premio de Chile</h2>
+                    </div>
+                    <div class="setup-spacer" aria-hidden="true"></div>
+                </div>
+
+                <div class="setup-groups">
+                    <div class="setup-group">
+                        <span class="setup-label">Piloto</span>
+                        <div class="options-row" id="riders-container">
+                            <button class="rider-btn active" type="button" data-rider="joaquin" title="Joaquín">
+                                <img src="assets/joaquin.jpg?v=20261214c" alt="Joaquín" class="pilot-avatar">
+                                <div class="pilot-info">
+                                    <span>Joaquín</span>
+                                    <small class="pilot-perk">⚡ 4 Nitros · Giro Ágil</small>
+                                </div>
+                            </button>
+                            <button class="rider-btn" type="button" data-rider="ignacio" title="Ignacio">
+                                <img src="assets/ignacio.jpg" alt="Ignacio" class="pilot-avatar">
+                                <div class="pilot-info">
+                                    <span>Ignacio</span>
+                                    <small class="pilot-perk">🏎️ +Velocidad · Agarre</small>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="setup-group">
+                        <span class="setup-label" id="setup-color-label">Escudería</span>
+                        <div class="options-row" id="colors-container">
+                            <button class="team-btn active" type="button" data-team="ferrari" data-color="#DC0000" style="--swatch: #DC0000; --swatch-end: #FFCC00;" title="Ferrari">
+                                <span class="team-dot"></span>
+                                <span>Ferrari</span>
+                            </button>
+                            <button class="team-btn" type="button" data-team="mercedes" data-color="#00D2BE" style="--swatch: #222B30; --swatch-end: #00D2BE;" title="Mercedes">
+                                <span class="team-dot"></span>
+                                <span>Mercedes</span>
+                            </button>
+                            <button class="team-btn" type="button" data-team="redbull" data-color="#121F45" style="--swatch: #121F45; --swatch-end: #E10600;" title="Red Bull">
+                                <span class="team-dot"></span>
+                                <span>Red Bull</span>
+                            </button>
+                            <button class="team-btn" type="button" data-team="mclaren" data-color="#FF8000" style="--swatch: #FF8000; --swatch-end: #18181B;" title="McLaren">
+                                <span class="team-dot"></span>
+                                <span>McLaren</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="setup-group" id="setup-tracks-group">
+                        <span class="setup-label">Circuito</span>
+                        <div class="options-row" id="tracks-container">
+                            <button class="track-btn" type="button" data-track="0">🏜️ Atacama</button>
+                            <button class="track-btn active" type="button" data-track="1">🏙️ Temuco</button>
+                            <button class="track-btn" type="button" data-track="2">🏔️ Andes</button>
+                            <button class="track-btn" type="button" data-track="3">🌲 Lagos</button>
+                            <button class="track-btn" type="button" data-track="4">❄️ Patagonia</button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Elegir Escudería / Color del Auto -->
-                <div class="cust-group">
-                    <span class="cust-label">Escudería / Color (Moto y F1):</span>
-                    <div class="options-row" id="colors-container">
-                        <button class="team-btn active" data-team="ferrari" data-color="#DC0000" style="background: linear-gradient(135deg, #DC0000 68%, #FFCC00 100%);" title="Ferrari">
-                            <span>Ferrari</span>
-                        </button>
-                        <button class="team-btn" data-team="mercedes" data-color="#00D2BE" style="background: linear-gradient(135deg, #222B30 45%, #00D2BE 100%);" title="Mercedes">
-                            <span>Mercedes</span>
-                        </button>
-                        <button class="team-btn" data-team="redbull" data-color="#121F45" style="background: linear-gradient(135deg, #121F45 55%, #E10600 82%, #FFCC00 100%);" title="Red Bull">
-                            <span>Red Bull</span>
-                        </button>
-                        <button class="team-btn" data-team="mclaren" data-color="#FF8000" style="background: linear-gradient(135deg, #FF8000 68%, #18181B 100%);" title="McLaren">
-                            <span>McLaren</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Elegir Circuito Inicial -->
-                <div class="cust-group" style="width: 100%;">
-                    <span class="cust-label">Circuito (Solo F1):</span>
-                    <div class="options-row" id="tracks-container">
-                        <button class="track-btn" data-track="0">🏜️ Atacama</button>
-                        <button class="track-btn active" data-track="1">🏙️ Temuco (Real)</button>
-                        <button class="track-btn" data-track="2">🏔️ Andes</button>
-                        <button class="track-btn" data-track="3">🌲 Lagos</button>
-                        <button class="track-btn" data-track="4">❄️ Patagonia</button>
-                    </div>
-                </div>
+                <button id="btn-start-race" class="start-race-btn" type="button">Jugar</button>
             </div>
-        </div>
+        </section>
 
         <!-- Controles Táctiles en Pantalla para Colinas (Juego 1) -->
         <div id="controls-hills" class="touch-controls" style="display: none;">
             <div class="controls-left">
-                <button id="btn-brake" class="big-btn btn-brake">
+                <button id="btn-brake" class="big-btn btn-brake" type="button">
                     🛑
                     <span>Frenar</span>
                 </button>
-                <button id="btn-horn" class="big-btn btn-horn">
+                <button id="btn-horn" class="big-btn btn-horn" type="button">
                     📯
                     <span>Bocina</span>
                 </button>
             </div>
             <div class="controls-right">
-                <button id="btn-jump" class="big-btn btn-jump">
+                <button id="btn-jump" class="big-btn btn-jump" type="button">
                     🚀
                     <span>Salto</span>
                 </button>
-                <button id="btn-gas" class="big-btn btn-gas">
+                <button id="btn-gas" class="big-btn btn-gas" type="button">
                     🟢
                     <span>Acelerar</span>
                 </button>
@@ -169,16 +159,16 @@
         <!-- Controles Táctiles en Pantalla para Carrera de F1 (Juego 2) -->
         <div id="controls-lanes" class="touch-controls" style="display: none;">
             <div class="controls-left">
-                <button id="btn-lane-left" class="big-btn btn-dir" title="Izquierda">
+                <button id="btn-lane-left" class="big-btn btn-dir" type="button" title="Izquierda">
                     ⬅️
                 </button>
             </div>
             <div class="controls-right lanes-right">
-                <button id="btn-lane-nitro" class="big-btn btn-nitro" title="Nitro Top Gear">
+                <button id="btn-lane-nitro" class="big-btn btn-nitro" type="button" title="Nitro Top Gear">
                     ⚡
                     <span>NITRO <b id="nitro-count">3</b></span>
                 </button>
-                <button id="btn-lane-right" class="big-btn btn-dir" title="Derecha">
+                <button id="btn-lane-right" class="big-btn btn-dir" type="button" title="Derecha">
                     ➡️
                 </button>
             </div>
@@ -190,6 +180,6 @@
     <script src="js/characters.js?v=20261214d"></script>
     <script src="js/game-hills.js?v=20261214d"></script>
     <script src="js/game-lanes.js?v=20261214d"></script>
-    <script src="js/main.js?v=20261214d"></script>
+    <script src="js/main.js?v=20261215"></script>
 </body>
 </html>
