@@ -4,9 +4,21 @@ import { soundManager } from '../audio/SoundManager.js';
 const ACTION_THEME = {
   idle: { fill: 0x99b898, stroke: 0x627d61, icon: 'icon-idle', active: false },
   water: { fill: 0x4dbdf2, stroke: 0x1d709c, icon: 'icon-water', active: true },
+  'refill-water': { fill: 0x3fa9f5, stroke: 0x165e8a, icon: 'icon-refill', active: true },
   pickup: { fill: 0xffb84d, stroke: 0x9c5b10, icon: 'icon-pickup', active: true },
   store: { fill: 0x66cc5a, stroke: 0x266e1e, icon: 'icon-store', active: true },
   harvest: { fill: 0xff6b81, stroke: 0x992338, icon: 'icon-harvest', active: true },
+  'deposit-harvest': { fill: 0xff6b81, stroke: 0x992338, icon: 'icon-harvest', active: true },
+  'pet-animal': { fill: 0xff7aa2, stroke: 0xa8264c, icon: 'icon-pet', active: true },
+  'pet-bunny': { fill: 0xff7aa2, stroke: 0xa8264c, icon: 'icon-pet', active: true },
+  'catch-bunny': { fill: 0x5d576b, stroke: 0x26242c, icon: 'icon-catch', active: true },
+  'take-carrot': { fill: 0xff9f43, stroke: 0x9c450b, icon: 'icon-carrot', active: true },
+  'feed-bunny': { fill: 0xff9f43, stroke: 0x9c450b, icon: 'icon-feed', active: true },
+  'shake-tree': { fill: 0xf45d48, stroke: 0x8f1919, icon: 'icon-shake', active: true },
+  'catch-bug': { fill: 0xffd447, stroke: 0xa66e0c, icon: 'icon-sparkle', active: true },
+  'enter-house': { fill: 0xb67b49, stroke: 0x5e3418, icon: 'icon-door', active: true },
+  'exit-house': { fill: 0xb67b49, stroke: 0x5e3418, icon: 'icon-door-out', active: true },
+  'toggle-lamp': { fill: 0xf4c542, stroke: 0x8c6212, icon: 'icon-lamp', active: true },
   sleep: { fill: 0x7b8cde, stroke: 0x35438a, icon: 'icon-sleep', active: true },
 };
 
@@ -17,9 +29,14 @@ export class UIScene extends Phaser.Scene {
       day: 1,
       stars: 0,
       watered: 0,
+      waterCharges: 2,
       stored: 0,
+      animals: 0,
       bedEnabled: false,
       carrying: null,
+      inHouse: false,
+      bunnyStatus: 'wild',
+      bunnyHungry: false,
     };
     this.actionType = 'idle';
     this.joyPointerId = null;
@@ -54,7 +71,7 @@ export class UIScene extends Phaser.Scene {
     this.dayText = this.add
       .text(-28, 0, '1', {
         fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
-        fontSize: '26px',
+        fontSize: '25px',
         fontStyle: 'bold',
         color: '#5E3A24',
       })
@@ -64,7 +81,7 @@ export class UIScene extends Phaser.Scene {
     this.starText = this.add
       .text(52, 0, '0', {
         fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
-        fontSize: '26px',
+        fontSize: '25px',
         fontStyle: 'bold',
         color: '#8C5208',
       })
@@ -74,57 +91,105 @@ export class UIScene extends Phaser.Scene {
     this.leftBg.lineStyle(4, 0xd8a85a, 1);
     this.leftBg.fillRoundedRect(-86, -26, 172, 52, 26);
     this.leftBg.strokeRoundedRect(-86, -26, 172, 52, 26);
-
     this.leftPill.add([this.leftBg, this.sunIcon, this.dayText, this.starIcon, this.starText]);
 
-    // 2) Píldora central: 2 misiones diarias puramente visuales + luna al completar
+    // 2) Insignia discreta del Conejo Negro ("Pana") debajo de la píldora izquierda
+    this.bunnyBadge = this.add.container(0, 0).setDepth(100);
+    const bunnyBg = this.add.graphics();
+    bunnyBg.fillStyle(0xfff8e6, 0.94);
+    bunnyBg.lineStyle(3.5, 0xd8a85a, 1);
+    bunnyBg.fillRoundedRect(-72, -20, 144, 40, 20);
+    bunnyBg.strokeRoundedRect(-72, -20, 144, 40, 20);
+    this.bunnyBadgeIcon = this.add.image(-46, 0, 'icon-bunny').setScale(0.46);
+    this.bunnyNameText = this.add
+      .text(0, 0, 'Pana', {
+        fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
+        fontSize: '19px',
+        fontStyle: 'bold',
+        color: '#5E3A24',
+      })
+      .setOrigin(0.5);
+    this.bunnyStatusIcon = this.add.image(46, 0, 'icon-check').setScale(0.68).setVisible(false);
+    this.bunnyHungryIcon = this.add.image(46, 0, 'icon-carrot').setScale(0.44).setVisible(false);
+    this.bunnyWildDot = this.add.circle(46, 0, 7, 0xffb84d).setStrokeStyle(2, 0x9c5b10);
+    this.bunnyBadge.add([
+      bunnyBg,
+      this.bunnyBadgeIcon,
+      this.bunnyNameText,
+      this.bunnyStatusIcon,
+      this.bunnyHungryIcon,
+      this.bunnyWildDot,
+    ]);
+
+    // 3) Píldora central: 3 misiones diarias + 2 gotitas de agua
     this.centerPill = this.add.container(0, 0).setDepth(100);
     this.centerBg = this.add.graphics();
     this.centerBg.fillStyle(0xfff8e6, 0.94);
     this.centerBg.lineStyle(4, 0xd8a85a, 1);
-    this.centerBg.fillRoundedRect(-146, -28, 292, 56, 28);
-    this.centerBg.strokeRoundedRect(-146, -28, 292, 56, 28);
+    this.centerBg.fillRoundedRect(-182, -28, 364, 56, 28);
+    this.centerBg.strokeRoundedRect(-182, -28, 364, 56, 28);
 
-    this.canIcon = this.add.image(-104, 0, 'icon-can').setScale(0.62);
+    // Misión Regadera (0/4) + 2 gotitas de carga
+    this.canIcon = this.add.image(-146, -4, 'icon-can').setScale(0.56);
+    this.drop1 = this.add.image(-152, 17, 'drop-full').setScale(0.65);
+    this.drop2 = this.add.image(-138, 17, 'drop-full').setScale(0.65);
     this.waterCountText = this.add
-      .text(-52, 0, '0/4', {
+      .text(-102, 0, '0/4', {
         fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
-        fontSize: '26px',
+        fontSize: '24px',
         fontStyle: 'bold',
         color: '#1E709E',
       })
       .setOrigin(0.5);
-    this.waterCheck = this.add.image(-10, -14, 'icon-check').setScale(0.68).setVisible(false);
+    this.waterCheck = this.add.image(-70, -14, 'icon-check').setScale(0.64).setVisible(false);
 
-    this.chestIcon = this.add.image(38, 0, 'icon-chest').setScale(0.62);
+    // Misión Baúl (0/3)
+    this.chestIcon = this.add.image(-24, 0, 'icon-chest').setScale(0.56);
     this.storeCountText = this.add
-      .text(92, 0, '0/3', {
+      .text(20, 0, '0/3', {
         fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
-        fontSize: '26px',
+        fontSize: '24px',
         fontStyle: 'bold',
         color: '#8C4E1B',
       })
       .setOrigin(0.5);
-    this.storeCheck = this.add.image(128, -14, 'icon-check').setScale(0.68).setVisible(false);
+    this.storeCheck = this.add.image(50, -14, 'icon-check').setScale(0.64).setVisible(false);
+
+    // Misión Animales (0/2)
+    this.animalIcon = this.add.image(96, 0, 'icon-animal').setScale(0.56);
+    this.animalCountText = this.add
+      .text(140, 0, '0/2', {
+        fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
+        fontSize: '24px',
+        fontStyle: 'bold',
+        color: '#A8264C',
+      })
+      .setOrigin(0.5);
+    this.animalCheck = this.add.image(168, -14, 'icon-check').setScale(0.64).setVisible(false);
 
     this.centerPill.add([
       this.centerBg,
       this.canIcon,
+      this.drop1,
+      this.drop2,
       this.waterCountText,
       this.waterCheck,
       this.chestIcon,
       this.storeCountText,
       this.storeCheck,
+      this.animalIcon,
+      this.animalCountText,
+      this.animalCheck,
     ]);
 
-    // Indicador de cama/luna al terminar ambas misiones
+    // Indicador de cama/luna al completar las 3 misiones
     this.bedBadge = this.add.container(0, 0).setDepth(101).setVisible(false);
     const bedBadgeBg = this.add.graphics();
     bedBadgeBg.fillStyle(0x5264b8, 0.95);
     bedBadgeBg.lineStyle(4, 0xffe066, 1);
-    bedBadgeBg.fillCircle(0, 0, 26);
-    bedBadgeBg.strokeCircle(0, 0, 26);
-    const bedBadgeIcon = this.add.image(0, 0, 'icon-moon').setScale(0.66);
+    bedBadgeBg.fillCircle(0, 0, 24);
+    bedBadgeBg.strokeCircle(0, 0, 24);
+    const bedBadgeIcon = this.add.image(0, 0, 'icon-moon').setScale(0.62);
     this.bedBadge.add([bedBadgeBg, bedBadgeIcon]);
 
     this.tweens.add({
@@ -137,7 +202,7 @@ export class UIScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
-    // 3) Botones discretos arriba derecha: Sonido, Bloqueo de Orientación, Pantalla Completa y Home
+    // 4) Botones discretos arriba derecha: Sonido, Bloqueo de Orientación, Pantalla Completa y Home
     this.orientationLocked = false;
     try {
       this.orientationLocked = window.localStorage.getItem('granja_lock_orientation') === '1';
@@ -223,8 +288,8 @@ export class UIScene extends Phaser.Scene {
   showMiniToast(message) {
     const w = this.scale.width || window.innerWidth;
     const h = this.scale.height || window.innerHeight;
-    const hudScale = Phaser.Math.Clamp(Math.min(w / 960, h / 540), 0.72, 1.05);
-    const toastY = Math.round(78 * hudScale + 10);
+    const hudScale = Phaser.Math.Clamp(Math.min(w / 980, h / 540), 0.68, 1.04);
+    const toastY = Math.round(78 * hudScale + 12);
 
     if (this.miniToast) {
       this.miniToast.destroy();
@@ -307,7 +372,6 @@ export class UIScene extends Phaser.Scene {
 
     this.joyContainer.add([this.joyBase, this.joyKnob]);
 
-    // Escuchar toques globales para permitir seguimiento fluido del dedo izquierdo sin soltarse
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.onPointerUp, this);
@@ -321,7 +385,6 @@ export class UIScene extends Phaser.Scene {
     const w = this.scale.width || window.innerWidth;
     const h = this.scale.height || window.innerHeight;
 
-    // Cualquier toque en el cuadrante inferior izquierdo activa/mueve el joystick comodamente para niños
     if (pointer.x < w * 0.46 && pointer.y > h * 0.38) {
       this.joyPointerId = pointer.id;
       this.updateJoystickFromPointer(pointer);
@@ -427,10 +490,21 @@ export class UIScene extends Phaser.Scene {
     this.starText.setText(`${this.hudState.stars}`);
     this.waterCountText.setText(`${this.hudState.watered}/4`);
     this.storeCountText.setText(`${this.hudState.stored}/3`);
+    this.animalCountText.setText(`${this.hudState.animals}/2`);
+
+    this.drop1.setTexture(this.hudState.waterCharges >= 1 ? 'drop-full' : 'drop-empty');
+    this.drop2.setTexture(this.hudState.waterCharges >= 2 ? 'drop-full' : 'drop-empty');
 
     this.waterCheck.setVisible(this.hudState.watered >= 4);
     this.storeCheck.setVisible(this.hudState.stored >= 3);
+    this.animalCheck.setVisible(this.hudState.animals >= 2);
     this.bedBadge.setVisible(Boolean(this.hudState.bedEnabled));
+
+    const isPet = this.hudState.bunnyStatus === 'pet';
+    const isHungry = isPet && Boolean(this.hudState.bunnyHungry);
+    this.bunnyWildDot.setVisible(!isPet);
+    this.bunnyStatusIcon.setVisible(isPet && !isHungry);
+    this.bunnyHungryIcon.setVisible(isHungry);
   }
 
   showStarCelebration() {
@@ -440,10 +514,8 @@ export class UIScene extends Phaser.Scene {
     const cy = h / 2 - 12;
 
     const star = this.add.image(cx, cy, 'big-star').setDepth(220).setScale(0.15);
-    const sparkles = [];
     for (let i = 0; i < 6; i += 1) {
       const sp = this.add.image(cx, cy, 'sparkle').setDepth(219).setScale(0.9);
-      sparkles.push(sp);
       const a = (i * Math.PI * 2) / 6;
       this.tweens.add({
         targets: sp,
@@ -484,18 +556,23 @@ export class UIScene extends Phaser.Scene {
     const w = this.scale.width || window.innerWidth;
     const h = this.scale.height || window.innerHeight;
 
-    const hudScale = Phaser.Math.Clamp(Math.min(w / 960, h / 540), 0.72, 1.05);
-    const topY = Math.round(36 * hudScale + 6);
+    const hudScale = Phaser.Math.Clamp(Math.min(w / 1020, h / 540), 0.68, 1.02);
+    const topY = Math.round(34 * hudScale + 6);
 
-    // HUD superior
-    this.leftPill.setScale(hudScale).setPosition(Math.round(98 * hudScale + 12), topY);
-    this.centerPill.setScale(hudScale).setPosition(Math.round(w / 2), topY);
+    const leftX = Math.round(92 * hudScale + 12);
+    this.leftPill.setScale(hudScale).setPosition(leftX, topY);
+    this.bunnyBadge
+      .setScale(hudScale)
+      .setPosition(Math.round(78 * hudScale + 12), Math.round(topY + 52 * hudScale));
+
+    const centerX = Math.round(w / 2 - 22 * hudScale);
+    this.centerPill.setScale(hudScale).setPosition(centerX, topY);
     this.bedBadge
       .setScale(hudScale)
-      .setPosition(Math.round(w / 2 + 180 * hudScale), topY);
+      .setPosition(Math.round(centerX + 212 * hudScale), topY);
 
-    const rightEdge = w - Math.round(34 * hudScale + 10);
-    const btnStep = Math.round(52 * hudScale);
+    const rightEdge = w - Math.round(30 * hudScale + 10);
+    const btnStep = Math.round(50 * hudScale);
     this.fullscreenBtn.setScale(hudScale).setPosition(rightEdge, topY);
     this.orientLockBtn.setScale(hudScale).setPosition(rightEdge - btnStep, topY);
     this.soundBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 2, topY);
@@ -503,14 +580,12 @@ export class UIScene extends Phaser.Scene {
       this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 3, topY);
     }
 
-    // Joystick inferior izquierda
-    const ctrlScale = Phaser.Math.Clamp(Math.min(w / 900, h / 500), 0.78, 1.12);
+    const ctrlScale = Phaser.Math.Clamp(Math.min(w / 900, h / 500), 0.76, 1.12);
     const joyX = Math.round(86 * ctrlScale + 16);
     const joyY = Math.round(h - (82 * ctrlScale + 14));
     this.joyContainer.setScale(ctrlScale).setPosition(joyX, joyY);
     this.joyBasePos = { x: joyX, y: joyY };
 
-    // Botón gigante de Acción inferior derecha
     const actX = Math.round(w - (84 * ctrlScale + 18));
     const actY = Math.round(h - (82 * ctrlScale + 14));
     this.actionContainer.setScale(ctrlScale).setPosition(actX, actY);

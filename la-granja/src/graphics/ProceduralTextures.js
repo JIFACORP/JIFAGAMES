@@ -1226,6 +1226,836 @@ function generateFxAndIcons(scene) {
   });
 }
 
+function generateExpandedFarmTextures(scene) {
+  // Brillo cálido de ventana al anochecer
+  makeTex(scene, 'cabin-window-glow', 36, 32, (ctx) => {
+    fillRoundRect(ctx, 2, 2, 32, 28, 6, '#FFE57F', '#704728', 2.5);
+    ctx.strokeStyle = '#704728';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(18, 2);
+    ctx.lineTo(18, 30);
+    ctx.moveTo(2, 16);
+    ctx.lineTo(34, 16);
+    ctx.stroke();
+  });
+
+  // Pozo de agua acogedor (88x92)
+  makeTex(scene, 'well-cozy', 88, 92, (ctx) => {
+    ctx.fillStyle = 'rgba(40, 62, 28, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(44, 78, 36, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Base circular de piedra
+    fillRoundRect(ctx, 14, 44, 60, 34, 14, '#B5B8BE', '#5E6168', 3.2);
+    drawCircle(ctx, 44, 46, 28, '#C8CBD0', '#5E6168', 3);
+    drawCircle(ctx, 44, 46, 20, '#4CB6EB', '#296E96', 2.5);
+    drawCircle(ctx, 38, 42, 4, 'rgba(255,255,255,0.65)');
+
+    // Postes y techito de madera
+    fillRoundRect(ctx, 18, 16, 8, 32, 3, '#A96B3E', '#5E361C', 2.5);
+    fillRoundRect(ctx, 62, 16, 8, 32, 3, '#A96B3E', '#5E361C', 2.5);
+    ctx.beginPath();
+    ctx.moveTo(8, 24);
+    ctx.quadraticCurveTo(44, -2, 80, 24);
+    ctx.closePath();
+    ctx.fillStyle = '#E67954';
+    ctx.fill();
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = '#6D4123';
+    ctx.stroke();
+
+    // Cubeta colgada
+    ctx.strokeStyle = '#6D4123';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(44, 24);
+    ctx.lineTo(44, 34);
+    ctx.stroke();
+    fillRoundRect(ctx, 38, 33, 12, 11, 3, '#C68B59', '#5E361C', 2);
+  });
+
+  // Caja de zanahorias para el conejo (76x60)
+  makeTex(scene, 'feed-box', 76, 60, (ctx) => {
+    ctx.fillStyle = 'rgba(40, 60, 25, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(38, 50, 32, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Zanahorias asomando
+    [22, 38, 54].forEach((cx, i) => {
+      ctx.save();
+      ctx.translate(cx, 20 + (i === 1 ? -3 : 0));
+      ctx.strokeStyle = '#47A33A';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -2);
+      ctx.lineTo(-4, -12);
+      ctx.moveTo(0, -2);
+      ctx.lineTo(4, -12);
+      ctx.stroke();
+      ctx.fillStyle = '#FF8A2B';
+      ctx.strokeStyle = '#9C450B';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 7, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    fillRoundRect(ctx, 10, 24, 56, 28, 8, '#D4955A', '#6D4123', 3.2);
+    ctx.strokeStyle = '#8F572D';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(12, 38);
+    ctx.lineTo(64, 38);
+    ctx.stroke();
+  });
+
+  // Canasta de cosecha (76x60)
+  makeTex(scene, 'harvest-basket', 76, 60, (ctx) => {
+    ctx.fillStyle = 'rgba(40, 60, 25, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(38, 50, 32, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Asa
+    ctx.strokeStyle = '#7A4924';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(38, 25, 22, Math.PI, 0);
+    ctx.stroke();
+
+    // Cuerpo tejido
+    fillRoundRect(ctx, 12, 23, 52, 29, 12, '#DFAA6E', '#6D4123', 3.2);
+    fillRoundRect(ctx, 10, 20, 56, 9, 5, '#EEBD82', '#6D4123', 2.6);
+    ctx.strokeStyle = '#B87E45';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(22, 29);
+    ctx.lineTo(22, 50);
+    ctx.moveTo(38, 29);
+    ctx.lineTo(38, 50);
+    ctx.moveTo(54, 29);
+    ctx.lineTo(54, 50);
+    ctx.stroke();
+  });
+
+  // Manzanos sacudibles (124x136)
+  const drawAppleTree = (key, withApples) => {
+    makeTex(scene, key, 124, 136, (ctx) => {
+      ctx.fillStyle = 'rgba(42, 82, 34, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(62, 118, 40, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      fillRoundRect(ctx, 49, 74, 26, 44, 9, '#A96B3E', '#693E1E', 3);
+
+      drawCircle(ctx, 38, 60, 27, '#58A844', '#39732A', 3);
+      drawCircle(ctx, 86, 60, 27, '#58A844', '#39732A', 3);
+      drawCircle(ctx, 62, 42, 33, '#6BC250', '#39732A', 3);
+      drawCircle(ctx, 40, 59, 24, '#67BA4C');
+      drawCircle(ctx, 84, 59, 24, '#67BA4C');
+      drawCircle(ctx, 62, 43, 30, '#78CE5B');
+
+      if (withApples) {
+        const apples = [
+          [38, 56],
+          [62, 32],
+          [85, 56],
+          [52, 66],
+          [75, 42],
+        ];
+        apples.forEach(([ax, ay]) => {
+          drawCircle(ctx, ax, ay, 7.5, '#FF4747', '#8F1919', 2);
+          drawCircle(ctx, ax - 2, ay - 2.5, 2, '#FFB3B3');
+        });
+      }
+    });
+  };
+  drawAppleTree('tree-apple-full', true);
+  drawAppleTree('tree-apple-empty', false);
+
+  // Ítems que Joaquín puede llevar sobre la cabeza
+  makeTex(scene, 'item-apple', 48, 48, (ctx) => {
+    ctx.strokeStyle = '#6D4123';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(24, 14);
+    ctx.lineTo(26, 8);
+    ctx.stroke();
+    drawCircle(ctx, 29, 10, 4, '#6FD155', '#2E6E22', 1.6);
+    drawCircle(ctx, 24, 27, 13, '#FF4747', '#8F1919', 2.6);
+    drawCircle(ctx, 19, 22, 3.5, '#FFB3B3');
+  });
+
+  makeTex(scene, 'item-carrot-food', 48, 48, (ctx) => {
+    ctx.save();
+    ctx.translate(24, 26);
+    ctx.rotate(-0.45);
+    ctx.strokeStyle = '#47A33A';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(-5, -20);
+    ctx.moveTo(0, -10);
+    ctx.lineTo(0, -21);
+    ctx.moveTo(0, -10);
+    ctx.lineTo(5, -20);
+    ctx.stroke();
+
+    ctx.fillStyle = '#FF8A2B';
+    ctx.strokeStyle = '#9C450B';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-7, -10);
+    ctx.quadraticCurveTo(0, -14, 7, -10);
+    ctx.lineTo(2, 14);
+    ctx.quadraticCurveTo(0, 17, -2, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  makeTex(scene, 'item-harvest-strawberry', 48, 48, (ctx) => {
+    ctx.fillStyle = '#FF4D6A';
+    ctx.strokeStyle = '#991F36';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(13, 18);
+    ctx.quadraticCurveTo(24, 11, 35, 18);
+    ctx.quadraticCurveTo(33, 35, 24, 38);
+    ctx.quadraticCurveTo(15, 35, 13, 18);
+    ctx.fill();
+    ctx.stroke();
+    drawCircle(ctx, 24, 13, 4.5, '#59B444', '#336E26', 1.8);
+    drawCircle(ctx, 20, 24, 1.5, '#FFE885');
+    drawCircle(ctx, 28, 26, 1.5, '#FFE885');
+  });
+
+  makeTex(scene, 'item-harvest-sunflower', 48, 48, (ctx) => {
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i * Math.PI * 2) / 8;
+      drawCircle(ctx, 24 + Math.cos(a) * 11, 24 + Math.sin(a) * 11, 5.5, '#FFD93D', '#C98316', 1.5);
+    }
+    drawCircle(ctx, 24, 24, 8.5, '#8C522B', '#542D14', 2);
+  });
+
+  makeTex(scene, 'item-harvest-carrot', 48, 48, (ctx) => {
+    ctx.strokeStyle = '#47A33A';
+    ctx.lineWidth = 3.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(24, 16);
+    ctx.lineTo(19, 7);
+    ctx.moveTo(24, 16);
+    ctx.lineTo(29, 7);
+    ctx.stroke();
+    ctx.fillStyle = '#FF8A2B';
+    ctx.strokeStyle = '#9C450B';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(16, 16);
+    ctx.lineTo(32, 16);
+    ctx.lineTo(25, 40);
+    ctx.lineTo(23, 40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  makeTex(scene, 'item-harvest-tomato', 48, 48, (ctx) => {
+    drawCircle(ctx, 24, 26, 13, '#FF473A', '#9E1F16', 2.6);
+    drawCircle(ctx, 20, 21, 3.2, '#FFB3AD');
+    drawCircle(ctx, 24, 13, 3.5, '#3C8C30');
+  });
+
+  // Gallinita feliz (2 frames)
+  [0, 1].forEach((frame) => {
+    makeTex(scene, `animal-hen-${frame}`, 56, 56, (ctx) => {
+      const bob = frame === 1 ? -3 : 0;
+      ctx.fillStyle = 'rgba(30, 55, 22, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(28, 48, 17, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Patitas
+      ctx.strokeStyle = '#E67E22';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(23, 40);
+      ctx.lineTo(23, 47);
+      ctx.moveTo(33, 40);
+      ctx.lineTo(33, 47);
+      ctx.stroke();
+
+      // Cresta roja
+      drawCircle(ctx, 24, 12 + bob, 4.5, '#FF4757', '#9E1F2D', 1.8);
+      drawCircle(ctx, 30, 11 + bob, 5, '#FF4757', '#9E1F2D', 1.8);
+
+      // Cuerpo gordito
+      ctx.fillStyle = '#FFFDF5';
+      ctx.strokeStyle = '#8C6E54';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(28, 30 + bob, 16, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Ala
+      ctx.fillStyle = '#F2E5CE';
+      ctx.beginPath();
+      ctx.ellipse(23, 30 + bob + (frame === 1 ? -2 : 0), 8, 5.5, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pico + ojito
+      ctx.fillStyle = '#FFA502';
+      ctx.beginPath();
+      ctx.moveTo(42, 24 + bob);
+      ctx.lineTo(49, 27 + bob);
+      ctx.lineTo(42, 30 + bob);
+      ctx.closePath();
+      ctx.fill();
+      drawCircle(ctx, 36, 23 + bob, 2.3, '#1E1A18');
+    });
+  });
+
+  // Ovejita esponjosa (2 frames)
+  [0, 1].forEach((frame) => {
+    makeTex(scene, `animal-sheep-${frame}`, 66, 58, (ctx) => {
+      const bob = frame === 1 ? -3 : 0;
+      ctx.fillStyle = 'rgba(30, 55, 22, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(33, 50, 22, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      fillRoundRect(ctx, 21, 38, 6, 11, 2.5, '#4A3B32');
+      fillRoundRect(ctx, 39, 38, 6, 11, 2.5, '#4A3B32');
+
+      // Lana esponjosa
+      drawCircle(ctx, 22, 27 + bob, 11, '#FFFDF7', '#B5A895', 2.4);
+      drawCircle(ctx, 40, 27 + bob, 11, '#FFFDF7', '#B5A895', 2.4);
+      drawCircle(ctx, 31, 20 + bob, 12, '#FFFDF7', '#B5A895', 2.4);
+      drawCircle(ctx, 31, 31 + bob, 11, '#FFFDF7', '#B5A895', 2.4);
+      drawCircle(ctx, 31, 26 + bob, 14, '#FFFDF7');
+
+      // Carita y orejas
+      drawCircle(ctx, 48, 25 + bob, 8.5, '#4A3B32', '#2B221D', 2);
+      ctx.fillStyle = '#4A3B32';
+      ctx.beginPath();
+      ctx.ellipse(42, 20 + bob, 5, 3, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      drawCircle(ctx, 50, 23 + bob, 2, '#FFFFFF');
+      drawCircle(ctx, 50.5, 23 + bob, 1, '#111111');
+      drawCircle(ctx, 31, 14 + bob, 6, '#FFFDF7');
+    });
+  });
+
+  // Conejo negro adorable (idle, salto, dormido)
+  const drawBlackBunny = (key, mode) => {
+    makeTex(scene, key, 56, 62, (ctx) => {
+      const lift = mode === 'hop' ? -4 : 0;
+      ctx.fillStyle = 'rgba(20, 40, 15, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(28, 54, mode === 'hop' ? 14 : 18, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (mode === 'sleep') {
+        // Conejito negro acurrucado en bolita
+        ctx.fillStyle = '#26242C';
+        ctx.strokeStyle = '#141318';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(28, 40, 17, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Orejitas relajadas
+        ctx.beginPath();
+        ctx.ellipse(20, 28, 4.5, 10, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(30, 27, 4.5, 10, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Ojo cerrado tierno
+        ctx.strokeStyle = '#FFE8EE';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(36, 40, 3.5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        drawCircle(ctx, 42, 41, 2, '#FF99AC');
+        return;
+      }
+
+      // Colita esponjosa atrás
+      drawCircle(ctx, 13, 42 + lift, 5.5, '#3A3745', '#141318', 2);
+
+      // Orejas largas negras con interior rosado
+      const earTilt = mode === 'hop' ? 0.14 : 0;
+      [
+        { x: 22, r: -0.15 + earTilt },
+        { x: 34, r: 0.15 + earTilt },
+      ].forEach((e) => {
+        ctx.save();
+        ctx.translate(e.x, 19 + lift);
+        ctx.rotate(e.r);
+        ctx.fillStyle = '#26242C';
+        ctx.strokeStyle = '#121116';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, -6, 5.5, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFA6B8';
+        ctx.beginPath();
+        ctx.ellipse(0, -5, 2.6, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Cuerpo
+      ctx.fillStyle = '#26242C';
+      ctx.strokeStyle = '#121116';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(28, 41 + lift, 13, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cabeza
+      drawCircle(ctx, 28, 28 + lift, 13.5, '#26242C', '#121116', 2.6);
+      // Brillo sutil pelaje
+      ctx.fillStyle = '#3D3A46';
+      ctx.beginPath();
+      ctx.ellipse(24, 22 + lift, 5, 3, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Patitas
+      fillRoundRect(ctx, 17, 47 + lift, 8, 7, 3.5, '#33303B', '#121116', 1.8);
+      fillRoundRect(ctx, 31, 47 + lift, 8, 7, 3.5, '#33303B', '#121116', 1.8);
+
+      // Ojos brillantes y naricita rosa
+      drawCircle(ctx, 23, 27 + lift, 2.8, '#FFFFFF');
+      drawCircle(ctx, 33, 27 + lift, 2.8, '#FFFFFF');
+      drawCircle(ctx, 23.4, 27 + lift, 1.8, '#111111');
+      drawCircle(ctx, 33.4, 27 + lift, 1.8, '#111111');
+      drawCircle(ctx, 28, 31.5 + lift, 2.4, '#FF99AC');
+      drawCircle(ctx, 19, 31 + lift, 2.4, 'rgba(255, 153, 172, 0.55)');
+      drawCircle(ctx, 37, 31 + lift, 2.4, 'rgba(255, 153, 172, 0.55)');
+    });
+  };
+  drawBlackBunny('bunny-black-idle', 'idle');
+  drawBlackBunny('bunny-black-hop', 'hop');
+  drawBlackBunny('bunny-black-sleep', 'sleep');
+
+  // Mariposa diurna (2 frames)
+  [0, 1].forEach((f) => {
+    makeTex(scene, `butterfly-${f}`, 34, 30, (ctx) => {
+      const wingW = f === 0 ? 10 : 5;
+      ctx.fillStyle = '#64D2FF';
+      ctx.strokeStyle = '#1D6FA5';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(17 - wingW * 0.75, 13, wingW, 7, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(17 + wingW * 0.75, 13, wingW, 7, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFE066';
+      drawCircle(ctx, 17 - wingW * 0.65, 20, wingW * 0.55, '#FFE066', '#B37812', 1.4);
+      drawCircle(ctx, 17 + wingW * 0.65, 20, wingW * 0.55, '#FFE066', '#B37812', 1.4);
+      fillRoundRect(ctx, 15, 9, 4, 15, 2, '#4A3B32');
+    });
+  });
+
+  // Luciérnaga de atardecer/noche
+  makeTex(scene, 'firefly-glow', 28, 28, (ctx) => {
+    drawCircle(ctx, 14, 14, 12, 'rgba(255, 232, 102, 0.35)');
+    drawCircle(ctx, 14, 14, 6.5, 'rgba(255, 240, 130, 0.7)');
+    drawCircle(ctx, 14, 14, 3.2, '#FFFCE0');
+  });
+
+  // Corazón rosa y Zzz
+  makeTex(scene, 'heart-pink', 32, 30, (ctx) => {
+    ctx.fillStyle = '#FF6B93';
+    ctx.strokeStyle = '#A8264C';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(16, 26);
+    ctx.bezierCurveTo(4, 18, 4, 7, 11, 6);
+    ctx.bezierCurveTo(14.5, 5.5, 16, 9, 16, 10.5);
+    ctx.bezierCurveTo(16, 9, 17.5, 5.5, 21, 6);
+    ctx.bezierCurveTo(28, 7, 28, 18, 16, 26);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  makeTex(scene, 'zzz-bubble', 38, 34, (ctx) => {
+    ctx.font = 'bold 24px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#293D7A';
+    ctx.strokeText('Z', 19, 18);
+    ctx.fillStyle = '#FFF599';
+    ctx.fillText('Z', 19, 18);
+  });
+
+  makeTex(scene, 'alert-bubble', 36, 36, (ctx) => {
+    drawCircle(ctx, 18, 18, 15, '#FFF5CC', '#CC6614', 2.8);
+    ctx.font = 'bold 21px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#D94318';
+    ctx.fillText('!', 18, 18);
+  });
+
+  // Interior acogedor de la casa
+  makeTex(scene, 'room-rug', 236, 148, (ctx) => {
+    ctx.fillStyle = '#E89B74';
+    ctx.strokeStyle = '#995334';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(118, 74, 110, 66, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFF3D6';
+    ctx.beginPath();
+    ctx.ellipse(118, 74, 82, 46, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#9AD481';
+    ctx.beginPath();
+    ctx.ellipse(118, 74, 52, 28, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  makeTex(scene, 'room-lamp-glow', 220, 220, (ctx) => {
+    const grad = ctx.createRadialGradient(110, 110, 12, 110, 110, 108);
+    grad.addColorStop(0, 'rgba(255, 225, 130, 0.52)');
+    grad.addColorStop(0.6, 'rgba(255, 210, 100, 0.2)');
+    grad.addColorStop(1, 'rgba(255, 200, 90, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 220, 220);
+  });
+
+  [true, false].forEach((isOn) => {
+    makeTex(scene, isOn ? 'room-lamp-on' : 'room-lamp-off', 56, 76, (ctx) => {
+      // Mesita de noche
+      fillRoundRect(ctx, 8, 38, 40, 32, 8, '#B87B49', '#61381B', 3);
+      fillRoundRect(ctx, 13, 46, 30, 10, 4, '#D69964', '#61381B', 2);
+      drawCircle(ctx, 28, 51, 2.2, '#FFE066');
+      // Base lámpara
+      fillRoundRect(ctx, 24, 28, 8, 12, 3, '#7A5134');
+      // Pantalla
+      ctx.beginPath();
+      ctx.moveTo(18, 10);
+      ctx.lineTo(38, 10);
+      ctx.lineTo(44, 30);
+      ctx.lineTo(12, 30);
+      ctx.closePath();
+      ctx.fillStyle = isOn ? '#FFE680' : '#C8C2B4';
+      ctx.fill();
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = '#6D4123';
+      ctx.stroke();
+    });
+  });
+
+  makeTex(scene, 'room-door-mat', 94, 58, (ctx) => {
+    fillRoundRect(ctx, 6, 8, 82, 42, 12, '#A96B3E', '#5E3418', 3.2);
+    fillRoundRect(ctx, 14, 14, 66, 30, 8, '#DFAC78', '#7A4924', 2);
+    drawStarShape(ctx, 47, 29, 5, 9, 4, '#FFE066', '#9C6812', 1.6);
+  });
+
+  makeTex(scene, 'room-shelf', 118, 46, (ctx) => {
+    fillRoundRect(ctx, 6, 26, 106, 12, 5, '#B87B49', '#61381B', 2.8);
+    fillRoundRect(ctx, 18, 36, 10, 8, 3, '#8C552B');
+    fillRoundRect(ctx, 90, 36, 10, 8, 3, '#8C552B');
+  });
+
+  makeTex(scene, 'room-cushion', 76, 54, (ctx) => {
+    ctx.fillStyle = 'rgba(60, 35, 18, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(38, 32, 32, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8AD979';
+    ctx.strokeStyle = '#3C8530';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(38, 26, 30, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawCircle(ctx, 38, 26, 5, '#FFE066', '#B37812', 1.6);
+  });
+
+  makeTex(scene, 'room-teddy', 46, 52, (ctx) => {
+    drawCircle(ctx, 14, 14, 6, '#B87642', '#5E3418', 2.2);
+    drawCircle(ctx, 32, 14, 6, '#B87642', '#5E3418', 2.2);
+    drawCircle(ctx, 23, 35, 12, '#C8844E', '#5E3418', 2.4);
+    drawCircle(ctx, 23, 21, 11, '#C8844E', '#5E3418', 2.4);
+    drawCircle(ctx, 23, 24, 5, '#F2CFA6');
+    drawCircle(ctx, 19, 19, 1.8, '#1E1A18');
+    drawCircle(ctx, 27, 19, 1.8, '#1E1A18');
+    drawCircle(ctx, 23, 23, 2, '#5E3418');
+  });
+
+  makeTex(scene, 'room-f1-poster', 68, 54, (ctx) => {
+    fillRoundRect(ctx, 4, 4, 60, 46, 8, '#FFFDF5', '#7A4924', 3);
+    fillRoundRect(ctx, 10, 10, 48, 34, 4, '#CBEBFF');
+    // Mini auto rojo F1
+    fillRoundRect(ctx, 18, 24, 30, 10, 4, '#E10600', '#7F0000', 1.8);
+    drawCircle(ctx, 23, 34, 4, '#222222');
+    drawCircle(ctx, 43, 34, 4, '#222222');
+  });
+
+  // Cama interior con Joaquín o Ignacio durmiendo arropado
+  ['joaquin', 'ignacio'].forEach((pilot) => {
+    makeTex(scene, `bed-sleeping-${pilot}`, 78, 68, (ctx) => {
+      ctx.fillStyle = 'rgba(40, 25, 15, 0.24)';
+      drawRoundedRectPath(ctx, 6, 12, 66, 52, 12);
+      ctx.fill();
+
+      fillRoundRect(ctx, 6, 6, 66, 54, 12, '#B67747', '#61381B', 3.2);
+      fillRoundRect(ctx, 11, 13, 56, 41, 9, '#FFFDF7', '#8F6A4A', 2);
+      fillRoundRect(ctx, 15, 14, 48, 16, 6, '#FFF1C9', '#C79B59', 2);
+
+      // Cabecita dormida en la almohada
+      drawCircle(ctx, 39, 24, 12, '#F4CBA6', '#7A4F33', 2.2);
+      if (pilot === 'joaquin') {
+        fillRoundRect(ctx, 27, 11, 24, 9, 5, '#C68B49', '#8C5826', 1.8);
+      } else {
+        fillRoundRect(ctx, 27, 11, 24, 8, 5, '#2B211E', '#181210', 1.8);
+      }
+      // Ojos cerrados felices
+      ctx.strokeStyle = '#5E3A24';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(34, 24, 2.5, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(44, 24, 2.5, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+
+      // Cobija cubriendo el cuerpo
+      fillRoundRect(ctx, 11, 30, 56, 25, 8, '#66B2F0', '#3876A8', 2.5);
+      drawStarShape(ctx, 26, 42, 5, 5.5, 2.5, '#FFE066');
+      drawStarShape(ctx, 49, 43, 5, 4.5, 2.1, '#FFE066');
+    });
+  });
+
+  // Nuevos iconos 64x64 para botón de acción y HUD
+  makeTex(scene, 'icon-door', 64, 64, (ctx) => {
+    fillRoundRect(ctx, 16, 10, 32, 44, 12, '#A96B3E', '#5D361C', 3.2);
+    drawCircle(ctx, 40, 34, 3.8, '#FFD447', '#8F6314', 1.6);
+    // Flecha verde entrando
+    ctx.fillStyle = '#5FD352';
+    ctx.strokeStyle = '#24661D';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(6, 30);
+    ctx.lineTo(18, 30);
+    ctx.lineTo(18, 24);
+    ctx.lineTo(28, 34);
+    ctx.lineTo(18, 44);
+    ctx.lineTo(18, 38);
+    ctx.lineTo(6, 38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  makeTex(scene, 'icon-door-out', 64, 64, (ctx) => {
+    fillRoundRect(ctx, 14, 10, 32, 44, 12, '#A96B3E', '#5D361C', 3.2);
+    ctx.fillStyle = '#FFD447';
+    ctx.strokeStyle = '#8F570A';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(34, 30);
+    ctx.lineTo(48, 30);
+    ctx.lineTo(48, 24);
+    ctx.lineTo(58, 34);
+    ctx.lineTo(48, 44);
+    ctx.lineTo(48, 38);
+    ctx.lineTo(34, 38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  makeTex(scene, 'icon-refill', 64, 64, (ctx) => {
+    drawCircle(ctx, 32, 34, 18, '#58C4F6', '#1D709C', 3.2);
+    drawCircle(ctx, 27, 29, 4.5, 'rgba(255,255,255,0.7)');
+    ctx.fillStyle = '#FFE066';
+    ctx.strokeStyle = '#A66E0C';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(32, 10);
+    ctx.lineTo(42, 22);
+    ctx.lineTo(36, 22);
+    ctx.lineTo(36, 30);
+    ctx.lineTo(28, 30);
+    ctx.lineTo(28, 22);
+    ctx.lineTo(22, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  makeTex(scene, 'icon-pet', 64, 64, (ctx) => {
+    ctx.fillStyle = '#FF6B93';
+    ctx.strokeStyle = '#A8264C';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(32, 50);
+    ctx.bezierCurveTo(10, 35, 10, 16, 22, 14);
+    ctx.bezierCurveTo(29, 13, 32, 19, 32, 22);
+    ctx.bezierCurveTo(32, 19, 35, 13, 42, 14);
+    ctx.bezierCurveTo(54, 16, 54, 35, 32, 50);
+    ctx.fill();
+    ctx.stroke();
+    drawCircle(ctx, 22, 24, 3.5, 'rgba(255,255,255,0.55)');
+  });
+
+  const drawBunnyIcon = (ctx) => {
+    ctx.fillStyle = '#26242C';
+    ctx.strokeStyle = '#111116';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(25, 19, 5, 12, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(39, 19, 5, 12, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawCircle(ctx, 32, 36, 15, '#26242C', '#111116', 2.8);
+    drawCircle(ctx, 27, 34, 2.8, '#FFFFFF');
+    drawCircle(ctx, 37, 34, 2.8, '#FFFFFF');
+    drawCircle(ctx, 27.3, 34, 1.6, '#111111');
+    drawCircle(ctx, 37.3, 34, 1.6, '#111111');
+    drawCircle(ctx, 32, 39, 2.6, '#FF99AC');
+  };
+  makeTex(scene, 'icon-catch', 64, 64, drawBunnyIcon);
+  makeTex(scene, 'icon-bunny', 64, 64, drawBunnyIcon);
+
+  const drawCarrotIcon = (ctx) => {
+    ctx.save();
+    ctx.translate(32, 34);
+    ctx.rotate(-0.45);
+    ctx.strokeStyle = '#47A33A';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(-6, -24);
+    ctx.moveTo(0, -12);
+    ctx.lineTo(0, -26);
+    ctx.moveTo(0, -12);
+    ctx.lineTo(6, -24);
+    ctx.stroke();
+
+    ctx.fillStyle = '#FF8A2B';
+    ctx.strokeStyle = '#9C450B';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-9, -12);
+    ctx.quadraticCurveTo(0, -16, 9, -12);
+    ctx.lineTo(2, 18);
+    ctx.quadraticCurveTo(0, 22, -2, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  };
+  makeTex(scene, 'icon-feed', 64, 64, drawCarrotIcon);
+  makeTex(scene, 'icon-carrot', 64, 64, drawCarrotIcon);
+
+  makeTex(scene, 'icon-shake', 64, 64, (ctx) => {
+    drawCircle(ctx, 32, 34, 15, '#FF4747', '#8F1919', 3);
+    drawCircle(ctx, 26, 28, 4, '#FFB3B3');
+    drawCircle(ctx, 38, 17, 5, '#6FD155', '#2E6E22', 2);
+    ctx.strokeStyle = '#5E3A24';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(32, 19);
+    ctx.lineTo(34, 12);
+    ctx.stroke();
+  });
+
+  makeTex(scene, 'icon-lamp', 64, 64, (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(20, 14);
+    ctx.lineTo(44, 14);
+    ctx.lineTo(52, 36);
+    ctx.lineTo(12, 36);
+    ctx.closePath();
+    ctx.fillStyle = '#FFE680';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#7A4924';
+    ctx.stroke();
+    fillRoundRect(ctx, 28, 36, 8, 16, 3, '#A96B3E', '#5E361C', 2.4);
+  });
+
+  makeTex(scene, 'icon-sparkle', 64, 64, (ctx) => {
+    drawStarShape(ctx, 32, 32, 4, 22, 8, '#FFE866', '#C98316', 2.8);
+  });
+
+  makeTex(scene, 'icon-animal', 64, 64, (ctx) => {
+    // Cabecita de ovejita/gallina amigable para HUD de animales
+    drawCircle(ctx, 22, 28, 9, '#FFFDF7', '#8C7A6B', 2.2);
+    drawCircle(ctx, 42, 28, 9, '#FFFDF7', '#8C7A6B', 2.2);
+    drawCircle(ctx, 32, 22, 10, '#FFFDF7', '#8C7A6B', 2.2);
+    drawCircle(ctx, 32, 34, 11, '#4A3B32', '#261D18', 2.2);
+    drawCircle(ctx, 28, 32, 2, '#FFFFFF');
+    drawCircle(ctx, 36, 32, 2, '#FFFFFF');
+    drawCircle(ctx, 32, 19, 6, '#FFFDF7');
+  });
+
+  // Gotitas indicadoras de carga de regadera en HUD
+  makeTex(scene, 'drop-full', 18, 22, (ctx) => {
+    ctx.fillStyle = '#4DBDF2';
+    ctx.strokeStyle = '#1D709C';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(9, 2);
+    ctx.quadraticCurveTo(16, 10, 14, 15);
+    ctx.arc(9, 14, 5.2, 0, Math.PI);
+    ctx.quadraticCurveTo(2, 10, 9, 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  makeTex(scene, 'drop-empty', 18, 22, (ctx) => {
+    ctx.fillStyle = 'rgba(200, 214, 224, 0.45)';
+    ctx.strokeStyle = '#8FA3B0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(9, 2);
+    ctx.quadraticCurveTo(16, 10, 14, 15);
+    ctx.arc(9, 14, 5.2, 0, Math.PI);
+    ctx.quadraticCurveTo(2, 10, 9, 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+}
+
 export function generateAllTextures(scene) {
   generateTerrainTextures(scene);
   generateStructureTextures(scene);
@@ -1233,4 +2063,5 @@ export function generateAllTextures(scene) {
   generateClutterTextures(scene);
   generateJoaquinSprites(scene);
   generateFxAndIcons(scene);
+  generateExpandedFarmTextures(scene);
 }

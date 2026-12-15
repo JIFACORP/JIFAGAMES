@@ -8,6 +8,11 @@ export const CUSTOM_AUDIO_MAP = {
   store: null,
   harvest: null,
   step: null,
+  door: null,
+  refill: null,
+  catch: null,
+  feed: null,
+  escape: null,
 };
 
 class SoundManager {
@@ -60,7 +65,6 @@ class SoundManager {
     const entries = Object.entries(map || {});
     for (const [key, url] of entries) {
       if (url && !this.customBuffers.has(key)) {
-        // Carga en segundo plano sin romper si falta el archivo
         this.loadCustomBuffer(key, url).catch(() => {});
       }
     }
@@ -143,7 +147,6 @@ class SoundManager {
   playWater() {
     if (this.playCustomIfAvailable('water', 0.6)) return;
 
-    // Gotitas alegres + brisa suave de agua
     const ctx = this.ensureContext();
     if (!ctx || this.muted) return;
 
@@ -172,10 +175,31 @@ class SoundManager {
     gain.connect(ctx.destination);
     noise.start();
 
-    // Tres notas burbujeantes ascendentes
     this.playTone({ freq: 523.25, endFreq: 659.25, duration: 0.11, type: 'sine', volume: 0.12, delay: 0.02 });
     this.playTone({ freq: 659.25, endFreq: 783.99, duration: 0.11, type: 'sine', volume: 0.12, delay: 0.1 });
     this.playTone({ freq: 783.99, endFreq: 1046.5, duration: 0.16, type: 'sine', volume: 0.13, delay: 0.18 });
+  }
+
+  playRefill() {
+    if (this.playCustomIfAvailable('refill', 0.65)) return;
+    // Chapoteo alegre ascendente al llenar la regadera en el pozo
+    const notes = [392, 493.88, 587.33, 783.99, 987.77];
+    notes.forEach((f, idx) => {
+      this.playTone({
+        freq: f,
+        endFreq: f * 1.08,
+        duration: 0.11,
+        type: 'sine',
+        volume: 0.13,
+        delay: idx * 0.055,
+      });
+    });
+  }
+
+  playDoor() {
+    if (this.playCustomIfAvailable('door', 0.6)) return;
+    this.playTone({ freq: 240, endFreq: 160, duration: 0.09, type: 'triangle', volume: 0.14, delay: 0 });
+    this.playTone({ freq: 340, endFreq: 420, duration: 0.1, type: 'sine', volume: 0.11, delay: 0.07 });
   }
 
   playPickup() {
@@ -205,6 +229,61 @@ class SoundManager {
     });
   }
 
+  playShake() {
+    this.playTone({ freq: 310, endFreq: 210, duration: 0.09, type: 'triangle', volume: 0.12, delay: 0 });
+    this.playTone({ freq: 520, endFreq: 740, duration: 0.12, type: 'sine', volume: 0.13, delay: 0.09 });
+  }
+
+  playAnimal(type = 'hen') {
+    if (type === 'hen') {
+      // Dos pío-cloc tiernos
+      this.playTone({ freq: 780, endFreq: 980, duration: 0.09, type: 'triangle', volume: 0.12, delay: 0 });
+      this.playTone({ freq: 860, endFreq: 1120, duration: 0.11, type: 'triangle', volume: 0.12, delay: 0.11 });
+    } else if (type === 'sheep') {
+      // Beee cálido y amistoso
+      this.playTone({ freq: 295, endFreq: 265, duration: 0.15, type: 'triangle', volume: 0.12, delay: 0 });
+      this.playTone({ freq: 280, endFreq: 250, duration: 0.19, type: 'triangle', volume: 0.11, delay: 0.14 });
+    } else {
+      // Conejito tierno
+      this.playTone({ freq: 620, endFreq: 860, duration: 0.09, type: 'sine', volume: 0.11, delay: 0 });
+      this.playTone({ freq: 760, endFreq: 1020, duration: 0.1, type: 'sine', volume: 0.11, delay: 0.09 });
+    }
+  }
+
+  playCatch() {
+    if (this.playCustomIfAvailable('catch', 0.7)) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, idx) => {
+      this.playTone({
+        freq: f,
+        duration: 0.11,
+        type: 'triangle',
+        volume: 0.13,
+        delay: idx * 0.05,
+      });
+    });
+  }
+
+  playFeed() {
+    if (this.playCustomIfAvailable('feed', 0.65)) return;
+    // Ñam-ñam + nota alegre
+    this.playTone({ freq: 280, endFreq: 200, duration: 0.07, type: 'triangle', volume: 0.13, delay: 0 });
+    this.playTone({ freq: 310, endFreq: 220, duration: 0.07, type: 'triangle', volume: 0.13, delay: 0.1 });
+    this.playTone({ freq: 659.25, endFreq: 987.77, duration: 0.18, type: 'sine', volume: 0.14, delay: 0.21 });
+  }
+
+  playEscape() {
+    if (this.playCustomIfAvailable('escape', 0.65)) return;
+    // Sonido gracioso de salto al escaparse
+    this.playTone({ freq: 680, endFreq: 310, duration: 0.15, type: 'sine', volume: 0.13, delay: 0 });
+    this.playTone({ freq: 360, endFreq: 540, duration: 0.14, type: 'triangle', volume: 0.11, delay: 0.14 });
+  }
+
+  playSparkle() {
+    this.playTone({ freq: 987.77, endFreq: 1318.5, duration: 0.12, type: 'sine', volume: 0.11, delay: 0 });
+    this.playTone({ freq: 1318.5, endFreq: 1567.98, duration: 0.16, type: 'sine', volume: 0.1, delay: 0.08 });
+  }
+
   playCelebration() {
     if (this.playCustomIfAvailable('celebration', 0.75)) return;
     const melody = [
@@ -223,17 +302,21 @@ class SoundManager {
 
   playSleep() {
     if (this.playCustomIfAvailable('sleep', 0.7)) return;
-    // Canción de cuna suave y cálida (arpegio tranquilo descendente-ascendente)
+    // Canción de cuna extendida (~4.6 segundos) suave y relajante
     const lullaby = [
-      { f: 523.25, d: 0.32, t: 0.0 },
-      { f: 440.0, d: 0.32, t: 0.28 },
-      { f: 392.0, d: 0.36, t: 0.56 },
-      { f: 329.63, d: 0.44, t: 0.88 },
-      { f: 392.0, d: 0.32, t: 1.32 },
-      { f: 523.25, d: 0.55, t: 1.62 },
+      { f: 523.25, d: 0.42, t: 0.0 },
+      { f: 440.0, d: 0.42, t: 0.38 },
+      { f: 392.0, d: 0.48, t: 0.76 },
+      { f: 329.63, d: 0.56, t: 1.24 },
+      { f: 392.0, d: 0.42, t: 1.84 },
+      { f: 440.0, d: 0.42, t: 2.24 },
+      { f: 523.25, d: 0.54, t: 2.66 },
+      { f: 440.0, d: 0.44, t: 3.24 },
+      { f: 392.0, d: 0.48, t: 3.68 },
+      { f: 523.25, d: 0.75, t: 4.18 },
     ];
     lullaby.forEach((n) => {
-      this.playTone({ freq: n.f, duration: n.d, type: 'sine', volume: 0.11, delay: n.t });
+      this.playTone({ freq: n.f, duration: n.d, type: 'sine', volume: 0.1, delay: n.t });
     });
   }
 }

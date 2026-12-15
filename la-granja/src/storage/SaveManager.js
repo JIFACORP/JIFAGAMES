@@ -1,9 +1,17 @@
 import {
+  ALL_CARRY_TYPES,
+  ANIMAL_SPOTS,
+  BUNNY_SPAWN,
   CLUTTER_SPOTS,
   CLUTTER_TYPES,
+  FRUIT_TREES,
+  MAX_WATER_CHARGES,
   PLAYER_SPAWN,
   PLOT_POSITIONS,
+  ROOM_SPAWN,
   SAVE_STORAGE_KEY,
+  WORLD_H,
+  WORLD_W,
 } from '../config/gameConfig.js';
 
 function clampInt(val, min, max, fallback) {
@@ -12,11 +20,16 @@ function clampInt(val, min, max, fallback) {
   return Math.max(min, Math.min(max, Math.round(num)));
 }
 
+function clampFloat(val, min, max, fallback) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, num));
+}
+
 export function pickDailyClutter(day = 1) {
   const spots = [...CLUTTER_SPOTS];
   const types = [...CLUTTER_TYPES];
 
-  // Rotar determinísticamente + un toque aleatorio para variedad cada día
   const offset = (Math.max(1, day) * 3) % spots.length;
   const rotatedSpots = [...spots.slice(offset), ...spots.slice(0, offset)];
 
@@ -40,13 +53,17 @@ export function pickDailyClutter(day = 1) {
 
 export function createDefaultState() {
   return {
-    version: 1,
+    version: 2,
     day: 1,
     stars: 0,
     dayCelebrated: false,
     bedEnabled: false,
+    waterCharges: MAX_WATER_CHARGES,
     carryingItemType: null,
+    inHouse: false,
+    lampOn: true,
     playerPos: { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y },
+    outdoorPos: { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y },
     plots: PLOT_POSITIONS.map((p) => ({
       id: p.id,
       cropType: p.cropType,
@@ -54,6 +71,15 @@ export function createDefaultState() {
       wateredToday: false,
     })),
     clutter: pickDailyClutter(1),
+    animalsPetted: ANIMAL_SPOTS.map(() => false),
+    treesShaken: FRUIT_TREES.map(() => false),
+    harvestDeposited: 0,
+    bunny: {
+      status: 'wild', // 'wild' | 'pet'
+      hunger: 100,
+      x: BUNNY_SPAWN.x,
+      y: BUNNY_SPAWN.y,
+    },
   };
 }
 
@@ -63,6 +89,8 @@ function sanitizeState(raw) {
   const fallback = createDefaultState();
   const day = clampInt(raw.day, 1, 9999, 1);
   const stars = clampInt(raw.stars, 0, 99999, 0);
+  const waterCharges = clampInt(raw.waterCharges, 0, MAX_WATER_CHARGES, MAX_WATER_CHARGES);
+  const harvestDeposited = clampInt(raw.harvestDeposited, 0, 99999, 0);
 
   const plots = PLOT_POSITIONS.map((template, idx) => {
     const saved = Array.isArray(raw.plots) ? raw.plots[idx] : null;
@@ -89,38 +117,78 @@ function sanitizeState(raw) {
       return {
         id: idx,
         type,
-        x: clampInt(item && item.x, 80, 1040, spotFallback.x),
-        y: clampInt(item && item.y, 80, 600, spotFallback.y),
+        x: clampInt(item && item.x, 80, WORLD_W - 80, spotFallback.x),
+        y: clampInt(item && item.y, 85, WORLD_H - 75, spotFallback.y),
         collected: Boolean(item && item.collected),
       };
     });
   }
 
+  const animalsPetted = ANIMAL_SPOTS.map((_, idx) =>
+    Boolean(Array.isArray(raw.animalsPetted) && raw.animalsPetted[idx])
+  );
+
+  const treesShaken = FRUIT_TREES.map((_, idx) =>
+    Boolean(Array.isArray(raw.treesShaken) && raw.treesShaken[idx])
+  );
+
   const carryingItemType =
-    typeof raw.carryingItemType === 'string' && CLUTTER_TYPES.includes(raw.carryingItemType)
+    typeof raw.carryingItemType === 'string' && ALL_CARRY_TYPES.includes(raw.carryingItemType)
       ? raw.carryingItemType
       : null;
 
-  const playerPos = {
-    x: clampInt(raw.playerPos && raw.playerPos.x, 70, 1050, PLAYER_SPAWN.x),
-    y: clampInt(raw.playerPos && raw.playerPos.y, 80, 610, PLAYER_SPAWN.y),
+  const inHouse = Boolean(raw.inHouse);
+  const lampOn = raw.lampOn === undefined ? true : Boolean(raw.lampOn);
+
+  const playerPos = inHouse
+    ? {
+        x: clampInt(raw.playerPos && raw.playerPos.x, 120, 640, ROOM_SPAWN.x),
+        y: clampInt(raw.playerPos && raw.playerPos.y, 165, 422, ROOM_SPAWN.y),
+      }
+    : {
+        x: clampInt(raw.playerPos && raw.playerPos.x, 75, WORLD_W - 75, PLAYER_SPAWN.x),
+        y: clampInt(raw.playerPos && raw.playerPos.y, 80, WORLD_H - 70, PLAYER_SPAWN.y),
+      };
+
+  const outdoorPos = {
+    x: clampInt(raw.outdoorPos && raw.outdoorPos.x, 75, WORLD_W - 75, PLAYER_SPAWN.x),
+    y: clampInt(raw.outdoorPos && raw.outdoorPos.y, 80, WORLD_H - 70, PLAYER_SPAWN.y),
   };
 
+  const rawBunny = raw.bunny && typeof raw.bunny === 'object' ? raw.bunny : {};
+  const bunnyStatus = rawBunny.status === 'pet' ? 'pet' : 'wild';
+  const bunny = {
+    status: bunnyStatus,
+    hunger: clampFloat(rawBunny.hunger, 0, 100, 100),
+    x: clampInt(rawBunny.x, 85, WORLD_W - 85, BUNNY_SPAWN.x),
+    y: clampInt(rawBunny.y, 90, WORLD_H - 80, BUNNY_SPAWN.y),
+  };
+
+  const carryingClutter = CLUTTER_TYPES.includes(carryingItemType);
   const allWatered = plots.every((p) => p.wateredToday);
-  const allStored = clutter.every((c) => c.collected) && !carryingItemType;
-  const dayCelebrated = Boolean(raw.dayCelebrated) && allWatered && allStored;
-  const bedEnabled = Boolean(raw.bedEnabled) || (allWatered && allStored);
+  const allStored = clutter.every((c) => c.collected) && !carryingClutter;
+  const allAnimals = animalsPetted.every(Boolean);
+  const dayCelebrated = Boolean(raw.dayCelebrated) && allWatered && allStored && allAnimals;
+  const bedEnabled = Boolean(raw.bedEnabled) || (allWatered && allStored && allAnimals);
 
   return {
-    version: 1,
+    version: 2,
     day,
     stars,
     dayCelebrated,
     bedEnabled,
+    waterCharges,
     carryingItemType,
+    inHouse,
+    lampOn,
     playerPos,
+    outdoorPos,
     plots,
     clutter,
+    animalsPetted,
+    treesShaken,
+    harvestDeposited,
+    bunny,
   };
 }
 
