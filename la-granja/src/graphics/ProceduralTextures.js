@@ -1182,6 +1182,33 @@ function generateFxAndIcons(scene) {
     ctx.stroke();
   });
 
+  makeTex(scene, 'icon-lock-off', 44, 44, (ctx) => {
+    // Candado abierto (orientación libre)
+    ctx.strokeStyle = '#5E3A24';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(24, 15, 6.5, Math.PI, Math.PI * 1.92);
+    ctx.stroke();
+    fillRoundRect(ctx, 13, 19, 18, 15, 4, '#EFE2C6', '#5E3A24', 2.8);
+    drawCircle(ctx, 22, 26.5, 2.3, '#5E3A24');
+  });
+
+  makeTex(scene, 'icon-lock-on', 44, 44, (ctx) => {
+    // Candado cerrado dorado (orientación bloqueada)
+    ctx.strokeStyle = '#5E3A24';
+    ctx.lineWidth = 3.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(22, 16, 6.5, Math.PI, 0);
+    ctx.lineTo(28.5, 20);
+    ctx.moveTo(15.5, 16);
+    ctx.lineTo(15.5, 20);
+    ctx.stroke();
+    fillRoundRect(ctx, 12.5, 19.5, 19, 15, 4, '#FFD447', '#5E3A24', 2.8);
+    drawCircle(ctx, 22, 27, 2.5, '#5E3A24');
+  });
+
   makeTex(scene, 'icon-home', 44, 44, (ctx) => {
     ctx.fillStyle = '#E67954';
     ctx.strokeStyle = '#5E3A24';

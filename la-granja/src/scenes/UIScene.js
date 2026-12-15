@@ -137,17 +137,35 @@ export class UIScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
-    // 3) Botones discretos arriba derecha: Sonido, Pantalla Completa y Home (si está bajo /granja/)
+    // 3) Botones discretos arriba derecha: Sonido, Bloqueo de Orientación, Pantalla Completa y Home
+    this.orientationLocked = false;
+    try {
+      this.orientationLocked = window.localStorage.getItem('granja_lock_orientation') === '1';
+    } catch (_) {}
+
     this.soundBtn = this.makeMiniTopButton('icon-sound-on', () => {
       soundManager.unlock();
       const muted = soundManager.toggleMute();
       this.soundBtn.icon.setTexture(muted ? 'icon-sound-off' : 'icon-sound-on');
     });
 
+    this.orientLockBtn = this.makeMiniTopButton(
+      this.orientationLocked ? 'icon-lock-on' : 'icon-lock-off',
+      () => {
+        soundManager.unlock();
+        this.toggleOrientationLock();
+      }
+    );
+
     this.fullscreenBtn = this.makeMiniTopButton('icon-fullscreen', () => {
       soundManager.unlock();
       if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
+        document.documentElement
+          .requestFullscreen()
+          .then(() => {
+            if (this.orientationLocked) this.applyOrientationLock();
+          })
+          .catch(() => {});
       } else {
         document.exitFullscreen().catch(() => {});
       }
@@ -156,9 +174,97 @@ export class UIScene extends Phaser.Scene {
     this.showHomeBtn = window.location.pathname.includes('/granja');
     if (this.showHomeBtn) {
       this.homeBtn = this.makeMiniTopButton('icon-home', () => {
+        if (this.orientationLocked && screen.orientation && screen.orientation.unlock) {
+          try {
+            screen.orientation.unlock();
+          } catch (_) {}
+        }
         window.location.href = '../';
       });
     }
+  }
+
+  async applyOrientationLock() {
+    if (typeof screen === 'undefined' || !screen.orientation || !screen.orientation.lock) {
+      return false;
+    }
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen().catch(() => {});
+      }
+      await screen.orientation.lock('landscape');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async toggleOrientationLock() {
+    this.orientationLocked = !this.orientationLocked;
+    try {
+      window.localStorage.setItem('granja_lock_orientation', this.orientationLocked ? '1' : '0');
+    } catch (_) {}
+
+    this.orientLockBtn.icon.setTexture(this.orientationLocked ? 'icon-lock-on' : 'icon-lock-off');
+
+    if (this.orientationLocked) {
+      const ok = await this.applyOrientationLock();
+      this.showMiniToast(ok ? '🔒 Orientación bloqueada' : '🔒 Modo horizontal fijado');
+    } else {
+      if (typeof screen !== 'undefined' && screen.orientation && screen.orientation.unlock) {
+        try {
+          screen.orientation.unlock();
+        } catch (_) {}
+      }
+      this.showMiniToast('🔓 Orientación libre');
+    }
+  }
+
+  showMiniToast(message) {
+    const w = this.scale.width || window.innerWidth;
+    const h = this.scale.height || window.innerHeight;
+    const hudScale = Phaser.Math.Clamp(Math.min(w / 960, h / 540), 0.72, 1.05);
+    const toastY = Math.round(78 * hudScale + 10);
+
+    if (this.miniToast) {
+      this.miniToast.destroy();
+      this.miniToast = null;
+    }
+
+    const container = this.add.container(w / 2, toastY).setDepth(210);
+    const label = this.add
+      .text(0, 0, message, {
+        fontFamily: 'Trebuchet MS, sans-serif',
+        fontSize: `${Math.round(16 * hudScale)}px`,
+        fontStyle: 'bold',
+        color: '#5E3A24',
+      })
+      .setOrigin(0.5);
+
+    const padX = 16;
+    const boxW = Math.max(150, label.width + padX * 2);
+    const boxH = Math.round(32 * hudScale);
+    const bg = this.add.graphics();
+    bg.fillStyle(0xfff9eb, 0.96);
+    bg.lineStyle(3, 0xffd447, 1);
+    bg.fillRoundedRect(-boxW / 2, -boxH / 2, boxW, boxH, boxH / 2);
+    bg.strokeRoundedRect(-boxW / 2, -boxH / 2, boxW, boxH, boxH / 2);
+
+    container.add([bg, label]);
+    this.miniToast = container;
+
+    this.tweens.add({
+      targets: container,
+      alpha: 0,
+      y: toastY - 8,
+      delay: 1300,
+      duration: 380,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        if (this.miniToast === container) this.miniToast = null;
+        container.destroy();
+      },
+    });
   }
 
   makeMiniTopButton(iconKey, onClick) {
@@ -389,11 +495,12 @@ export class UIScene extends Phaser.Scene {
       .setPosition(Math.round(w / 2 + 180 * hudScale), topY);
 
     const rightEdge = w - Math.round(34 * hudScale + 10);
-    const btnStep = Math.round(54 * hudScale);
+    const btnStep = Math.round(52 * hudScale);
     this.fullscreenBtn.setScale(hudScale).setPosition(rightEdge, topY);
-    this.soundBtn.setScale(hudScale).setPosition(rightEdge - btnStep, topY);
+    this.orientLockBtn.setScale(hudScale).setPosition(rightEdge - btnStep, topY);
+    this.soundBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 2, topY);
     if (this.homeBtn) {
-      this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 2, topY);
+      this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 3, topY);
     }
 
     // Joystick inferior izquierda
