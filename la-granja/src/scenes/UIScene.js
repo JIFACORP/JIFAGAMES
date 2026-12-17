@@ -316,26 +316,35 @@ export class UIScene extends Phaser.Scene {
     card.fillRoundedRect(-150, -110, 300, 220, 30);
     card.strokeRoundedRect(-150, -110, 300, 220, 30);
 
-    const sleepyMoon = this.add.image(-42, -52, 'icon-moon').setScale(0.9);
-    const sleepyZombie = this.add.image(42, -52, 'icon-zombie').setScale(0.95);
+    const sleepyMoon = this.add.image(-54, -58, 'icon-moon').setScale(0.85);
+    const sleepyZombie = this.add.image(54, -58, 'icon-zombie').setScale(0.9);
+    this.retryPenaltyStar = this.add.image(-20, -14, 'icon-star').setScale(0.5);
+    this.retryPenaltyText = this.add
+      .text(14, -14, '-2', {
+        fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
+        fontSize: '26px',
+        fontStyle: 'bold',
+        color: '#D63838',
+      })
+      .setOrigin(0.5);
 
-    const retryBtnBg = this.add.circle(0, 36, 48, 0x58cf48).setStrokeStyle(5, 0xffffff);
-    const retryIcon = this.add.image(0, 36, 'icon-retry').setScale(0.95);
-    const retryHit = this.add.circle(0, 36, 54, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+    const retryBtnBg = this.add.circle(0, 48, 44, 0x58cf48).setStrokeStyle(5, 0xffffff);
+    const retryIcon = this.add.image(0, 48, 'icon-retry').setScale(0.9);
+    const retryHit = this.add.circle(0, 48, 52, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
 
     retryHit.on('pointerdown', () => {
       soundManager.unlock();
       retryBtnBg.setScale(0.92);
-      retryIcon.setScale(0.88);
+      retryIcon.setScale(0.84);
       this.game.events.emit('retry-zombie-night');
     });
     retryHit.on('pointerup', () => {
       retryBtnBg.setScale(1);
-      retryIcon.setScale(0.95);
+      retryIcon.setScale(0.9);
     });
     retryHit.on('pointerout', () => {
       retryBtnBg.setScale(1);
-      retryIcon.setScale(0.95);
+      retryIcon.setScale(0.9);
     });
 
     this.retryOverlay.add([
@@ -343,6 +352,8 @@ export class UIScene extends Phaser.Scene {
       card,
       sleepyMoon,
       sleepyZombie,
+      this.retryPenaltyStar,
+      this.retryPenaltyText,
       retryBtnBg,
       retryIcon,
       retryHit,
@@ -622,7 +633,17 @@ export class UIScene extends Phaser.Scene {
       }
     }
     if (this.retryOverlay) {
-      this.retryOverlay.setVisible(zStatus === 'lost');
+      const lost = zStatus === 'lost';
+      this.retryOverlay.setVisible(lost);
+      const lostStars = Number(this.hudState.zombieLostStars) || 0;
+      if (this.retryPenaltyStar && this.retryPenaltyText) {
+        const showPenalty = lost && lostStars > 0;
+        this.retryPenaltyStar.setVisible(showPenalty);
+        this.retryPenaltyText.setVisible(showPenalty);
+        if (showPenalty) {
+          this.retryPenaltyText.setText(`-${lostStars}`);
+        }
+      }
     }
   }
 

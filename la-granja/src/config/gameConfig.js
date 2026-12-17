@@ -146,9 +146,10 @@ export const FOREST_MUSHROOMS = [
 // Configuración de Noche de Zombies y Lanzadores de Sandías
 export const ZOMBIE_FIRST_DAY = 3;
 export const ZOMBIE_NIGHT_EVERY = 3;
-export const ZOMBIE_PREP_DURATION = 15;
-export const ZOMBIE_MAX_HP = 3;
-export const ZOMBIE_SPEED = 42;
+export const ZOMBIE_PREP_DURATION = 16;
+export const ZOMBIE_MAX_HP = 4;
+export const ZOMBIE_SPEED = 56;
+export const ZOMBIE_STAR_PENALTY = 2;
 export const LAUNCHER_FIRE_INTERVAL = 1.65;
 export const LAUNCHER_RANGE = 430;
 
@@ -162,9 +163,11 @@ export const LAUNCHER_PADS = [
 ];
 
 export const ZOMBIE_SPAWNS = [
-  { x: 1280, y: 280, zone: 'base' },
-  { x: 1280, y: 515, zone: 'base' },
-  { x: 940, y: 740, zone: 'base' },
+  { x: 1250, y: 260, zone: 'base' },
+  { x: 960, y: 145, zone: 'base' },
+  { x: 1250, y: 515, zone: 'base' },
+  { x: 540, y: 740, zone: 'base' },
+  { x: 960, y: 715, zone: 'base' },
   { x: 1960, y: 390, zone: 'pond' },
   { x: 1960, y: 840, zone: 'watermelon' },
   { x: 680, y: 1080, zone: 'forest' },

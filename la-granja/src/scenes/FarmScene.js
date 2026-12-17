@@ -53,6 +53,7 @@ import {
   ZOMBIE_PREP_DURATION,
   ZOMBIE_SPAWNS,
   ZOMBIE_SPEED,
+  ZOMBIE_STAR_PENALTY,
   ZONES,
 } from '../config/gameConfig.js';
 import { SaveManager, pickDailyClutter } from '../storage/SaveManager.js';
@@ -80,6 +81,7 @@ export class FarmScene extends Phaser.Scene {
     this.launcherPadViews = [];
     this.activeZombies = [];
     this.activeProjectiles = [];
+    this.lastZombieLostStars = 0;
     this.zombieWave = {
       prepTimer: 0,
       spawnTimer: 0,
@@ -3043,17 +3045,18 @@ export class FarmScene extends Phaser.Scene {
     const dx = z.x - CABIN_DOOR_POS.x;
     const dy = z.y - CABIN_DOOR_POS.y;
     const d = Math.max(1, Math.hypot(dx, dy));
-    z.x += (dx / d) * 42;
-    z.y += (dy / d) * 42;
+    z.x += (dx / d) * 52;
+    z.y += (dy / d) * 52;
     z.sprite.setPosition(z.x, z.y);
-    this.spawnSparkles(z.x, z.y - 12, 4);
-    this.hitZombie(z, 1);
+    this.spawnSparkles(z.x, z.y - 12, 5);
+    this.hitZombie(z, 2);
   }
 
   startZombieNightPrep() {
     this.clearZombieActors();
+    this.lastZombieLostStars = 0;
     this.state.zombieNight.status = 'prep';
-    this.state.zombieNight.crateStock = this.state.unlockedZones.watermelon ? 6 : 3;
+    this.state.zombieNight.crateStock = this.state.unlockedZones.watermelon ? 6 : 4;
     this.zombieWave = {
       prepTimer: ZOMBIE_PREP_DURATION,
       spawnTimer: 0,
@@ -3065,11 +3068,12 @@ export class FarmScene extends Phaser.Scene {
 
   startZombieWave() {
     this.clearZombieActors();
-    const total = 3 + Math.min(4, Math.floor(this.state.day / 3));
+    this.lastZombieLostStars = 0;
+    const total = 6 + Math.min(6, Math.floor(this.state.day / 3) * 2);
     this.state.zombieNight.status = 'wave';
     this.zombieWave = {
       prepTimer: 0,
-      spawnTimer: 0.6,
+      spawnTimer: 0.5,
       spawnedCount: 0,
       totalToSpawn: total,
       defeatedCount: 0,
@@ -3097,13 +3101,13 @@ export class FarmScene extends Phaser.Scene {
 
     if (status !== 'wave') return;
 
-    // 1) Generar zombies escalonados
+    // 1) Generar zombies escalonados (oleada más larga y emocionante)
     if (this.zombieWave.spawnedCount < this.zombieWave.totalToSpawn) {
       this.zombieWave.spawnTimer -= dt;
       if (this.zombieWave.spawnTimer <= 0) {
         this.spawnZombie();
         this.zombieWave.spawnedCount += 1;
-        this.zombieWave.spawnTimer = 3.1;
+        this.zombieWave.spawnTimer = 2.3;
         this.emitHudUpdate();
       }
     }
@@ -3178,10 +3182,11 @@ export class FarmScene extends Phaser.Scene {
       .image(spot.x, spot.y, 'zombie-pajama-0')
       .setDepth(spot.y + 20);
     this.outdoorGroup.add(sprite);
+    const hp = ZOMBIE_MAX_HP + Math.min(2, Math.floor(this.state.day / 6));
     this.activeZombies.push({
       x: spot.x,
       y: spot.y,
-      hp: ZOMBIE_MAX_HP,
+      hp,
       defeated: false,
       animTimer: 0,
       frame: 0,
@@ -3277,6 +3282,9 @@ export class FarmScene extends Phaser.Scene {
   loseZombieNight() {
     if (this.state.zombieNight.status === 'lost') return;
     this.state.zombieNight.status = 'lost';
+    const lostStars = Math.min(ZOMBIE_STAR_PENALTY, this.state.stars);
+    this.state.stars = Math.max(0, this.state.stars - lostStars);
+    this.lastZombieLostStars = lostStars;
     this.clearZombieActors();
     soundManager.playNightLose();
 
@@ -3290,6 +3298,7 @@ export class FarmScene extends Phaser.Scene {
     this.state.zombieNight.status = 'won';
     this.state.bedEnabled = true;
     this.state.stars += 1;
+    this.lastZombieLostStars = 0;
     this.clearZombieActors();
 
     SaveManager.save(this.state);
@@ -3304,8 +3313,9 @@ export class FarmScene extends Phaser.Scene {
   retryZombieNight() {
     if (this.state.zombieNight.status !== 'lost') return;
     this.clearZombieActors();
+    this.lastZombieLostStars = 0;
     this.state.zombieNight.status = 'prep';
-    this.state.zombieNight.crateStock = Math.max(this.state.zombieNight.crateStock, 3);
+    this.state.zombieNight.crateStock = Math.max(this.state.zombieNight.crateStock, 4);
     this.zombieWave = {
       prepTimer: 14,
       spawnTimer: 0,
@@ -3411,6 +3421,7 @@ export class FarmScene extends Phaser.Scene {
       zombiePrepSec: Math.ceil(this.zombieWave.prepTimer || 0),
       zombieRemaining: zRemaining,
       crateStock: this.state.zombieNight.crateStock,
+      zombieLostStars: this.lastZombieLostStars,
     });
   }
 
