@@ -1031,28 +1031,62 @@ export class FarmScene extends Phaser.Scene {
       left: Phaser.Input.Keyboard.KeyCodes.A,
       right: Phaser.Input.Keyboard.KeyCodes.D,
     });
+    this.prevGamepadAction = false;
+    this.tvInputActive = false;
+
+    const tvKeys = ['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+    const moveKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
 
     const onWindowKeyDown = (event) => {
+      if (tvKeys.includes(event.code)) {
+        event.preventDefault();
+      }
+      if (moveKeys.includes(event.code)) {
+        this.setTvInputMode(true);
+      }
       if (event.repeat) return;
       if (event.code === 'Space' || event.code === 'Enter' || event.code === 'KeyE') {
-        if (event.code === 'Space') event.preventDefault();
         soundManager.unlock();
-        this.handleActionPress();
+        this.setTvInputMode(true);
+        if (this.state && this.state.zombieNight && this.state.zombieNight.status === 'lost') {
+          this.retryZombieNight();
+        } else {
+          this.handleActionPress();
+        }
       }
     };
 
+    const onGamepadConnected = () => {
+      soundManager.unlock();
+      this.setTvInputMode(true);
+    };
+
+    const onTouchMode = () => {
+      this.tvInputActive = false;
+    };
+
     window.addEventListener('keydown', onWindowKeyDown);
+    window.addEventListener('gamepadconnected', onGamepadConnected);
 
     this.game.events.on('joystick-move', this.onJoystickMove, this);
     this.game.events.on('action-pressed', this.handleActionPress, this);
     this.game.events.on('retry-zombie-night', this.retryZombieNight, this);
+    this.game.events.on('touch-input-mode', onTouchMode, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('keydown', onWindowKeyDown);
+      window.removeEventListener('gamepadconnected', onGamepadConnected);
       this.game.events.off('joystick-move', this.onJoystickMove, this);
       this.game.events.off('action-pressed', this.handleActionPress, this);
       this.game.events.off('retry-zombie-night', this.retryZombieNight, this);
+      this.game.events.off('touch-input-mode', onTouchMode, this);
     });
+  }
+
+  setTvInputMode(active) {
+    if (this.tvInputActive === active) return;
+    this.tvInputActive = active;
+    this.game.events.emit('tv-input-mode', active);
   }
 
   onJoystickMove(vec) {
@@ -1311,6 +1345,76 @@ export class FarmScene extends Phaser.Scene {
     this.compassArrow.setVisible(false);
   }
 
+  readGamepadInput() {
+    let gx = 0;
+    let gy = 0;
+    let actionDown = false;
+
+    const pads =
+      typeof navigator !== 'undefined' && navigator.getGamepads
+        ? navigator.getGamepads()
+        : [];
+    let gp = null;
+    for (let i = 0; i < pads.length; i += 1) {
+      if (pads[i] && pads[i].connected) {
+        gp = pads[i];
+        break;
+      }
+    }
+
+    if (gp) {
+      if (gp.axes && gp.axes.length >= 2) {
+        const ax = gp.axes[0] || 0;
+        const ay = gp.axes[1] || 0;
+        if (Math.abs(ax) > 0.24) gx += ax;
+        if (Math.abs(ay) > 0.24) gy += ay;
+      }
+
+      if (gp.buttons) {
+        if (gp.buttons[12] && gp.buttons[12].pressed) gy -= 1; // D-pad Arriba
+        if (gp.buttons[13] && gp.buttons[13].pressed) gy += 1; // D-pad Abajo
+        if (gp.buttons[14] && gp.buttons[14].pressed) gx -= 1; // D-pad Izquierda
+        if (gp.buttons[15] && gp.buttons[15].pressed) gx += 1; // D-pad Derecha
+
+        // Botones principales A/B/X/Y o Start para que un niño de 4 años acierte fácil
+        for (const idx of [0, 1, 2, 3, 9]) {
+          if (gp.buttons[idx] && gp.buttons[idx].pressed) {
+            actionDown = true;
+            break;
+          }
+        }
+      }
+
+      // Soporte hat-switch (axes[9]) usado por algunos controles Bluetooth genéricos
+      if (gp.axes && gp.axes.length > 9) {
+        const hat = gp.axes[9];
+        if (hat >= -1.05 && hat <= 1.05) {
+          if (hat < -0.75 || hat > 0.85) gy -= 1;
+          else if (hat > -0.65 && hat < -0.2) gx += 1;
+          else if (hat >= -0.2 && hat <= 0.4) gy += 1;
+          else if (hat > 0.4 && hat <= 0.85) gx -= 1;
+        }
+      }
+    }
+
+    if (Math.hypot(gx, gy) > 0.1) {
+      this.setTvInputMode(true);
+    }
+
+    if (actionDown && !this.prevGamepadAction) {
+      soundManager.unlock();
+      this.setTvInputMode(true);
+      if (this.state && this.state.zombieNight && this.state.zombieNight.status === 'lost') {
+        this.retryZombieNight();
+      } else {
+        this.handleActionPress();
+      }
+    }
+    this.prevGamepadAction = actionDown;
+
+    return { gx, gy };
+  }
+
   updateMovement(dt) {
     let vx = this.joystickVector.x;
     let vy = this.joystickVector.y;
@@ -1319,6 +1423,10 @@ export class FarmScene extends Phaser.Scene {
     if (this.cursors.right.isDown || this.wasd.right.isDown) vx += 1;
     if (this.cursors.up.isDown || this.wasd.up.isDown) vy -= 1;
     if (this.cursors.down.isDown || this.wasd.down.isDown) vy += 1;
+
+    const { gx, gy } = this.readGamepadInput();
+    vx += gx;
+    vy += gy;
 
     const len = Math.hypot(vx, vy);
     if (len > 0.08) {

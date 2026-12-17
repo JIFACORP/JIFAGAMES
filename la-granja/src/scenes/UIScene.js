@@ -49,6 +49,7 @@ export class UIScene extends Phaser.Scene {
       crateStock: 0,
     };
     this.actionType = 'idle';
+    this.tvInputMode = false;
     this.joyPointerId = null;
     this.joyBasePos = { x: 110, y: 400 };
     this.joyMaxRadius = 46;
@@ -65,13 +66,21 @@ export class UIScene extends Phaser.Scene {
     this.game.events.on('hud-update', this.onHudUpdate, this);
     this.game.events.on('context-changed', this.onContextChanged, this);
     this.game.events.on('show-star-celebration', this.showStarCelebration, this);
+    this.game.events.on('tv-input-mode', this.onTvInputMode, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off('resize', this.layoutUI, this);
       this.game.events.off('hud-update', this.onHudUpdate, this);
       this.game.events.off('context-changed', this.onContextChanged, this);
       this.game.events.off('show-star-celebration', this.showStarCelebration, this);
+      this.game.events.off('tv-input-mode', this.onTvInputMode, this);
     });
+  }
+
+  onTvInputMode(active) {
+    this.tvInputMode = Boolean(active);
+    if (this.joyContainer) this.joyContainer.setVisible(!this.tvInputMode);
+    if (this.actionContainer) this.actionContainer.setVisible(!this.tvInputMode);
   }
 
   createTopHud() {
@@ -471,6 +480,10 @@ export class UIScene extends Phaser.Scene {
 
   onPointerDown(pointer) {
     soundManager.unlock();
+    if (pointer.wasTouch && this.tvInputMode) {
+      this.onTvInputMode(false);
+      this.game.events.emit('touch-input-mode');
+    }
     if (this.joyPointerId !== null) return;
 
     const w = this.scale.width || window.innerWidth;

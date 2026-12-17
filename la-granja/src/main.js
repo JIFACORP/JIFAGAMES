@@ -25,6 +25,7 @@ const config = {
   },
   input: {
     activePointers: 3,
+    gamepad: true,
   },
   render: {
     antialias: true,
