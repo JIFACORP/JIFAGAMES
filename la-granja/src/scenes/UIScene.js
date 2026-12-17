@@ -22,7 +22,7 @@ const ACTION_THEME = {
   sleep: { fill: 0x7b8cde, stroke: 0x35438a, icon: 'icon-sleep', active: true },
   'take-watermelon': { fill: 0x66cc5a, stroke: 0x1f631d, icon: 'icon-watermelon', active: true },
   'plant-launcher': { fill: 0x58cf48, stroke: 0x1f631d, icon: 'icon-launcher', active: true },
-  'boop-zombie': { fill: 0xffd447, stroke: 0xb5630a, icon: 'icon-boop', active: true },
+  'boop-zombie': { fill: 0x4dbdf2, stroke: 0x1e5c82, icon: 'icon-sword', active: true },
   fish: { fill: 0x4dbdf2, stroke: 0x1b5e85, icon: 'icon-fish', active: true },
   'pick-watermelon': { fill: 0x66cc5a, stroke: 0x1f631d, icon: 'icon-watermelon', active: true },
   'pick-mushroom': { fill: 0xff6b81, stroke: 0x8f1d2b, icon: 'icon-mushroom', active: true },

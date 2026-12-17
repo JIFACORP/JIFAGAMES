@@ -364,6 +364,12 @@ class SoundManager {
     this.playTone({ freq: 420, endFreq: 780, duration: 0.12, type: 'sine', volume: 0.12, delay: 0 });
     this.playTone({ freq: 620, endFreq: 980, duration: 0.15, type: 'triangle', volume: 0.12, delay: 0.09 });
   }
+
+  playSwordSwing() {
+    // "¡Shwing!" ligero y amigable al blandir la espada
+    this.playTone({ freq: 620, endFreq: 1240, duration: 0.09, type: 'triangle', volume: 0.12, delay: 0 });
+    this.playTone({ freq: 480, endFreq: 260, duration: 0.11, type: 'sine', volume: 0.1, delay: 0.04 });
+  }
 }
 
 export const soundManager = new SoundManager();

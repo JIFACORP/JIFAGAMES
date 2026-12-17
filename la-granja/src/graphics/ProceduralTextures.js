@@ -2248,66 +2248,130 @@ function generateZombieAndZonesTextures(scene) {
   makeTex(scene, 'zombie-pajama-1', 70, 82, (ctx, w, h) => drawCuteZombie(ctx, w, h, 1, false));
   makeTex(scene, 'zombie-pajama-laugh', 70, 82, (ctx, w, h) => drawCuteZombie(ctx, w, h, 1, true));
 
-  // 2) Casilla de lanzador y Lanzador de sandías estilo PvZ
-  makeTex(scene, 'launcher-pad-empty', 76, 64, (ctx) => {
-    ctx.fillStyle = 'rgba(20, 40, 18, 0.22)';
+  // 2) Casilla de catapulta y Catapulta de sandías muy notoria estilo PvZ
+  makeTex(scene, 'launcher-pad-empty', 96, 78, (ctx) => {
+    ctx.fillStyle = 'rgba(20, 40, 18, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(38, 46, 28, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(48, 56, 38, 15, 0, 0, Math.PI * 2);
     ctx.fill();
-    fillRoundRect(ctx, 14, 26, 48, 22, 9, '#D47B48', '#7A3E1D', 2.8);
-    fillRoundRect(ctx, 10, 18, 56, 13, 6, '#E8925E', '#7A3E1D', 2.8);
-    // Aro brillante guía dentro de la maceta
-    ctx.strokeStyle = '#B8FF57';
-    ctx.lineWidth = 3;
+    // Base brillante de piedra/madera
+    fillRoundRect(ctx, 16, 30, 64, 26, 10, '#D47B48', '#6D3616', 3.2);
+    fillRoundRect(ctx, 11, 20, 74, 16, 7, '#F09D67', '#6D3616', 3.2);
+    // Aro guía súper llamativo
+    ctx.strokeStyle = '#C8FF47';
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.ellipse(38, 22, 18, 5.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(48, 26, 26, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    drawCircle(ctx, 48, 26, 6, '#FFE66D', '#8C5208', 2);
+  });
+
+  makeTex(scene, 'launcher-watermelon', 108, 108, (ctx) => {
+    // Sombra y aura base
+    ctx.fillStyle = 'rgba(20, 40, 18, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(54, 88, 40, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Hojas grandes en la base
+    ctx.fillStyle = '#5FD149';
+    ctx.strokeStyle = '#236619';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(26, 74, 18, 9, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(82, 74, 18, 9, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Base de catapulta de madera con ruedas
+    fillRoundRect(ctx, 22, 62, 64, 22, 8, '#C68B59', '#5E3418', 3.2);
+    fillRoundRect(ctx, 28, 48, 52, 18, 6, '#D99F6C', '#5E3418', 3);
+    drawCircle(ctx, 30, 82, 10, '#8C542D', '#4A2810', 3);
+    drawCircle(ctx, 30, 82, 3.5, '#FFD447');
+    drawCircle(ctx, 78, 82, 10, '#8C542D', '#4A2810', 3);
+    drawCircle(ctx, 78, 82, 3.5, '#FFD447');
+    // Brazo de la catapulta levantado
+    ctx.strokeStyle = '#5E3418';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(46, 56);
+    ctx.lineTo(66, 26);
+    ctx.stroke();
+    ctx.strokeStyle = '#E0A46B';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(46, 56);
+    ctx.lineTo(66, 26);
+    ctx.stroke();
+    // Cuchara y gran sandía lista para lanzar
+    drawCircle(ctx, 72, 24, 18, '#4FD44A', '#1B5E19', 3.2);
+    ctx.strokeStyle = '#257022';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(72, 24, 11, -1.1, 1.1);
+    ctx.stroke();
+    drawCircle(ctx, 66, 17, 4, '#C2FAAD');
+    // Carita tierna en el frente de la catapulta
+    drawCircle(ctx, 44, 56, 4.2, '#FFFFFF', '#2E1A0E', 1.6);
+    drawCircle(ctx, 60, 56, 4.2, '#FFFFFF', '#2E1A0E', 1.6);
+    drawCircle(ctx, 45, 56, 2, '#2E1A0E');
+    drawCircle(ctx, 61, 56, 2, '#2E1A0E');
+  });
+
+  makeTex(scene, 'watermelon-proj', 34, 34, (ctx) => {
+    drawCircle(ctx, 17, 17, 13, '#52D44C', '#1B5E19', 2.8);
+    ctx.strokeStyle = '#257022';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(17, 17, 8, -1, 1);
+    ctx.stroke();
+    drawCircle(ctx, 12, 12, 3, '#C2FAAD');
+  });
+
+  // Espada de héroe amigable para Joaquín + arco de corte
+  makeTex(scene, 'sword-swing', 58, 58, (ctx) => {
+    ctx.save();
+    ctx.translate(29, 29);
+    ctx.rotate(-Math.PI / 4);
+    // Hoja celeste brillante
+    fillRoundRect(ctx, -5, -26, 10, 32, 5, '#BCEBFF', '#246B94', 2.6);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(-1.5, -22, 3, 24);
+    // Guarda dorada
+    fillRoundRect(ctx, -12, 4, 24, 7, 3.5, '#FFD447', '#8C5208', 2.4);
+    // Mango
+    fillRoundRect(ctx, -4, 11, 8, 12, 3, '#9E643B', '#5E3418', 2.2);
+    drawCircle(ctx, 0, 24, 4.5, '#FFD447', '#8C5208', 2);
+    ctx.restore();
+  });
+
+  makeTex(scene, 'sword-arc', 96, 96, (ctx) => {
+    ctx.strokeStyle = '#FFF6B3';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(48, 48, 34, -0.95, 0.95);
+    ctx.stroke();
+    ctx.strokeStyle = '#7CE0FF';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(48, 48, 34, -0.85, 0.85);
     ctx.stroke();
   });
 
-  makeTex(scene, 'launcher-watermelon', 84, 88, (ctx) => {
-    ctx.fillStyle = 'rgba(20, 40, 18, 0.24)';
-    ctx.beginPath();
-    ctx.ellipse(42, 74, 28, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Maceta
-    fillRoundRect(ctx, 18, 50, 48, 22, 9, '#D47B48', '#7A3E1D', 2.8);
-    fillRoundRect(ctx, 14, 42, 56, 13, 6, '#E8925E', '#7A3E1D', 2.8);
-    // Hojas verdes base
-    ctx.fillStyle = '#5CC447';
-    ctx.strokeStyle = '#286E1D';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(24, 42, 13, 7, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(60, 42, 13, 7, 0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Cañón sandía amigable
-    drawCircle(ctx, 42, 29, 17, '#4CB848', '#1F631D', 2.8);
-    ctx.strokeStyle = '#256E22';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(42, 29, 11, -1.1, 1.1);
-    ctx.stroke();
-    // Boquilla frontal
-    fillRoundRect(ctx, 50, 20, 18, 15, 6, '#3B9E38', '#1F631D', 2.4);
-    // Ojitos tiernos
-    drawCircle(ctx, 35, 26, 3.2, '#FFFFFF', '#183615', 1.4);
-    drawCircle(ctx, 44, 26, 3.2, '#FFFFFF', '#183615', 1.4);
-    drawCircle(ctx, 36, 26, 1.5, '#183615');
-    drawCircle(ctx, 45, 26, 1.5, '#183615');
-  });
-
-  makeTex(scene, 'watermelon-proj', 28, 28, (ctx) => {
-    drawCircle(ctx, 14, 14, 11, '#4DC248', '#1F631D', 2.4);
-    ctx.strokeStyle = '#256E22';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(14, 14, 6.5, -1, 1);
-    ctx.stroke();
-    drawCircle(ctx, 10, 10, 2.5, '#B7F5A6');
+  makeTex(scene, 'icon-sword', 64, 64, (ctx) => {
+    ctx.save();
+    ctx.translate(32, 32);
+    ctx.rotate(Math.PI / 4);
+    fillRoundRect(ctx, -5, -24, 10, 30, 5, '#BCEBFF', '#1E5C82', 2.8);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(-1.5, -20, 3, 22);
+    fillRoundRect(ctx, -12, 4, 24, 7, 3.5, '#FFD447', '#8C5208', 2.6);
+    fillRoundRect(ctx, -4, 11, 8, 12, 3, '#9E643B', '#5E3418', 2.4);
+    drawCircle(ctx, 0, 24, 4.5, '#FFD447', '#8C5208', 2.2);
+    ctx.restore();
   });
 
   makeTex(scene, 'watermelon-splat', 56, 56, (ctx) => {

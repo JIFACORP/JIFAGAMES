@@ -665,29 +665,37 @@ export class FarmScene extends Phaser.Scene {
         .image(pad.x, pad.y, 'launcher-pad-empty')
         .setDepth(pad.y + 12)
         .setVisible(false);
+      const activeAura = this.add
+        .image(pad.x, pad.y + 16, 'target-ring')
+        .setScale(0.84)
+        .setAlpha(0.55)
+        .setDepth(pad.y + 1)
+        .setTint(0xffe066)
+        .setVisible(false);
       const beaconRing = this.add
         .image(pad.x, pad.y + 12, 'target-ring')
-        .setScale(0.76)
+        .setScale(0.84)
         .setDepth(pad.y + 2)
         .setTint(0x7dff47)
         .setVisible(false);
       this.tweens.add({
         targets: beaconRing,
-        scaleX: 0.9,
-        scaleY: 0.9,
-        alpha: 0.85,
+        scaleX: 1.0,
+        scaleY: 1.0,
+        alpha: 0.9,
         duration: 540,
         yoyo: true,
         repeat: -1,
         ease: 'Sine.easeInOut',
       });
-      this.outdoorGroup.add([sprite, beaconRing]);
+      this.outdoorGroup.add([sprite, activeAura, beaconRing]);
       return {
         id: idx,
         x: pad.x,
         y: pad.y,
         zone: pad.zone,
         sprite,
+        activeAura,
         beaconRing,
         fireCooldown: 0.4 + idx * 0.15,
       };
@@ -844,6 +852,12 @@ export class FarmScene extends Phaser.Scene {
       .image(startX, startY - 52, 'clutter-duck')
       .setScale(0.88)
       .setDepth(startY + 40)
+      .setVisible(false);
+
+    this.swordHeldSprite = this.add
+      .image(startX + 20, startY + 2, 'sword-swing')
+      .setScale(0.72)
+      .setDepth(startY + 26)
       .setVisible(false);
   }
 
@@ -1181,6 +1195,9 @@ export class FarmScene extends Phaser.Scene {
       const planted = Boolean(this.state.zombieNight.launchers[idx]);
       pad.sprite.setVisible(!inHouse && isZombieNight && zoneOk);
       pad.sprite.setTexture(planted ? 'launcher-watermelon' : 'launcher-pad-empty');
+      if (pad.activeAura) {
+        pad.activeAura.setVisible(!inHouse && isZombieNight && zoneOk && planted);
+      }
       pad.beaconRing.setVisible(
         !inHouse && showDefense && zoneOk && !planted && carrying === 'watermelon'
       );
@@ -1192,12 +1209,15 @@ export class FarmScene extends Phaser.Scene {
       if (view) view.heartHint.setVisible(!inHouse && !petted);
     });
 
-    // Objeto sobre la cabeza
+    // Objeto sobre la cabeza y espada de defensa
     if (carrying) {
       this.carriedSprite.setTexture(this.getCarriedTextureKey(carrying));
       this.carriedSprite.setVisible(true);
     } else {
       this.carriedSprite.setVisible(false);
+    }
+    if (this.swordHeldSprite) {
+      this.swordHeldSprite.setVisible(!inHouse && showDefense && !carrying);
     }
 
     // Aros y faros guía de contexto
@@ -1470,6 +1490,13 @@ export class FarmScene extends Phaser.Scene {
     this.carriedSprite
       .setPosition(this.player.x, this.player.y - 52 + carryBob)
       .setDepth(this.player.y + 36);
+    if (this.swordHeldSprite) {
+      const leftFace = this.facing === 'side' && this.player.flipX;
+      this.swordHeldSprite
+        .setPosition(this.player.x + (leftFace ? -20 : 20), this.player.y + 2 + carryBob)
+        .setFlipX(leftFace)
+        .setDepth(this.facing === 'up' ? this.player.y + 18 : this.player.y + 28);
+    }
   }
 
   moveWithSlide(dx, dy) {
@@ -1862,10 +1889,10 @@ export class FarmScene extends Phaser.Scene {
       const carryingHarvest = CARRIED_HARVEST_TYPES.includes(carrying) && !(showDefense && carrying === 'watermelon');
       const carryingFood = CARRIED_FOOD_TYPES.includes(carrying);
 
-      // 0) Durante oleada de zombies, Joaquín puede darle un "boop" amistoso si está cerca
-      if (zombieStatus === 'wave' && this.activeZombies.length > 0) {
+      // 0) Durante oleada de zombies, Joaquín puede defenderse con su espada
+      if (zombieStatus === 'wave' && this.activeZombies.length > 0 && !carrying) {
         let nearestZ = null;
-        let nearestD = 92;
+        let nearestD = 112;
         this.activeZombies.forEach((z) => {
           if (z.defeated) return;
           const d = Phaser.Math.Distance.Between(px, py, z.x, z.y);
@@ -1877,7 +1904,7 @@ export class FarmScene extends Phaser.Scene {
         if (nearestZ) {
           nextContext = {
             type: 'boop-zombie',
-            icon: 'icon-boop',
+            icon: 'icon-sword',
             target: nearestZ,
             x: nearestZ.x,
             y: nearestZ.y,
@@ -2219,7 +2246,16 @@ export class FarmScene extends Phaser.Scene {
     soundManager.unlock();
 
     const ctx = this.currentContext;
-    if (!ctx || ctx.type === 'idle') return;
+    if (!ctx || ctx.type === 'idle') {
+      if (
+        !this.state.inHouse &&
+        this.state.zombieNight.status === 'wave' &&
+        !this.state.carryingItemType
+      ) {
+        this.boopZombie(null);
+      }
+      return;
+    }
 
     switch (ctx.type) {
       case 'water':
@@ -3041,15 +3077,67 @@ export class FarmScene extends Phaser.Scene {
   }
 
   boopZombie(z) {
-    if (!z || z.defeated || this.state.zombieNight.status !== 'wave') return;
-    const dx = z.x - CABIN_DOOR_POS.x;
-    const dy = z.y - CABIN_DOOR_POS.y;
-    const d = Math.max(1, Math.hypot(dx, dy));
-    z.x += (dx / d) * 52;
-    z.y += (dy / d) * 52;
-    z.sprite.setPosition(z.x, z.y);
-    this.spawnSparkles(z.x, z.y - 12, 5);
-    this.hitZombie(z, 2);
+    if (this.state.zombieNight.status !== 'wave') return;
+    soundManager.playSwordSwing();
+
+    // Dirección del espadazo hacia el zombie o hacia donde mira Joaquín
+    let angle = 0;
+    if (z && !z.defeated) {
+      angle = Phaser.Math.Angle.Between(this.player.x, this.player.y, z.x, z.y);
+    } else if (this.facing === 'up') {
+      angle = -Math.PI / 2;
+    } else if (this.facing === 'down') {
+      angle = Math.PI / 2;
+    } else if (this.player.flipX) {
+      angle = Math.PI;
+    }
+
+    if (this.swordHeldSprite && this.swordHeldSprite.visible) {
+      this.tweens.add({
+        targets: this.swordHeldSprite,
+        angle: this.player.flipX ? -75 : 75,
+        scaleX: 0.96,
+        scaleY: 0.96,
+        duration: 110,
+        yoyo: true,
+        ease: 'Sine.easeOut',
+      });
+    }
+
+    const arc = this.add
+      .image(
+        this.player.x + Math.cos(angle) * 34,
+        this.player.y + Math.sin(angle) * 34,
+        'sword-arc'
+      )
+      .setRotation(angle)
+      .setDepth(this.player.y + 40)
+      .setScale(0.85);
+    this.tweens.add({
+      targets: arc,
+      scaleX: 1.25,
+      scaleY: 1.25,
+      alpha: 0,
+      duration: 210,
+      ease: 'Cubic.easeOut',
+      onComplete: () => arc.destroy(),
+    });
+
+    // Golpea a zombies cercanos al alcance de la espada
+    this.activeZombies.forEach((az) => {
+      if (az.defeated) return;
+      const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, az.x, az.y);
+      if (az === z || d <= 118) {
+        const dx = az.x - CABIN_DOOR_POS.x;
+        const dy = az.y - CABIN_DOOR_POS.y;
+        const distDoor = Math.max(1, Math.hypot(dx, dy));
+        az.x += (dx / distDoor) * 64;
+        az.y += (dy / distDoor) * 64;
+        az.sprite.setPosition(az.x, az.y);
+        this.spawnSparkles(az.x, az.y - 12, 5);
+        this.hitZombie(az, 2);
+      }
+    });
   }
 
   startZombieNightPrep() {
@@ -3201,23 +3289,38 @@ export class FarmScene extends Phaser.Scene {
     soundManager.playLaunch();
     this.tweens.add({
       targets: pad.sprite,
-      scaleX: 1.12,
-      scaleY: 0.9,
-      duration: 110,
+      scaleX: 1.16,
+      scaleY: 0.88,
+      duration: 120,
       yoyo: true,
     });
 
+    const startX = pad.x + 8;
+    const startY = pad.y - 26;
+    const endX = targetZombie.x;
+    const endY = targetZombie.y - 12;
+
     const proj = this.add
-      .image(pad.x, pad.y - 18, 'watermelon-proj')
-      .setDepth(1800);
+      .image(startX, startY, 'watermelon-proj')
+      .setDepth(1920)
+      .setScale(1.1);
     this.activeProjectiles.push(proj);
 
-    this.tweens.add({
-      targets: proj,
-      x: targetZombie.x,
-      y: targetZombie.y - 12,
-      duration: 340,
-      ease: 'Sine.easeInOut',
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 420,
+      ease: 'Linear',
+      onUpdate: (tween) => {
+        if (!proj.scene) return;
+        const t = tween.getValue();
+        const arcHeight = Math.sin(t * Math.PI) * 62;
+        proj.x = Phaser.Math.Linear(startX, endX, t);
+        proj.y = Phaser.Math.Linear(startY, endY, t) - arcHeight;
+        proj.angle += 10;
+        const s = 1.05 + Math.sin(t * Math.PI) * 0.3;
+        proj.setScale(s);
+      },
       onComplete: () => {
         const idx = this.activeProjectiles.indexOf(proj);
         if (idx >= 0) this.activeProjectiles.splice(idx, 1);
