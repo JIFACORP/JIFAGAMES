@@ -44,6 +44,7 @@ import {
   ROOM_SPAWN,
   ROOM_W,
   ROOM_WINDOW_POS,
+  SEASON_THEME,
   WALKABLE_BOUNDS,
   WATERMELON_CRATE_POS,
   WATERMELON_PATCHES,
@@ -93,6 +94,7 @@ export class FarmScene extends Phaser.Scene {
     };
     this.butterflies = [];
     this.fireflies = [];
+    this.snowflakes = [];
     this.shelfStars = [];
     this.saveMoveTimer = 0;
     this.bunnyAI = {
@@ -118,6 +120,7 @@ export class FarmScene extends Phaser.Scene {
       document.title = 'La Granja de Ignacio';
     }
 
+    soundManager.setBgmSeason(SEASON_THEME);
     this.state = SaveManager.load();
     this.isTransitioning = false;
     this.joystickVector = { x: 0, y: 0 };
@@ -145,6 +148,7 @@ export class FarmScene extends Phaser.Scene {
     };
     this.butterflies = [];
     this.fireflies = [];
+    this.snowflakes = [];
     this.shelfStars = [];
 
     const makeLayerGroup = () => {
@@ -459,6 +463,52 @@ export class FarmScene extends Phaser.Scene {
       null,
       this.outdoorGroup
     );
+
+    // 2b) Toque estacional: Navidad (hasta 26 dic) o Verano (desde 27 dic)
+    if (SEASON_THEME === 'christmas') {
+      const garland = this.add
+        .image(CABIN_POS.x, CABIN_POS.y - 2, 'cabin-garland-xmas')
+        .setDepth(CABIN_POS.y + 52);
+      const xmasTree = this.add
+        .image(390, 172, 'xmas-tree')
+        .setDepth(196);
+      const snowman = this.add
+        .image(110, 250, 'xmas-snowman')
+        .setDepth(272);
+      this.outdoorGroup.add([garland, xmasTree, snowman]);
+
+      if (!IS_SMART_TV) {
+        for (let i = 0; i < 8; i += 1) {
+          const sx = Phaser.Math.Between(40, 920);
+          const sy = Phaser.Math.Between(30, 520);
+          const flake = this.add
+            .image(sx, sy, 'snowflake')
+            .setDepth(1880)
+            .setScrollFactor(0)
+            .setAlpha(0.75)
+            .setScale(0.7 + (i % 3) * 0.2);
+          this.outdoorGroup.add(flake);
+          this.snowflakes.push({
+            sprite: flake,
+            speed: 22 + (i % 4) * 8,
+            swayPhase: i * 0.9,
+          });
+        }
+      }
+    } else if (SEASON_THEME === 'summer') {
+      const bunting = this.add
+        .image(CABIN_POS.x, CABIN_POS.y - 4, 'cabin-garland-summer')
+        .setDepth(CABIN_POS.y + 52);
+      const umbrella = this.add
+        .image(395, 174, 'summer-umbrella')
+        .setDepth(198);
+      const pool = this.add
+        .image(115, 258, 'summer-pool')
+        .setDepth(266);
+      const sun1 = this.add.image(465, 206, 'sunflower-decor').setDepth(212);
+      const sun2 = this.add.image(615, 534, 'sunflower-decor').setDepth(540);
+      this.outdoorGroup.add([bunting, umbrella, pool, sun1, sun2]);
+    }
 
     // 3) Baúl, Pozo de agua, Caja de Zanahorias, Canasta de Cosecha
     this.chestSprite = this.add.image(CHEST_POS.x, CHEST_POS.y, 'chest-closed').setDepth(CHEST_POS.y + 16);
@@ -879,6 +929,12 @@ export class FarmScene extends Phaser.Scene {
       .setScale(0.72)
       .setDepth(startY + 26)
       .setVisible(false);
+
+    if (SEASON_THEME === 'christmas' || SEASON_THEME === 'summer') {
+      this.playerHat = this.add
+        .image(startX, startY - 24, SEASON_THEME === 'christmas' ? 'hat-santa' : 'hat-sun')
+        .setDepth(startY + 28);
+    }
   }
 
   createBunny() {
@@ -887,6 +943,12 @@ export class FarmScene extends Phaser.Scene {
 
     this.bunnyShadow = this.add.ellipse(bx, by + 20, 32, 10, 0x162e10, 0.22).setDepth(by - 2);
     this.bunnySprite = this.add.image(bx, by, 'bunny-black-idle').setDepth(by + 16);
+    if (SEASON_THEME === 'christmas') {
+      this.bunnyHat = this.add
+        .image(bx, by - 22, 'hat-santa')
+        .setScale(0.6)
+        .setDepth(by + 19);
+    }
     this.bunnyNameTag = this.add
       .text(bx, by + 28, 'Pana', {
         fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
@@ -1046,6 +1108,12 @@ export class FarmScene extends Phaser.Scene {
     this.playerShadow.setPosition(this.player.x, this.player.y + 26).setDepth(this.player.y - 1);
     this.player.setDepth(this.player.y + 24);
     this.carriedSprite.setPosition(this.player.x, this.player.y - 52).setDepth(this.player.y + 36);
+    if (this.playerHat) {
+      this.playerHat.setPosition(this.player.x, this.player.y - 23).setDepth(this.player.y + 26);
+    }
+    if (this.bunnyHat) {
+      this.bunnyHat.setPosition(this.bunnySprite.x, this.bunnySprite.y - 22).setDepth(this.bunnySprite.y + 20);
+    }
     if (this.bunnyNameTag) {
       this.bunnyNameTag
         .setPosition(this.bunnySprite.x, this.bunnySprite.y + 30)
@@ -1285,11 +1353,13 @@ export class FarmScene extends Phaser.Scene {
     this.duskOverlay.setAlpha(!inHouse && isDusk ? 0.24 : 0);
     this.butterflies.forEach((b) => b.sprite.setVisible(!inHouse && !isDusk && b.cooldown <= 0));
     this.fireflies.forEach((f) => f.sprite.setVisible(!inHouse && isDusk && f.cooldown <= 0));
+    this.snowflakes.forEach((f) => f.sprite.setVisible(!inHouse));
 
     // Visibilidad y aspecto del conejo negro ("Pana")
     const showBunny = !inHouse || this.state.bunny.status === 'pet';
     this.bunnySprite.setVisible(showBunny);
     this.bunnyShadow.setVisible(showBunny);
+    if (this.bunnyHat) this.bunnyHat.setVisible(showBunny);
     if (this.bunnyNameTag) this.bunnyNameTag.setVisible(showBunny);
     if (!showBunny) {
       this.bunnyHungryBubble.setVisible(false);
@@ -1325,6 +1395,18 @@ export class FarmScene extends Phaser.Scene {
       this.updatePondDucks(time, dt);
       this.updateAmbientBugs(time, dt);
       this.updateZombieNight(dt, realDt);
+      if (this.snowflakes.length > 0) {
+        const viewW = this.scale.width || 960;
+        const viewH = this.scale.height || 540;
+        this.snowflakes.forEach((f) => {
+          f.sprite.y += f.speed * dt;
+          f.sprite.x += Math.sin(time * 0.0015 + f.swayPhase) * 12 * dt;
+          if (f.sprite.y > viewH + 16) {
+            f.sprite.y = -12;
+            f.sprite.x = Phaser.Math.Between(30, Math.max(200, viewW - 30));
+          }
+        });
+      }
     }
 
     this.updateBunny(dt);
@@ -1546,6 +1628,12 @@ export class FarmScene extends Phaser.Scene {
         .setFlipX(leftFace)
         .setDepth(this.facing === 'up' ? this.player.y + 18 : this.player.y + 28);
     }
+    if (this.playerHat) {
+      this.playerHat
+        .setPosition(this.player.x, this.player.y - 23 + carryBob)
+        .setFlipX(this.facing === 'side' && this.player.flipX)
+        .setDepth(this.player.y + 26);
+    }
   }
 
   moveWithSlide(dx, dy) {
@@ -1760,6 +1848,13 @@ export class FarmScene extends Phaser.Scene {
       .setPosition(this.bunnySprite.x, this.bunnySprite.y + 20)
       .setDepth(this.bunnySprite.y - 2);
     this.bunnySprite.setDepth(this.bunnySprite.y + 18);
+    if (this.bunnyHat) {
+      this.bunnyHat
+        .setPosition(this.bunnySprite.x, this.bunnySprite.y - 22)
+        .setFlipX(this.bunnySprite.flipX)
+        .setDepth(this.bunnySprite.y + 20)
+        .setVisible(true);
+    }
     if (this.bunnyNameTag) {
       this.bunnyNameTag
         .setPosition(this.bunnySprite.x, this.bunnySprite.y + 30)
@@ -2906,12 +3001,14 @@ export class FarmScene extends Phaser.Scene {
     this.player.setVisible(false);
     this.playerShadow.setVisible(false);
     this.carriedSprite.setVisible(false);
+    if (this.playerHat) this.playerHat.setVisible(false);
     this.indoorBed.setTexture(`bed-sleeping-${this.playerKey}`);
     this.indoorLamp.setTexture('room-lamp-off');
     this.indoorLampGlow.setVisible(false);
 
     if (this.state.bunny.status === 'pet') {
       this.bunnyHungryBubble.setVisible(false);
+      if (this.bunnyHat) this.bunnyHat.setVisible(false);
       if (this.bunnyNameTag) this.bunnyNameTag.setVisible(false);
       if (this.bunnyGuideRing) this.bunnyGuideRing.setVisible(false);
       if (this.bunnyGuideRipple) this.bunnyGuideRipple.setVisible(false);
@@ -2920,6 +3017,7 @@ export class FarmScene extends Phaser.Scene {
       this.bunnyShadow.setPosition(ROOM_PET_CUSHION_POS.x, ROOM_PET_CUSHION_POS.y + 12);
     }
 
+    soundManager.setBgmDucked(true);
     soundManager.playSleep();
 
     // Burbujas Zzz sobre la cama durante la noche
@@ -3015,6 +3113,12 @@ export class FarmScene extends Phaser.Scene {
           this.indoorBed.setTexture('bed-cozy');
           this.player.setPosition(ROOM_BED_POS.x + 62, ROOM_BED_POS.y + 52);
           this.player.setVisible(true);
+          if (this.playerHat) {
+            this.playerHat
+              .setPosition(this.player.x, this.player.y - 23)
+              .setDepth(this.player.y + 26)
+              .setVisible(true);
+          }
           this.playerShadow
             .setPosition(this.player.x, this.player.y + 26)
             .setDepth(this.player.y - 1)
@@ -3026,9 +3130,11 @@ export class FarmScene extends Phaser.Scene {
 
           if (this.state.bunny.status === 'pet') {
             this.bunnySprite.setTexture('bunny-black-idle');
+            if (this.bunnyHat) this.bunnyHat.setVisible(true);
             if (this.bunnyNameTag) this.bunnyNameTag.setVisible(true);
           }
 
+          soundManager.setBgmDucked(false);
           this.state.playerPos = { x: Math.round(this.player.x), y: Math.round(this.player.y) };
           SaveManager.save(this.state);
           this.syncWorldVisuals();

@@ -2668,6 +2668,278 @@ function generateZombieAndZonesTextures(scene) {
   });
 }
 
+function generateSeasonalTextures(scene) {
+  // === NAVIDAD (hasta el 26 de diciembre) ===
+  makeTex(scene, 'cabin-garland-xmas', 206, 44, (ctx) => {
+    // Guirnalda verde de pino ondulada
+    ctx.strokeStyle = '#256B27';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(12, 16);
+    ctx.quadraticCurveTo(56, 30, 103, 18);
+    ctx.quadraticCurveTo(150, 30, 194, 16);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#42A843';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(12, 15);
+    ctx.quadraticCurveTo(56, 29, 103, 17);
+    ctx.quadraticCurveTo(150, 29, 194, 15);
+    ctx.stroke();
+
+    // Luces de colores cálidas
+    const lights = [
+      [24, 21, '#FF5964'],
+      [48, 25, '#FFE066'],
+      [74, 24, '#5CD6FF'],
+      [103, 19, '#FF5964'],
+      [132, 24, '#FFE066'],
+      [158, 25, '#6DFF7A'],
+      [182, 21, '#FF5964'],
+    ];
+    lights.forEach(([lx, ly, color]) => {
+      drawCircle(ctx, lx, ly + 4, 4.5, color, '#FFF9EB', 1.4);
+    });
+
+    // Moño rojo central
+    drawCircle(ctx, 97, 17, 6, '#E83A4B', '#7A141D', 1.8);
+    drawCircle(ctx, 109, 17, 6, '#E83A4B', '#7A141D', 1.8);
+    drawCircle(ctx, 103, 18, 4, '#FF6B78', '#7A141D', 1.8);
+  });
+
+  makeTex(scene, 'xmas-tree', 94, 124, (ctx) => {
+    // Sombra suave
+    ctx.fillStyle = 'rgba(20, 40, 18, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(47, 112, 30, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tronco
+    fillRoundRect(ctx, 39, 92, 16, 20, 4, '#8C542D', '#4A2810', 2.4);
+
+    // Capas del pino navideño
+    const drawTier = (cy, w, h, fill) => {
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = '#1D5221';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(47, cy - h);
+      ctx.quadraticCurveTo(47 + w * 0.6, cy - h * 0.3, 47 + w, cy);
+      ctx.quadraticCurveTo(47, cy + 8, 47 - w, cy);
+      ctx.quadraticCurveTo(47 - w * 0.6, cy - h * 0.3, 47, cy - h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+    drawTier(94, 34, 36, '#2E8537');
+    drawTier(70, 28, 34, '#389E41');
+    drawTier(48, 20, 28, '#46B54F');
+
+    // Esferas de colores y estrellita dorada arriba
+    const baubles = [
+      [34, 84, '#FF5468'],
+      [58, 86, '#52C8FF'],
+      [47, 76, '#FFE066'],
+      [38, 62, '#FFE066'],
+      [56, 60, '#FF5468'],
+      [47, 46, '#52C8FF'],
+    ];
+    baubles.forEach(([bx, by, c]) => {
+      drawCircle(ctx, bx, by, 4.4, c, '#FFF9EB', 1.4);
+    });
+    drawStarShape(ctx, 47, 17, 5, 11, 5, '#FFE066', '#A66E0C', 2.2);
+  });
+
+  makeTex(scene, 'xmas-snowman', 72, 88, (ctx) => {
+    ctx.fillStyle = 'rgba(20, 40, 18, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(36, 78, 24, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cuerpo y cabeza de nieve
+    drawCircle(ctx, 36, 60, 20, '#FFFFFF', '#A5C2D6', 2.6);
+    drawCircle(ctx, 36, 33, 14, '#FFFFFF', '#A5C2D6', 2.6);
+
+    // Bufanda roja alegre
+    fillRoundRect(ctx, 23, 42, 26, 7, 3.5, '#E84855', '#851A24', 2);
+    fillRoundRect(ctx, 40, 46, 7, 14, 3, '#E84855', '#851A24', 2);
+
+    // Ojitos, botones y nariz de zanahoria
+    drawCircle(ctx, 31, 30, 2, '#2B2B2B');
+    drawCircle(ctx, 41, 30, 2, '#2B2B2B');
+    drawCircle(ctx, 36, 56, 2.2, '#2B2B2B');
+    drawCircle(ctx, 36, 64, 2.2, '#2B2B2B');
+    ctx.fillStyle = '#FF8C3B';
+    ctx.beginPath();
+    ctx.moveTo(36, 33);
+    ctx.lineTo(46, 35);
+    ctx.lineTo(36, 37);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sombrerito cálido
+    fillRoundRect(ctx, 24, 16, 24, 5, 2.5, '#4A3B32', '#261D18', 1.8);
+    fillRoundRect(ctx, 28, 7, 16, 10, 3, '#4A3B32', '#261D18', 1.8);
+  });
+
+  makeTex(scene, 'hat-santa', 38, 28, (ctx) => {
+    ctx.fillStyle = '#E83A4B';
+    ctx.strokeStyle = '#7A141D';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(7, 20);
+    ctx.quadraticCurveTo(18, 2, 31, 14);
+    ctx.quadraticCurveTo(26, 21, 7, 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    fillRoundRect(ctx, 5, 17, 24, 7, 3.5, '#FFFFFF', '#9EAAB5', 1.8);
+    drawCircle(ctx, 32, 15, 4.5, '#FFFFFF', '#9EAAB5', 1.8);
+  });
+
+  makeTex(scene, 'snowflake', 14, 14, (ctx) => {
+    drawCircle(ctx, 7, 7, 4.5, 'rgba(255, 255, 255, 0.92)', 'rgba(186, 228, 255, 0.8)', 1.5);
+  });
+
+  // === VERANO (después del 26 de diciembre) ===
+  makeTex(scene, 'cabin-garland-summer', 206, 38, (ctx) => {
+    ctx.strokeStyle = '#8C5E35';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(12, 12);
+    ctx.quadraticCurveTo(103, 28, 194, 12);
+    ctx.stroke();
+
+    const colors = ['#FF6B81', '#FFD447', '#4DBDF2', '#70D65C', '#FF9F43', '#FF6B81', '#4DBDF2'];
+    colors.forEach((col, i) => {
+      const fx = 24 + i * 26;
+      const fy = 15 + Math.sin(((i + 1) / 8) * Math.PI) * 6;
+      ctx.fillStyle = col;
+      ctx.strokeStyle = '#6E4523';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(fx - 9, fy);
+      ctx.lineTo(fx + 9, fy);
+      ctx.lineTo(fx, fy + 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+  });
+
+  makeTex(scene, 'summer-umbrella', 112, 112, (ctx) => {
+    // Toalla de playa rayada
+    fillRoundRect(ctx, 18, 66, 74, 34, 8, '#FFE066', '#B57B14', 2.4);
+    ctx.fillStyle = '#FF708A';
+    ctx.fillRect(26, 68, 12, 30);
+    ctx.fillRect(50, 68, 12, 30);
+    ctx.fillRect(74, 68, 12, 30);
+
+    // Sombra de quitasol
+    ctx.fillStyle = 'rgba(20, 40, 18, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(62, 74, 28, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Poste
+    ctx.strokeStyle = '#8C542D';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(56, 72);
+    ctx.lineTo(56, 26);
+    ctx.stroke();
+
+    // Sombrilla rayada alegre
+    ctx.fillStyle = '#4DBDF2';
+    ctx.strokeStyle = '#1D5E82';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(56, 36, 34, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFF9EB';
+    ctx.beginPath();
+    ctx.moveTo(56, 2);
+    ctx.arc(56, 36, 34, Math.PI * 1.25, Math.PI * 1.55);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#FF6B81';
+    ctx.beginPath();
+    ctx.moveTo(56, 2);
+    ctx.arc(56, 36, 34, Math.PI * 1.55, Math.PI * 1.85);
+    ctx.closePath();
+    ctx.fill();
+
+    drawCircle(ctx, 56, 3, 4, '#FFD447', '#8C5208', 1.8);
+  });
+
+  makeTex(scene, 'summer-pool', 92, 68, (ctx) => {
+    ctx.fillStyle = 'rgba(20, 40, 18, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(46, 40, 40, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Borde inflable celeste
+    ctx.fillStyle = '#5CC7F2';
+    ctx.strokeStyle = '#1E7AA1';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(46, 34, 38, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Agua interior
+    ctx.fillStyle = '#A8EBFF';
+    ctx.beginPath();
+    ctx.ellipse(46, 33, 28, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Patito flotador amarillo
+    drawCircle(ctx, 48, 32, 7, '#FFE066', '#996D14', 1.8);
+    drawCircle(ctx, 53, 26, 4.5, '#FFE066', '#996D14', 1.8);
+    fillRoundRect(ctx, 56, 25, 5, 3, 1.5, '#FF8C3B');
+  });
+
+  makeTex(scene, 'hat-sun', 44, 24, (ctx) => {
+    // Ala de sombrero de paja
+    ctx.fillStyle = '#F7D272';
+    ctx.strokeStyle = '#9C6D1E';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(22, 16, 19, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Copa y cinta celeste
+    ctx.beginPath();
+    ctx.arc(22, 14, 10, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    fillRoundRect(ctx, 12, 11, 20, 4, 2, '#4DBDF2', '#1E5E85', 1.4);
+  });
+
+  makeTex(scene, 'sunflower-decor', 48, 54, (ctx) => {
+    ctx.strokeStyle = '#3E8C33';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(24, 48);
+    ctx.lineTo(24, 24);
+    ctx.stroke();
+
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i * Math.PI * 2) / 8;
+      drawCircle(ctx, 24 + Math.cos(a) * 11, 20 + Math.sin(a) * 11, 5.5, '#FFD447', '#BA7B14', 1.6);
+    }
+    drawCircle(ctx, 24, 20, 8, '#7A4924', '#4A2810', 2);
+  });
+}
+
 export function generateAllTextures(scene) {
   generateTerrainTextures(scene);
   generateStructureTextures(scene);
@@ -2677,4 +2949,5 @@ export function generateAllTextures(scene) {
   generateFxAndIcons(scene);
   generateExpandedFarmTextures(scene);
   generateZombieAndZonesTextures(scene);
+  generateSeasonalTextures(scene);
 }

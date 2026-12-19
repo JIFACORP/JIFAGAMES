@@ -18,6 +18,24 @@ export function detectSmartTV() {
 
 export const IS_SMART_TV = detectSmartTV();
 
+export function getSeasonTheme(date = new Date()) {
+  if (typeof window !== 'undefined') {
+    try {
+      const sParam = new URLSearchParams(window.location.search).get('season');
+      if (sParam === 'christmas' || sParam === 'summer' || sParam === 'normal') return sParam;
+    } catch (_) {}
+  }
+  const month = date.getMonth();
+  const day = date.getDate();
+  if (month === 11 && day <= 26) return 'christmas';
+  if ((month === 11 && day >= 27) || month === 0 || month === 1 || (month === 2 && day <= 20)) {
+    return 'summer';
+  }
+  return 'normal';
+}
+
+export const SEASON_THEME = getSeasonTheme();
+
 export const SAVE_STORAGE_KEY = 'la_granja_de_joaquin_v1';
 
 export const PALETTE = {

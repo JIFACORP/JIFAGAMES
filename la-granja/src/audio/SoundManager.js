@@ -1,6 +1,7 @@
 // Mapa de audios personalizados opcionales en public/audio/
 // Cambia `null` por './audio/tu_archivo.mp3' o llama a soundManager.useCustomAudio(key, url)
 export const CUSTOM_AUDIO_MAP = {
+  bgm: null,
   celebration: null,
   sleep: null,
   water: null,
@@ -22,6 +23,15 @@ class SoundManager {
     this.customBuffers = new Map();
     this.customMap = { ...CUSTOM_AUDIO_MAP };
     this.lastStepAt = 0;
+    this.bgmGain = null;
+    this.bgmFilter = null;
+    this.bgmTimer = null;
+    this.bgmRunning = false;
+    this.bgmStep = 0;
+    this.bgmNextTime = 0;
+    this.bgmSeason = 'normal';
+    this.bgmDucked = false;
+    this.bgmCustomSource = null;
   }
 
   ensureContext() {
@@ -38,18 +48,165 @@ class SoundManager {
     return this.ctx;
   }
 
-  unlock() {
-    this.ensureContext();
+  unlock(season = this.bgmSeason) {
+    if (season) this.bgmSeason = season;
+    const ctx = this.ensureContext();
     this.preloadCustomAudio(this.customMap);
+    if (ctx && !this.bgmRunning && !this.muted) {
+      this.startBgm(this.bgmSeason);
+    }
   }
 
   toggleMute() {
     this.muted = !this.muted;
+    if (this.ctx && this.bgmGain) {
+      const target = this.muted ? 0 : this.bgmDucked ? 0.04 : 0.24;
+      this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+    }
+    if (!this.muted) {
+      this.ensureContext();
+      if (!this.bgmRunning) {
+        this.startBgm(this.bgmSeason);
+      }
+    }
     return this.muted;
   }
 
   isMuted() {
     return this.muted;
+  }
+
+  setBgmSeason(season) {
+    this.bgmSeason = season || 'normal';
+  }
+
+  setBgmDucked(ducked) {
+    this.bgmDucked = Boolean(ducked);
+    if (this.ctx && this.bgmGain && !this.muted) {
+      this.bgmGain.gain.setTargetAtTime(this.bgmDucked ? 0.04 : 0.24, this.ctx.currentTime, 0.25);
+    }
+  }
+
+  ensureBgmBus() {
+    const ctx = this.ensureContext();
+    if (!ctx) return null;
+    if (!this.bgmGain) {
+      this.bgmFilter = ctx.createBiquadFilter();
+      this.bgmFilter.type = 'lowpass';
+      this.bgmFilter.frequency.setValueAtTime(1950, ctx.currentTime);
+      this.bgmFilter.Q.setValueAtTime(0.6, ctx.currentTime);
+
+      this.bgmGain = ctx.createGain();
+      this.bgmGain.gain.setValueAtTime(this.muted ? 0 : this.bgmDucked ? 0.04 : 0.24, ctx.currentTime);
+
+      this.bgmFilter.connect(this.bgmGain);
+      this.bgmGain.connect(ctx.destination);
+    }
+    return ctx;
+  }
+
+  startBgm(season = this.bgmSeason) {
+    if (season) this.bgmSeason = season;
+    if (this.bgmRunning) return;
+    const ctx = this.ensureBgmBus();
+    if (!ctx) return;
+
+    this.bgmRunning = true;
+    const customBuf = this.customBuffers.get('bgm');
+    if (customBuf) {
+      const src = ctx.createBufferSource();
+      src.buffer = customBuf;
+      src.loop = true;
+      src.connect(this.bgmGain);
+      src.start(0);
+      this.bgmCustomSource = src;
+      return;
+    }
+
+    this.bgmStep = 0;
+    this.bgmNextTime = ctx.currentTime + 0.08;
+    this.bgmTimer = window.setInterval(() => this.scheduleBgmTick(), 240);
+    this.scheduleBgmTick();
+  }
+
+  scheduleBgmNote(freq, startTime, duration, type = 'sine', volume = 0.08) {
+    if (!this.ctx || !this.bgmFilter || !freq) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + Math.min(0.045, duration * 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(gain);
+    gain.connect(this.bgmFilter);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.03);
+  }
+
+  scheduleBgmTick() {
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+    const stepDur = 0.41; // ~73 BPM, tempo relajado estilo SNES pastoral
+    if (this.bgmNextTime < this.ctx.currentTime - 0.5) {
+      this.bgmNextTime = this.ctx.currentTime + 0.05;
+    }
+
+    // Progresión cálida de 32 pasos en Fa mayor / Re menor (Harvest Moon / Yoshi's Island vibe)
+    const melody = [
+      523.25, 0, 659.25, 587.33, 523.25, 0, 440.0, 0,
+      493.88, 0, 587.33, 523.25, 440.0, 0, 392.0, 0,
+      349.23, 0, 440.0, 523.25, 587.33, 0, 523.25, 440.0,
+      392.0, 0, 440.0, 523.25, 392.0, 0, 0, 0,
+    ];
+    const bass = [
+      174.61, 0, 0, 0, 164.81, 0, 0, 0,
+      146.83, 0, 0, 0, 130.81, 0, 0, 0,
+      116.54, 0, 0, 0, 130.81, 0, 0, 0,
+      174.61, 0, 0, 0, 130.81, 0, 0, 0,
+    ];
+    const chords = {
+      0: [349.23, 440.0, 523.25],
+      4: [329.63, 392.0, 523.25],
+      8: [293.66, 349.23, 440.0],
+      12: [261.63, 329.63, 392.0],
+      16: [233.08, 293.66, 349.23],
+      20: [261.63, 329.63, 392.0],
+      24: [349.23, 440.0, 523.25],
+      28: [261.63, 329.63, 392.0],
+    };
+
+    while (this.bgmNextTime < this.ctx.currentTime + 0.65) {
+      const s = this.bgmStep % 32;
+      const t = this.bgmNextTime;
+
+      const melFreq = melody[s];
+      if (melFreq) {
+        // Voz principal tipo flauta/ocarina SNES cálida
+        const leadType = this.bgmSeason === 'summer' ? 'triangle' : 'sine';
+        this.scheduleBgmNote(melFreq, t, stepDur * 1.65, leadType, 0.085);
+        // Toque sutil de campanita navideña en Navidad
+        if (this.bgmSeason === 'christmas' && s % 4 === 0) {
+          this.scheduleBgmNote(melFreq * 2, t + 0.02, stepDur * 1.1, 'sine', 0.028);
+        }
+      }
+
+      const bassFreq = bass[s];
+      if (bassFreq) {
+        this.scheduleBgmNote(bassFreq, t, stepDur * 3.4, 'sine', 0.09);
+      }
+
+      const chord = chords[s];
+      if (chord) {
+        chord.forEach((f) => {
+          this.scheduleBgmNote(f, t, stepDur * 3.6, 'triangle', 0.032);
+        });
+      }
+
+      this.bgmStep = (this.bgmStep + 1) % 32;
+      this.bgmNextTime += stepDur;
+    }
   }
 
   async useCustomAudio(key, url) {
