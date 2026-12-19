@@ -22,6 +22,7 @@ import {
   FRUIT_TREES,
   getActiveObstacles,
   INTERACT_RADIUS,
+  IS_SMART_TV,
   isZombieNightDay,
   LAUNCHER_FIRE_INTERVAL,
   LAUNCHER_PADS,
@@ -66,6 +67,7 @@ export class FarmScene extends Phaser.Scene {
     this.playerKey = 'joaquin';
     this.isTransitioning = false;
     this.joystickVector = { x: 0, y: 0 };
+    this.remoteTapImpulse = { x: 0, y: 0, timer: 0 };
     this.currentContext = { type: 'idle', target: null };
     this.facing = 'down';
     this.walkTimer = 0;
@@ -196,33 +198,38 @@ export class FarmScene extends Phaser.Scene {
       .setDepth(Math.max(16, y - 1))
       .setTint(tintColor)
       .setVisible(false);
-    this.tweens.add({
-      targets: ring,
-      scaleX: 1.14,
-      scaleY: 1.14,
-      alpha: 0.9,
-      duration: 580,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    if (!IS_SMART_TV) {
+      this.tweens.add({
+        targets: ring,
+        scaleX: 1.14,
+        scaleY: 1.14,
+        alpha: 0.9,
+        duration: 580,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
 
-    const ripple = this.add
-      .image(x, y, 'target-ripple')
-      .setDepth(Math.max(15, y - 2))
-      .setTint(tintColor)
-      .setScale(0.92)
-      .setAlpha(0.92)
-      .setVisible(false);
-    this.tweens.add({
-      targets: ripple,
-      scaleX: 1.38,
-      scaleY: 1.38,
-      alpha: 0,
-      duration: 1150,
-      repeat: -1,
-      ease: 'Cubic.easeOut',
-    });
+    let ripple = null;
+    if (!IS_SMART_TV) {
+      ripple = this.add
+        .image(x, y, 'target-ripple')
+        .setDepth(Math.max(15, y - 2))
+        .setTint(tintColor)
+        .setScale(0.92)
+        .setAlpha(0.92)
+        .setVisible(false);
+      this.tweens.add({
+        targets: ripple,
+        scaleX: 1.38,
+        scaleY: 1.38,
+        alpha: 0,
+        duration: 1150,
+        repeat: -1,
+        ease: 'Cubic.easeOut',
+      });
+    }
 
     let arrow = null;
     if (arrowOffsetY !== null && arrowOffsetY !== undefined) {
@@ -231,18 +238,23 @@ export class FarmScene extends Phaser.Scene {
         .setDepth(y + 135)
         .setTint(tintColor)
         .setVisible(false);
-      this.tweens.add({
-        targets: arrow,
-        y: y - arrowOffsetY - 12,
-        duration: 500,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
+      if (!IS_SMART_TV) {
+        this.tweens.add({
+          targets: arrow,
+          y: y - arrowOffsetY - 12,
+          duration: 500,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
     }
 
     if (group) {
-      group.add(arrow ? [ring, ripple, arrow] : [ring, ripple]);
+      const items = [ring];
+      if (ripple) items.push(ripple);
+      if (arrow) items.push(arrow);
+      group.add(items);
     }
 
     return {
@@ -254,7 +266,7 @@ export class FarmScene extends Phaser.Scene {
       tint: tintColor,
       setVisible(visible) {
         ring.setVisible(visible);
-        ripple.setVisible(visible);
+        if (ripple) ripple.setVisible(visible);
         if (arrow) arrow.setVisible(visible);
       },
     };
@@ -554,50 +566,52 @@ export class FarmScene extends Phaser.Scene {
     // 7) Objetos desordenados diarios
     this.createClutterSprites();
 
-    // 8) Mariposas de día y luciérnagas de anochecer
-    [
-      { x: 640, y: 205 },
-      { x: 960, y: 540 },
-    ].forEach((pos, idx) => {
-      const sprite = this.add.image(pos.x, pos.y, 'butterfly-0').setDepth(1400);
-      this.outdoorGroup.add(sprite);
-      this.butterflies.push({
-        sprite,
-        baseX: pos.x,
-        baseY: pos.y,
-        x: pos.x,
-        y: pos.y,
-        phase: idx * 2.1,
-        frameTimer: 0,
-        frame: 0,
-        cooldown: 0,
+    // 8) Mariposas de día y luciérnagas de anochecer (omitidas en Smart TV liviano)
+    if (!IS_SMART_TV) {
+      [
+        { x: 640, y: 205 },
+        { x: 960, y: 540 },
+      ].forEach((pos, idx) => {
+        const sprite = this.add.image(pos.x, pos.y, 'butterfly-0').setDepth(1400);
+        this.outdoorGroup.add(sprite);
+        this.butterflies.push({
+          sprite,
+          baseX: pos.x,
+          baseY: pos.y,
+          x: pos.x,
+          y: pos.y,
+          phase: idx * 2.1,
+          frameTimer: 0,
+          frame: 0,
+          cooldown: 0,
+        });
       });
-    });
 
-    [
-      { x: 360, y: 290 },
-      { x: 600, y: 420 },
-      { x: 890, y: 310 },
-      { x: 1090, y: 495 },
-      { x: 350, y: 950 },
-      { x: 640, y: 980 },
-      { x: 960, y: 950 },
-    ].forEach((pos, idx) => {
-      const sprite = this.add
-        .image(pos.x, pos.y, 'firefly-glow')
-        .setDepth(1850)
-        .setVisible(false);
-      this.outdoorGroup.add(sprite);
-      this.fireflies.push({
-        sprite,
-        baseX: pos.x,
-        baseY: pos.y,
-        x: pos.x,
-        y: pos.y,
-        phase: idx * 1.7,
-        cooldown: 0,
+      [
+        { x: 360, y: 290 },
+        { x: 600, y: 420 },
+        { x: 890, y: 310 },
+        { x: 1090, y: 495 },
+        { x: 350, y: 950 },
+        { x: 640, y: 980 },
+        { x: 960, y: 950 },
+      ].forEach((pos, idx) => {
+        const sprite = this.add
+          .image(pos.x, pos.y, 'firefly-glow')
+          .setDepth(1850)
+          .setVisible(false);
+        this.outdoorGroup.add(sprite);
+        this.fireflies.push({
+          sprite,
+          baseX: pos.x,
+          baseY: pos.y,
+          x: pos.x,
+          y: pos.y,
+          phase: idx * 1.7,
+          cooldown: 0,
+        });
       });
-    });
+    }
 
     // 9) Estanque de patos y pesca (3 estrellas)
     this.pondSprite = this.add.image(POND_POS.x, POND_POS.y, 'pond-water').setDepth(6);
@@ -634,15 +648,17 @@ export class FarmScene extends Phaser.Scene {
       const sprite = this.add
         .image(m.x, m.y, 'mushroom-glow')
         .setDepth(m.y + 6);
-      this.tweens.add({
-        targets: sprite,
-        scaleX: 1.07,
-        scaleY: 1.07,
-        duration: 1100 + idx * 160,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
+      if (!IS_SMART_TV) {
+        this.tweens.add({
+          targets: sprite,
+          scaleX: 1.07,
+          scaleY: 1.07,
+          duration: 1100 + idx * 160,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
       this.outdoorGroup.add(sprite);
       return { id: idx, x: m.x, y: m.y, sprite };
     });
@@ -678,16 +694,18 @@ export class FarmScene extends Phaser.Scene {
         .setDepth(pad.y + 2)
         .setTint(0x7dff47)
         .setVisible(false);
-      this.tweens.add({
-        targets: beaconRing,
-        scaleX: 1.0,
-        scaleY: 1.0,
-        alpha: 0.9,
-        duration: 540,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
+      if (!IS_SMART_TV) {
+        this.tweens.add({
+          targets: beaconRing,
+          scaleX: 1.0,
+          scaleY: 1.0,
+          alpha: 0.9,
+          duration: 540,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
       this.outdoorGroup.add([sprite, activeAura, beaconRing]);
       return {
         id: idx,
@@ -714,14 +732,16 @@ export class FarmScene extends Phaser.Scene {
 
       this.outdoorGroup.add([shadow, sprite]);
 
-      this.tweens.add({
-        targets: sprite,
-        y: item.y - 4,
-        duration: 1100 + item.id * 160,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
+      if (!IS_SMART_TV) {
+        this.tweens.add({
+          targets: sprite,
+          y: item.y - 4,
+          duration: 1100 + item.id * 160,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
 
       return {
         id: item.id,
@@ -976,9 +996,14 @@ export class FarmScene extends Phaser.Scene {
     const updateZoom = () => {
       const w = this.scale.width || window.innerWidth;
       const h = this.scale.height || window.innerHeight;
-      const zoom = this.state && this.state.inHouse
-        ? Phaser.Math.Clamp(Math.min(w / 780, h / 500), 0.78, 1.25)
-        : Phaser.Math.Clamp(Math.min(w / 880, h / 520), 0.72, 1.15);
+      let zoom;
+      if (this.state && this.state.inHouse) {
+        zoom = Phaser.Math.Clamp(Math.min(w / 780, h / 500), 0.78, 1.25);
+      } else if (IS_SMART_TV) {
+        zoom = Phaser.Math.Clamp(Math.min(w / 1080, h / 610), 0.72, 1.0);
+      } else {
+        zoom = Phaser.Math.Clamp(Math.min(w / 880, h / 520), 0.72, 1.15);
+      }
       cam.setZoom(zoom);
     };
 
@@ -1048,20 +1073,36 @@ export class FarmScene extends Phaser.Scene {
       right: Phaser.Input.Keyboard.KeyCodes.D,
     });
     this.prevGamepadAction = false;
-    this.tvInputActive = false;
+    this.tvInputActive = IS_SMART_TV;
+    this.remoteTapImpulse = { x: 0, y: 0, timer: 0 };
 
     const tvKeys = ['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     const moveKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
 
     const onWindowKeyDown = (event) => {
-      if (tvKeys.includes(event.code)) {
+      const code = event.code;
+      const kc = event.keyCode;
+      if (tvKeys.includes(code) || [13, 32, 37, 38, 39, 40].includes(kc)) {
         event.preventDefault();
       }
-      if (moveKeys.includes(event.code)) {
+      if (moveKeys.includes(code) || [37, 38, 39, 40].includes(kc)) {
         this.setTvInputMode(true);
       }
+
+      if (IS_SMART_TV) {
+        let ix = 0;
+        let iy = 0;
+        if (code === 'ArrowLeft' || kc === 37) ix = -1;
+        else if (code === 'ArrowRight' || kc === 39) ix = 1;
+        else if (code === 'ArrowUp' || kc === 38) iy = -1;
+        else if (code === 'ArrowDown' || kc === 40) iy = 1;
+        if (ix !== 0 || iy !== 0) {
+          this.remoteTapImpulse = { x: ix, y: iy, timer: 0.16 };
+        }
+      }
+
       if (event.repeat) return;
-      if (event.code === 'Space' || event.code === 'Enter' || event.code === 'KeyE') {
+      if (code === 'Space' || code === 'Enter' || code === 'KeyE' || kc === 13 || kc === 32) {
         soundManager.unlock();
         this.setTvInputMode(true);
         if (this.state && this.state.zombieNight && this.state.zombieNight.status === 'lost') {
@@ -1445,6 +1486,14 @@ export class FarmScene extends Phaser.Scene {
     if (this.cursors.right.isDown || this.wasd.right.isDown) vx += 1;
     if (this.cursors.up.isDown || this.wasd.up.isDown) vy -= 1;
     if (this.cursors.down.isDown || this.wasd.down.isDown) vy += 1;
+
+    if (this.remoteTapImpulse && this.remoteTapImpulse.timer > 0) {
+      this.remoteTapImpulse.timer = Math.max(0, this.remoteTapImpulse.timer - dt);
+      if (IS_SMART_TV && vx === 0 && vy === 0) {
+        vx += this.remoteTapImpulse.x;
+        vy += this.remoteTapImpulse.y;
+      }
+    }
 
     const { gx, gy } = this.readGamepadInput();
     vx += gx;

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { soundManager } from '../audio/SoundManager.js';
+import { IS_SMART_TV } from '../config/gameConfig.js';
 
 const ACTION_THEME = {
   idle: { fill: 0x99b898, stroke: 0x627d61, icon: 'icon-idle', active: false },
@@ -49,7 +50,7 @@ export class UIScene extends Phaser.Scene {
       crateStock: 0,
     };
     this.actionType = 'idle';
-    this.tvInputMode = false;
+    this.tvInputMode = IS_SMART_TV;
     this.joyPointerId = null;
     this.joyBasePos = { x: 110, y: 400 };
     this.joyMaxRadius = 46;
@@ -61,6 +62,12 @@ export class UIScene extends Phaser.Scene {
     this.createJoystick();
     this.createActionButton();
     this.layoutUI();
+    if (this.tvInputMode) {
+      this.onTvInputMode(true);
+    }
+    if (IS_SMART_TV && this.orientLockBtn) {
+      this.orientLockBtn.setVisible(false);
+    }
 
     this.scale.on('resize', this.layoutUI, this);
     this.game.events.on('hud-update', this.onHudUpdate, this);
@@ -695,15 +702,16 @@ export class UIScene extends Phaser.Scene {
   layoutUI() {
     const w = this.scale.width || window.innerWidth;
     const h = this.scale.height || window.innerHeight;
+    const safePad = IS_SMART_TV ? 14 : 0;
 
     const hudScale = Phaser.Math.Clamp(Math.min(w / 1020, h / 540), 0.68, 1.02);
-    const topY = Math.round(34 * hudScale + 6);
+    const topY = Math.round(34 * hudScale + 6 + safePad);
 
-    const leftX = Math.round(92 * hudScale + 12);
+    const leftX = Math.round(92 * hudScale + 12 + safePad);
     this.leftPill.setScale(hudScale).setPosition(leftX, topY);
     this.bunnyBadge
       .setScale(hudScale)
-      .setPosition(Math.round(78 * hudScale + 12), Math.round(topY + 52 * hudScale));
+      .setPosition(Math.round(78 * hudScale + 12 + safePad), Math.round(topY + 52 * hudScale));
 
     const centerX = Math.round(w / 2 - 22 * hudScale);
     this.centerPill.setScale(hudScale).setPosition(centerX, topY);
@@ -723,13 +731,20 @@ export class UIScene extends Phaser.Scene {
       }
     }
 
-    const rightEdge = w - Math.round(30 * hudScale + 10);
+    const rightEdge = w - Math.round(30 * hudScale + 10 + safePad);
     const btnStep = Math.round(50 * hudScale);
     this.fullscreenBtn.setScale(hudScale).setPosition(rightEdge, topY);
-    this.orientLockBtn.setScale(hudScale).setPosition(rightEdge - btnStep, topY);
-    this.soundBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 2, topY);
-    if (this.homeBtn) {
-      this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 3, topY);
+    if (IS_SMART_TV) {
+      this.soundBtn.setScale(hudScale).setPosition(rightEdge - btnStep, topY);
+      if (this.homeBtn) {
+        this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 2, topY);
+      }
+    } else {
+      this.orientLockBtn.setScale(hudScale).setPosition(rightEdge - btnStep, topY);
+      this.soundBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 2, topY);
+      if (this.homeBtn) {
+        this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 3, topY);
+      }
     }
 
     const ctrlScale = Phaser.Math.Clamp(Math.min(w / 900, h / 500), 0.76, 1.12);

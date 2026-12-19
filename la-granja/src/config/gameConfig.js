@@ -3,6 +3,21 @@ export const WORLD_H = 1160;
 export const BASE_WORLD_W = 1360;
 export const BASE_WORLD_H = 820;
 
+export function detectSmartTV() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  try {
+    const tvParam = new URLSearchParams(window.location.search).get('tv');
+    if (tvParam === '1') return true;
+    if (tvParam === '0') return false;
+  } catch (_) {}
+  const ua = navigator.userAgent || '';
+  return /web0s|webos|smarttv|lg browser|netcast|tizen|viera|bravia|aftb|aftm|android tv|googletv|hbbtv/i.test(
+    ua
+  );
+}
+
+export const IS_SMART_TV = detectSmartTV();
+
 export const SAVE_STORAGE_KEY = 'la_granja_de_joaquin_v1';
 
 export const PALETTE = {
