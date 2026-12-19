@@ -28,6 +28,8 @@ class SoundManager {
     this.bgmTimer = null;
     this.bgmRunning = false;
     this.bgmStep = 0;
+    this.bgmTrackIndex = 0;
+    this.bgmLoopCount = 0;
     this.bgmNextTime = 0;
     this.bgmSeason = 'normal';
     this.bgmDucked = false;
@@ -105,6 +107,160 @@ class SoundManager {
     return ctx;
   }
 
+  midiToFreq(midi) {
+    if (!midi) return 0;
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  getChillTracks() {
+    if (this.chillTracks) return this.chillTracks;
+
+    // 4 pistas originales estilo 16-bit SNES / N64 chill (0 KB extra, sin copyright)
+    this.chillTracks = [
+      {
+        // Pista 1: Piano eléctrico soñador + pad cálido (vibra N64 acuática/chill)
+        id: 'muelle-estrellas',
+        stepDur: 0.24,
+        leadType: 'sine',
+        arpType: 'triangle',
+        echoLead: true,
+        arp: [
+          60, 64, 67, 71, 74, 71, 67, 64, 60, 64, 67, 71, 74, 72, 71, 67,
+          57, 60, 64, 69, 72, 69, 64, 60, 57, 60, 64, 69, 72, 71, 69, 64,
+          57, 64, 67, 71, 72, 71, 67, 64, 57, 64, 67, 71, 74, 72, 71, 67,
+          55, 62, 64, 67, 71, 67, 64, 62, 55, 60, 62, 65, 67, 65, 62, 60,
+        ],
+        lead: {
+          0: 79, 8: 76, 12: 74,
+          16: 72, 22: 74, 24: 76, 30: 74,
+          32: 76, 38: 79, 40: 76, 44: 72,
+          48: 74, 56: 72, 60: 71,
+        },
+        bass: {
+          0: 48, 8: 48, 16: 41, 24: 41,
+          32: 45, 40: 45, 48: 43, 56: 43,
+        },
+        chords: {
+          0: [60, 64, 67, 71],
+          16: [53, 60, 64, 69],
+          32: [57, 64, 67, 71],
+          48: [55, 62, 64, 71],
+        },
+      },
+      {
+        // Pista 2: Brisa pastoral de granja (vibra Harvest Moon / Yoshi's Island)
+        id: 'brisa-del-valle',
+        stepDur: 0.22,
+        leadType: 'triangle',
+        arpType: 'sine',
+        echoLead: false,
+        arp: [
+          65, 0, 69, 0, 72, 0, 69, 0, 64, 0, 67, 0, 72, 0, 67, 0,
+          62, 0, 65, 0, 69, 0, 65, 0, 60, 0, 64, 0, 69, 0, 64, 0,
+          58, 0, 62, 0, 65, 0, 62, 0, 65, 0, 69, 0, 72, 0, 69, 0,
+          58, 0, 62, 0, 67, 0, 62, 0, 60, 0, 64, 0, 67, 0, 64, 0,
+        ],
+        lead: {
+          0: 77, 3: 76, 4: 74, 6: 72,
+          8: 79, 12: 76, 14: 72,
+          16: 74, 19: 72, 20: 69, 24: 72, 28: 69,
+          32: 70, 34: 72, 36: 74, 38: 77,
+          40: 81, 43: 79, 44: 77, 46: 74,
+          48: 79, 52: 77, 54: 74,
+          56: 76, 59: 74, 60: 72,
+        },
+        bass: {
+          0: 41, 8: 40, 16: 38, 24: 48,
+          32: 46, 40: 45, 48: 43, 56: 48,
+        },
+        chords: {
+          0: [65, 69, 72],
+          8: [64, 67, 72],
+          16: [62, 65, 69],
+          24: [60, 64, 69],
+          32: [58, 62, 65],
+          40: [65, 69, 72],
+          48: [58, 62, 67],
+          56: [60, 64, 67],
+        },
+      },
+      {
+        // Pista 3: Bosque de luciérnagas (celesta suave + guitarra 16-bit)
+        id: 'bosque-luciernagas',
+        stepDur: 0.25,
+        leadType: 'sine',
+        arpType: 'triangle',
+        echoLead: true,
+        arp: [
+          67, 71, 74, 71, 67, 71, 74, 0, 66, 69, 74, 69, 66, 69, 74, 0,
+          64, 67, 71, 67, 64, 67, 71, 0, 62, 67, 71, 67, 62, 67, 71, 0,
+          60, 64, 67, 72, 67, 64, 60, 0, 59, 64, 67, 71, 67, 64, 59, 0,
+          57, 60, 64, 69, 64, 60, 57, 0, 62, 66, 69, 74, 69, 66, 62, 0,
+        ],
+        lead: {
+          0: 79, 4: 83, 6: 81,
+          8: 78, 12: 74, 14: 76,
+          16: 79, 20: 76, 24: 74, 28: 71,
+          32: 72, 34: 74, 36: 76, 38: 79,
+          40: 79, 44: 76, 46: 74,
+          48: 72, 52: 71, 54: 69,
+          56: 74, 60: 78, 62: 79,
+        },
+        bass: {
+          0: 43, 8: 42, 16: 40, 24: 38,
+          32: 48, 40: 47, 48: 45, 56: 50,
+        },
+        chords: {
+          0: [67, 71, 74],
+          8: [66, 69, 74],
+          16: [64, 67, 71],
+          24: [62, 67, 71],
+          32: [60, 64, 67],
+          40: [59, 64, 67],
+          48: [57, 60, 64],
+          56: [62, 66, 69],
+        },
+      },
+      {
+        // Pista 4: Noche de estrellas (arrullo chiptune aterciopelado)
+        id: 'noche-estrellas',
+        stepDur: 0.26,
+        leadType: 'sine',
+        arpType: 'sine',
+        echoLead: true,
+        arp: [
+          63, 0, 67, 70, 75, 0, 70, 67, 62, 0, 67, 70, 74, 0, 70, 67,
+          60, 0, 63, 67, 72, 0, 67, 63, 58, 0, 63, 67, 70, 0, 67, 63,
+          56, 0, 60, 63, 68, 0, 63, 60, 55, 0, 60, 63, 67, 0, 63, 60,
+          53, 0, 56, 60, 65, 0, 60, 56, 58, 0, 62, 65, 70, 0, 65, 62,
+        ],
+        lead: {
+          0: 79, 4: 75, 6: 77,
+          8: 79, 12: 74,
+          16: 72, 20: 75, 24: 79, 28: 77,
+          32: 75, 36: 80, 40: 79, 44: 75,
+          48: 77, 52: 75, 54: 72,
+          56: 74, 60: 77, 62: 75,
+        },
+        bass: {
+          0: 39, 8: 38, 16: 48, 24: 46,
+          32: 44, 40: 43, 48: 41, 56: 46,
+        },
+        chords: {
+          0: [63, 67, 70],
+          8: [62, 67, 70],
+          16: [60, 63, 67],
+          24: [58, 63, 67],
+          32: [56, 60, 63],
+          40: [55, 60, 63],
+          48: [53, 56, 60],
+          56: [58, 62, 65],
+        },
+      },
+    ];
+    return this.chillTracks;
+  }
+
   startBgm(season = this.bgmSeason) {
     if (season) this.bgmSeason = season;
     if (this.bgmRunning) return;
@@ -124,12 +280,14 @@ class SoundManager {
     }
 
     this.bgmStep = 0;
+    this.bgmTrackIndex = 0;
+    this.bgmLoopCount = 0;
     this.bgmNextTime = ctx.currentTime + 0.08;
-    this.bgmTimer = window.setInterval(() => this.scheduleBgmTick(), 240);
+    this.bgmTimer = window.setInterval(() => this.scheduleBgmTick(), 220);
     this.scheduleBgmTick();
   }
 
-  scheduleBgmNote(freq, startTime, duration, type = 'sine', volume = 0.08) {
+  scheduleBgmNote(freq, startTime, duration, type = 'sine', volume = 0.08, attack = 0.045) {
     if (!this.ctx || !this.bgmFilter || !freq) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -137,7 +295,7 @@ class SoundManager {
     osc.frequency.setValueAtTime(freq, startTime);
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(volume, startTime + Math.min(0.045, duration * 0.25));
+    gain.gain.linearRampToValueAtTime(volume, startTime + Math.min(attack, duration * 0.28));
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc.connect(gain);
@@ -148,63 +306,64 @@ class SoundManager {
 
   scheduleBgmTick() {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
-    const stepDur = 0.41; // ~73 BPM, tempo relajado estilo SNES pastoral
+    const tracks = this.getChillTracks();
     if (this.bgmNextTime < this.ctx.currentTime - 0.5) {
       this.bgmNextTime = this.ctx.currentTime + 0.05;
     }
 
-    // Progresión cálida de 32 pasos en Fa mayor / Re menor (Harvest Moon / Yoshi's Island vibe)
-    const melody = [
-      523.25, 0, 659.25, 587.33, 523.25, 0, 440.0, 0,
-      493.88, 0, 587.33, 523.25, 440.0, 0, 392.0, 0,
-      349.23, 0, 440.0, 523.25, 587.33, 0, 523.25, 440.0,
-      392.0, 0, 440.0, 523.25, 392.0, 0, 0, 0,
-    ];
-    const bass = [
-      174.61, 0, 0, 0, 164.81, 0, 0, 0,
-      146.83, 0, 0, 0, 130.81, 0, 0, 0,
-      116.54, 0, 0, 0, 130.81, 0, 0, 0,
-      174.61, 0, 0, 0, 130.81, 0, 0, 0,
-    ];
-    const chords = {
-      0: [349.23, 440.0, 523.25],
-      4: [329.63, 392.0, 523.25],
-      8: [293.66, 349.23, 440.0],
-      12: [261.63, 329.63, 392.0],
-      16: [233.08, 293.66, 349.23],
-      20: [261.63, 329.63, 392.0],
-      24: [349.23, 440.0, 523.25],
-      28: [261.63, 329.63, 392.0],
-    };
-
     while (this.bgmNextTime < this.ctx.currentTime + 0.65) {
-      const s = this.bgmStep % 32;
+      const track = tracks[this.bgmTrackIndex % tracks.length];
+      const stepDur = track.stepDur;
+      const s = this.bgmStep % 64;
       const t = this.bgmNextTime;
 
-      const melFreq = melody[s];
-      if (melFreq) {
-        // Voz principal tipo flauta/ocarina SNES cálida
-        const leadType = this.bgmSeason === 'summer' ? 'triangle' : 'sine';
-        this.scheduleBgmNote(melFreq, t, stepDur * 1.65, leadType, 0.085);
-        // Toque sutil de campanita navideña en Navidad
-        if (this.bgmSeason === 'christmas' && s % 4 === 0) {
-          this.scheduleBgmNote(melFreq * 2, t + 0.02, stepDur * 1.1, 'sine', 0.028);
+      // Arpegio 16-bit (Rhodes / arpa / celesta suave)
+      const arpMidi = track.arp[s];
+      if (arpMidi) {
+        const arpFreq = this.midiToFreq(arpMidi);
+        const arpType = this.bgmSeason === 'summer' ? 'triangle' : track.arpType;
+        this.scheduleBgmNote(arpFreq, t, stepDur * 1.45, arpType, 0.038, 0.02);
+      }
+
+      // Voz melódica principal cálida + eco suave estilo N64
+      const leadMidi = track.lead[s];
+      if (leadMidi) {
+        const leadFreq = this.midiToFreq(leadMidi);
+        const leadType = this.bgmSeason === 'summer' && track.id === 'brisa-del-valle' ? 'triangle' : track.leadType;
+        this.scheduleBgmNote(leadFreq, t, stepDur * 4.2, leadType, 0.082, 0.055);
+        if (track.echoLead) {
+          this.scheduleBgmNote(leadFreq, t + stepDur * 0.75, stepDur * 2.6, 'sine', 0.026, 0.04);
+        }
+        // Destello sutil de campanita navideña en Navidad
+        if (this.bgmSeason === 'christmas' && s % 8 === 0) {
+          this.scheduleBgmNote(leadFreq * 2, t + 0.02, stepDur * 1.9, 'sine', 0.022, 0.015);
         }
       }
 
-      const bassFreq = bass[s];
-      if (bassFreq) {
-        this.scheduleBgmNote(bassFreq, t, stepDur * 3.4, 'sine', 0.09);
+      // Bajo cálido de soporte
+      const bassMidi = track.bass[s];
+      if (bassMidi) {
+        this.scheduleBgmNote(this.midiToFreq(bassMidi), t, stepDur * 7.2, 'sine', 0.088, 0.05);
       }
 
-      const chord = chords[s];
+      // Pad de acordes suaves
+      const chord = track.chords[s];
       if (chord) {
-        chord.forEach((f) => {
-          this.scheduleBgmNote(f, t, stepDur * 3.6, 'triangle', 0.032);
+        chord.forEach((midi) => {
+          this.scheduleBgmNote(this.midiToFreq(midi), t, stepDur * 7.5, 'sine', 0.02, 0.14);
         });
       }
 
-      this.bgmStep = (this.bgmStep + 1) % 32;
+      this.bgmStep += 1;
+      if (this.bgmStep >= 64) {
+        this.bgmStep = 0;
+        this.bgmLoopCount += 1;
+        // 2 vueltas por canción (~30s) y rota suavemente a la siguiente pista
+        if (this.bgmLoopCount >= 2) {
+          this.bgmLoopCount = 0;
+          this.bgmTrackIndex = (this.bgmTrackIndex + 1) % tracks.length;
+        }
+      }
       this.bgmNextTime += stepDur;
     }
   }
