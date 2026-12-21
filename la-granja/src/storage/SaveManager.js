@@ -4,6 +4,7 @@ import {
   BUNNY_SPAWN,
   CLUTTER_SPOTS,
   CLUTTER_TYPES,
+  COOKING_INGREDIENTS,
   FOREST_MUSHROOMS,
   FRUIT_TREES,
   isZombieNightDay,
@@ -13,6 +14,7 @@ import {
   PLOT_POSITIONS,
   ROOM_SPAWN,
   SAVE_STORAGE_KEY,
+  TREASURE_SPOTS,
   WATERMELON_PATCHES,
   WORLD_H,
   WORLD_W,
@@ -29,6 +31,20 @@ function clampFloat(val, min, max, fallback) {
   const num = Number(val);
   if (!Number.isFinite(num)) return fallback;
   return Math.max(min, Math.min(max, num));
+}
+
+export function pickDailyWeather(day = 1) {
+  if (day <= 1) return 'sunny';
+  return day % 4 === 2 ? 'rain' : 'sunny';
+}
+
+export function pickDailyTreasure(day = 1, unlockedZones = {}) {
+  const candidates = TREASURE_SPOTS.filter(
+    (s) => s.zone === 'base' || unlockedZones[s.zone]
+  );
+  const pool = candidates.length > 0 ? candidates : TREASURE_SPOTS.slice(0, 3);
+  const spot = pool[(Math.max(1, day) * 2) % pool.length];
+  return { x: spot.x, y: spot.y, found: false };
 }
 
 export function pickDailyClutter(day = 1) {
@@ -58,7 +74,7 @@ export function pickDailyClutter(day = 1) {
 
 export function createDefaultState() {
   return {
-    version: 3,
+    version: 4,
     day: 1,
     stars: 0,
     dayCelebrated: false,
@@ -67,6 +83,20 @@ export function createDefaultState() {
     carryingItemType: null,
     inHouse: false,
     lampOn: true,
+    weather: 'sunny',
+    goldButterflyCaughtToday: false,
+    puddlesClaimed: [false, false, false],
+    treasure: pickDailyTreasure(1, {}),
+    honeyTrapActive: false,
+    equippedHat: null,
+    ownedItems: [],
+    pantry: {
+      apple: 1,
+      watermelon: 0,
+      mushroom: 0,
+      fish: 0,
+    },
+    album: [],
     playerPos: { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y },
     outdoorPos: { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y },
     plots: PLOT_POSITIONS.map((p) => ({
@@ -106,7 +136,11 @@ function sanitizeState(raw) {
   const fallback = createDefaultState();
   const day = clampInt(raw.day, 1, 9999, 1);
   const stars = clampInt(raw.stars, 0, 99999, 0);
-  const waterCharges = clampInt(raw.waterCharges, 0, MAX_WATER_CHARGES, MAX_WATER_CHARGES);
+  const ownedItems = Array.isArray(raw.ownedItems)
+    ? [...new Set(raw.ownedItems.filter((x) => typeof x === 'string'))]
+    : [];
+  const maxWater = ownedItems.includes('golden-can') ? MAX_WATER_CHARGES + 2 : MAX_WATER_CHARGES;
+  const waterCharges = clampInt(raw.waterCharges, 0, maxWater, maxWater);
   const harvestDeposited = clampInt(raw.harvestDeposited, 0, 99999, 0);
 
   const plots = PLOT_POSITIONS.map((template, idx) => {
@@ -164,6 +198,39 @@ function sanitizeState(raw) {
 
   const inHouse = Boolean(raw.inHouse);
   const lampOn = raw.lampOn === undefined ? true : Boolean(raw.lampOn);
+  const weather = raw.weather === 'rain' ? 'rain' : 'sunny';
+  const goldButterflyCaughtToday = Boolean(raw.goldButterflyCaughtToday);
+  const puddlesClaimed = [0, 1, 2].map((i) =>
+    Boolean(Array.isArray(raw.puddlesClaimed) && raw.puddlesClaimed[i])
+  );
+  const rawTreasure = raw.treasure && typeof raw.treasure === 'object' ? raw.treasure : null;
+  const rawZones = raw.unlockedZones && typeof raw.unlockedZones === 'object' ? raw.unlockedZones : {};
+  const unlockedZones = {
+    pond: Boolean(rawZones.pond) || stars >= ZONES[0].starsRequired,
+    watermelon: Boolean(rawZones.watermelon) || stars >= ZONES[1].starsRequired,
+    forest: Boolean(rawZones.forest) || stars >= ZONES[2].starsRequired,
+  };
+  const treasureFallback = pickDailyTreasure(day, unlockedZones);
+  const treasure = rawTreasure
+    ? {
+        x: clampInt(rawTreasure.x, 80, WORLD_W - 80, treasureFallback.x),
+        y: clampInt(rawTreasure.y, 90, WORLD_H - 80, treasureFallback.y),
+        found: Boolean(rawTreasure.found),
+      }
+    : treasureFallback;
+  const honeyTrapActive = Boolean(raw.honeyTrapActive);
+  const equippedHat =
+    typeof raw.equippedHat === 'string' && ownedItems.includes(raw.equippedHat)
+      ? raw.equippedHat
+      : null;
+  const rawPantry = raw.pantry && typeof raw.pantry === 'object' ? raw.pantry : {};
+  const pantry = {};
+  COOKING_INGREDIENTS.forEach((k) => {
+    pantry[k] = clampInt(rawPantry[k], 0, 99, k === 'apple' ? 1 : 0);
+  });
+  const album = Array.isArray(raw.album)
+    ? [...new Set(raw.album.filter((x) => typeof x === 'string'))]
+    : [];
 
   const playerPos = inHouse
     ? {
@@ -178,13 +245,6 @@ function sanitizeState(raw) {
   const outdoorPos = {
     x: clampInt(raw.outdoorPos && raw.outdoorPos.x, 75, WORLD_W - 75, PLAYER_SPAWN.x),
     y: clampInt(raw.outdoorPos && raw.outdoorPos.y, 80, WORLD_H - 70, PLAYER_SPAWN.y),
-  };
-
-  const rawZones = raw.unlockedZones && typeof raw.unlockedZones === 'object' ? raw.unlockedZones : {};
-  const unlockedZones = {
-    pond: Boolean(rawZones.pond) || stars >= ZONES[0].starsRequired,
-    watermelon: Boolean(rawZones.watermelon) || stars >= ZONES[1].starsRequired,
-    forest: Boolean(rawZones.forest) || stars >= ZONES[2].starsRequired,
   };
 
   const rawZombie = raw.zombieNight && typeof raw.zombieNight === 'object' ? raw.zombieNight : {};
@@ -224,7 +284,7 @@ function sanitizeState(raw) {
   const bedEnabled = zombieBlockingBed ? false : Boolean(raw.bedEnabled) || missionsDone;
 
   return {
-    version: 3,
+    version: 4,
     day,
     stars,
     dayCelebrated,
@@ -233,6 +293,15 @@ function sanitizeState(raw) {
     carryingItemType,
     inHouse,
     lampOn,
+    weather,
+    goldButterflyCaughtToday,
+    puddlesClaimed,
+    treasure,
+    honeyTrapActive,
+    equippedHat,
+    ownedItems,
+    pantry,
+    album,
     playerPos,
     outdoorPos,
     plots,

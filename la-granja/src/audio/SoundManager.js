@@ -287,6 +287,24 @@ class SoundManager {
     this.scheduleBgmTick();
   }
 
+  getCurrentBgmTrackId() {
+    const tracks = this.getChillTracks();
+    return tracks[this.bgmTrackIndex % tracks.length].id;
+  }
+
+  nextBgmTrack() {
+    const tracks = this.getChillTracks();
+    this.bgmTrackIndex = (this.bgmTrackIndex + 1) % tracks.length;
+    this.bgmLoopCount = 0;
+    this.bgmStep = 0;
+    if (this.ctx) {
+      this.bgmNextTime = this.ctx.currentTime + 0.06;
+    }
+    this.playTone({ freq: 523.25, duration: 0.08, type: 'triangle', volume: 0.1 });
+    this.playTone({ freq: 783.99, duration: 0.12, type: 'sine', volume: 0.11, delay: 0.06 });
+    return tracks[this.bgmTrackIndex].id;
+  }
+
   scheduleBgmNote(freq, startTime, duration, type = 'sine', volume = 0.08, attack = 0.045) {
     if (!this.ctx || !this.bgmFilter || !freq) return;
     const osc = this.ctx.createOscillator();
@@ -685,6 +703,38 @@ class SoundManager {
     // "¡Shwing!" ligero y amigable al blandir la espada
     this.playTone({ freq: 620, endFreq: 1240, duration: 0.09, type: 'triangle', volume: 0.12, delay: 0 });
     this.playTone({ freq: 480, endFreq: 260, duration: 0.11, type: 'sine', volume: 0.1, delay: 0.04 });
+  }
+
+  playFrog() {
+    this.playTone({ freq: 240, endFreq: 380, duration: 0.09, type: 'triangle', volume: 0.12, delay: 0 });
+    this.playTone({ freq: 320, endFreq: 520, duration: 0.11, type: 'triangle', volume: 0.11, delay: 0.1 });
+  }
+
+  playBubble() {
+    this.playTone({ freq: 340, endFreq: 680, duration: 0.1, type: 'sine', volume: 0.11, delay: 0 });
+    this.playTone({ freq: 420, endFreq: 860, duration: 0.12, type: 'sine', volume: 0.11, delay: 0.11 });
+    this.playTone({ freq: 523.25, endFreq: 1046.5, duration: 0.14, type: 'triangle', volume: 0.1, delay: 0.22 });
+  }
+
+  playBuy() {
+    const notes = [659.25, 783.99, 1046.5];
+    notes.forEach((f, idx) => {
+      this.playTone({ freq: f, duration: 0.12, type: 'triangle', volume: 0.13, delay: idx * 0.06 });
+    });
+  }
+
+  playPowerup() {
+    const notes = [440, 554.37, 659.25, 880, 1174.66];
+    notes.forEach((f, idx) => {
+      this.playTone({ freq: f, duration: 0.11, type: 'sine', volume: 0.13, delay: idx * 0.045 });
+    });
+  }
+
+  playTreasure() {
+    const notes = [523.25, 659.25, 783.99, 987.77, 1318.5];
+    notes.forEach((f, idx) => {
+      this.playTone({ freq: f, duration: 0.18, type: 'triangle', volume: 0.14, delay: idx * 0.08 });
+    });
   }
 }
 

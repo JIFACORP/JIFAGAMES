@@ -2940,6 +2940,407 @@ function generateSeasonalTextures(scene) {
   });
 }
 
+function generateExtraFunTextures(scene) {
+  // === TIENDITA Y SOMBREROS ===
+  makeTex(scene, 'shop-stand', 120, 104, (ctx) => {
+    ctx.fillStyle = 'rgba(20, 40, 18, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(60, 92, 50, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Mostrador de madera
+    fillRoundRect(ctx, 18, 48, 84, 42, 8, '#B87B48', '#5C3418', 3);
+    fillRoundRect(ctx, 12, 42, 96, 12, 5, '#E0A46B', '#5C3418', 2.6);
+    // Postes
+    fillRoundRect(ctx, 20, 18, 8, 28, 3, '#8C542D', '#4A2810', 2);
+    fillRoundRect(ctx, 92, 18, 8, 28, 3, '#8C542D', '#4A2810', 2);
+    // Toldo a rayas
+    const stripes = ['#FF6B81', '#FFF9EB', '#FF6B81', '#FFF9EB', '#FF6B81', '#FFF9EB'];
+    stripes.forEach((col, i) => {
+      fillRoundRect(ctx, 10 + i * 16.5, 8, 17, 22, 5, col, '#7A2433', 1.8);
+    });
+    // Estrella decorativa en el frente
+    drawStarShape(ctx, 60, 70, 5, 11, 5, '#FFD447', '#8C5208', 2);
+  });
+
+  makeTex(scene, 'hat-crown', 38, 28, (ctx) => {
+    ctx.fillStyle = '#FFD447';
+    ctx.strokeStyle = '#9C620C';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(6, 22);
+    ctx.lineTo(8, 8);
+    ctx.lineTo(15, 15);
+    ctx.lineTo(19, 5);
+    ctx.lineTo(23, 15);
+    ctx.lineTo(30, 8);
+    ctx.lineTo(32, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawCircle(ctx, 19, 17, 2.8, '#FF5964', '#FFF9EB', 1);
+  });
+
+  makeTex(scene, 'hat-knight', 40, 32, (ctx) => {
+    ctx.fillStyle = '#B8C6D6';
+    ctx.strokeStyle = '#4A5B6E';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(20, 19, 13, Math.PI, 0);
+    ctx.lineTo(33, 25);
+    ctx.lineTo(7, 25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    fillRoundRect(ctx, 12, 17, 16, 4, 2, '#2B3A4A');
+    // Pluma roja arriba
+    drawCircle(ctx, 20, 6, 5.5, '#FF5468', '#8C1D2B', 1.8);
+  });
+
+  makeTex(scene, 'hat-chef', 40, 32, (ctx) => {
+    drawCircle(ctx, 13, 12, 7.5, '#FFFFFF', '#A3B1BD', 2);
+    drawCircle(ctx, 20, 9, 8.5, '#FFFFFF', '#A3B1BD', 2);
+    drawCircle(ctx, 27, 12, 7.5, '#FFFFFF', '#A3B1BD', 2);
+    fillRoundRect(ctx, 10, 16, 20, 10, 4, '#FFFFFF', '#A3B1BD', 2);
+  });
+
+  makeTex(scene, 'icon-golden-can', 56, 56, (ctx) => {
+    fillRoundRect(ctx, 16, 22, 24, 22, 6, '#FFD447', '#9C620C', 2.8);
+    ctx.strokeStyle = '#9C620C';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(17, 30, 8, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.fillStyle = '#FFE885';
+    ctx.beginPath();
+    ctx.moveTo(40, 28);
+    ctx.lineTo(51, 18);
+    ctx.lineTo(53, 23);
+    ctx.lineTo(40, 35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  makeTex(scene, 'icon-shiny-sword', 56, 56, (ctx) => {
+    ctx.save();
+    ctx.translate(28, 28);
+    ctx.rotate(-Math.PI / 4);
+    fillRoundRect(ctx, -4.5, -22, 9, 28, 4, '#7CE8FF', '#1D709C', 2.5);
+    fillRoundRect(ctx, -11, 4, 22, 5, 2.5, '#FFD447', '#9C620C', 2.2);
+    fillRoundRect(ctx, -3.5, 9, 7, 12, 2.5, '#9E643B', '#4A2810', 2);
+    ctx.restore();
+    drawStarShape(ctx, 41, 15, 4, 6, 2.5, '#FFF9C4', '#D49E1C', 1.4);
+  });
+
+  makeTex(scene, 'icon-double-launcher', 56, 56, (ctx) => {
+    drawCircle(ctx, 20, 30, 12, '#58CF48', '#1F631D', 2.6);
+    drawCircle(ctx, 36, 26, 12, '#58CF48', '#1F631D', 2.6);
+    drawCircle(ctx, 20, 30, 5, '#FF6B81', '#8F1D2B', 1.2);
+    drawCircle(ctx, 36, 26, 5, '#FF6B81', '#8F1D2B', 1.2);
+  });
+
+  makeTex(scene, 'icon-shop', 56, 56, (ctx) => {
+    fillRoundRect(ctx, 10, 26, 36, 22, 6, '#C68B59', '#5C3418', 2.6);
+    fillRoundRect(ctx, 8, 12, 40, 15, 6, '#FF6B81', '#7A2433', 2.6);
+    drawStarShape(ctx, 28, 37, 5, 7, 3.2, '#FFD447', '#8C5208', 1.6);
+  });
+
+  makeTex(scene, 'icon-album', 44, 44, (ctx) => {
+    fillRoundRect(ctx, 8, 6, 28, 32, 6, '#7E65D6', '#3A2875', 2.6);
+    fillRoundRect(ctx, 11, 9, 5, 26, 2, '#5B45B0');
+    drawStarShape(ctx, 25, 22, 5, 7.5, 3.5, '#FFD447', '#8C5208', 1.5);
+  });
+
+  // === DECORACIÓN CABAÑA ===
+  makeTex(scene, 'decor-rug-star', 120, 74, (ctx) => {
+    ctx.fillStyle = '#FF8FA3';
+    ctx.strokeStyle = '#B84258';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(60, 37, 54, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawStarShape(ctx, 60, 37, 5, 16, 7, '#FFE066', '#B57B14', 2);
+  });
+
+  makeTex(scene, 'decor-star-frame', 52, 44, (ctx) => {
+    fillRoundRect(ctx, 4, 4, 44, 36, 6, '#A66C3E', '#4F2D15', 2.6);
+    fillRoundRect(ctx, 9, 9, 34, 26, 4, '#5264B8');
+    drawStarShape(ctx, 26, 22, 5, 9, 4, '#FFD447', '#8C5208', 1.6);
+  });
+
+  makeTex(scene, 'decor-warm-lamp', 42, 56, (ctx) => {
+    fillRoundRect(ctx, 16, 30, 10, 18, 3, '#A66C3E', '#4F2D15', 2.2);
+    fillRoundRect(ctx, 10, 44, 22, 6, 3, '#8C542D', '#4F2D15', 2);
+    ctx.fillStyle = '#FFE066';
+    ctx.strokeStyle = '#C98A1A';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(9, 32);
+    ctx.lineTo(15, 12);
+    ctx.lineTo(27, 12);
+    ctx.lineTo(33, 32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // === OLLA MÁGICA Y RECETAS ===
+  makeTex(scene, 'cooking-pot', 66, 64, (ctx) => {
+    ctx.fillStyle = 'rgba(20, 40, 18, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(33, 56, 26, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Leñita + fuego cálido
+    drawCircle(ctx, 33, 51, 10, '#FF9F43', '#D64933', 2);
+    drawCircle(ctx, 33, 51, 5.5, '#FFE066');
+    // Olla redondeada
+    fillRoundRect(ctx, 11, 20, 44, 30, 14, '#4C525E', '#23262E', 2.8);
+    // Caldo mágico celeste/rosado
+    ctx.fillStyle = '#FF9ECD';
+    ctx.beginPath();
+    ctx.ellipse(33, 22, 18, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawCircle(ctx, 27, 20, 3.2, '#FFFFFF');
+    drawCircle(ctx, 38, 22, 2.4, '#FFF9C4');
+  });
+
+  makeTex(scene, 'icon-pot', 56, 56, (ctx) => {
+    fillRoundRect(ctx, 10, 22, 36, 24, 10, '#4C525E', '#23262E', 2.6);
+    ctx.fillStyle = '#FF9ECD';
+    ctx.beginPath();
+    ctx.ellipse(28, 23, 14, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawCircle(ctx, 24, 12, 4, '#FFE066', '#B57B14', 1.4);
+    drawCircle(ctx, 33, 14, 3, '#A8EBFF', '#1E7AA1', 1.2);
+  });
+
+  const makeRecipeTex = (key, bowlColor, topColor) => {
+    makeTex(scene, key, 52, 52, (ctx) => {
+      fillRoundRect(ctx, 8, 24, 36, 18, 9, bowlColor, '#5C3418', 2.4);
+      ctx.fillStyle = topColor;
+      ctx.beginPath();
+      ctx.ellipse(26, 24, 14, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawStarShape(ctx, 26, 13, 4, 5, 2, '#FFE066', '#9C620C', 1.2);
+    });
+  };
+  makeRecipeTex('recipe-juice', '#FFD447', '#FF6B81');
+  makeRecipeTex('recipe-smoothie', '#FFF3DA', '#66CC5A');
+  makeRecipeTex('recipe-tart', '#D69F68', '#FF7AA2');
+  makeRecipeTex('recipe-feast', '#84D2F6', '#FFA94D');
+  makeRecipeTex('recipe-stew', '#A66C3E', '#9BE082');
+  makeRecipeTex('recipe-soup', '#C68B59', '#B983FF');
+
+  // === CLIMA, CHARCOS, RANITA, MARIPOSA DORADA, TESORO ===
+  makeTex(scene, 'rain-puddle', 84, 50, (ctx) => {
+    ctx.fillStyle = 'rgba(104, 196, 255, 0.78)';
+    ctx.strokeStyle = 'rgba(42, 125, 184, 0.85)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(42, 26, 36, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(32, 20, 12, 4, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  makeTex(scene, 'raindrop', 8, 16, (ctx) => {
+    ctx.fillStyle = 'rgba(165, 224, 255, 0.85)';
+    ctx.beginPath();
+    ctx.moveTo(4, 1);
+    ctx.quadraticCurveTo(8, 10, 4, 15);
+    ctx.quadraticCurveTo(0, 10, 4, 1);
+    ctx.fill();
+  });
+
+  makeTex(scene, 'frog-happy', 40, 36, (ctx) => {
+    drawCircle(ctx, 20, 22, 12, '#62CC47', '#256B1E', 2.4);
+    drawCircle(ctx, 13, 12, 5.5, '#62CC47', '#256B1E', 2.2);
+    drawCircle(ctx, 27, 12, 5.5, '#62CC47', '#256B1E', 2.2);
+    drawCircle(ctx, 13, 11, 2.2, '#222222');
+    drawCircle(ctx, 27, 11, 2.2, '#222222');
+    drawCircle(ctx, 12, 22, 2.5, '#FF9EBB');
+    drawCircle(ctx, 28, 22, 2.5, '#FF9EBB');
+  });
+
+  makeTex(scene, 'butterfly-gold', 40, 32, (ctx) => {
+    drawCircle(ctx, 12, 12, 8.5, '#FFE066', '#B57B14', 2);
+    drawCircle(ctx, 28, 12, 8.5, '#FFE066', '#B57B14', 2);
+    drawCircle(ctx, 14, 22, 6, '#FFD447', '#B57B14', 1.8);
+    drawCircle(ctx, 26, 22, 6, '#FFD447', '#B57B14', 1.8);
+    fillRoundRect(ctx, 18, 8, 4, 16, 2, '#5E3A24');
+  });
+
+  makeTex(scene, 'treasure-x', 54, 42, (ctx) => {
+    ctx.strokeStyle = '#FFD447';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(12, 10);
+    ctx.lineTo(42, 32);
+    ctx.moveTo(42, 10);
+    ctx.lineTo(12, 32);
+    ctx.stroke();
+    ctx.strokeStyle = '#B83333';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(12, 10);
+    ctx.lineTo(42, 32);
+    ctx.moveTo(42, 10);
+    ctx.lineTo(12, 32);
+    ctx.stroke();
+  });
+
+  makeTex(scene, 'treasure-chest-open', 52, 46, (ctx) => {
+    fillRoundRect(ctx, 8, 20, 36, 20, 5, '#B87B48', '#5C3418', 2.6);
+    fillRoundRect(ctx, 10, 10, 32, 12, 5, '#D49A5E', '#5C3418', 2.4);
+    drawCircle(ctx, 26, 22, 5, '#FFD447', '#8C5208', 1.6);
+    drawStarShape(ctx, 26, 13, 5, 6, 3, '#FFF07C', '#B57B14', 1.4);
+  });
+
+  // === TRAMPA DE MIEL Y POWER-UPS ZOMBIE ===
+  makeTex(scene, 'honey-trap-empty', 76, 46, (ctx) => {
+    ctx.strokeStyle = 'rgba(255, 212, 71, 0.9)';
+    ctx.setLineDash([7, 5]);
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(38, 23, 30, 15, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  makeTex(scene, 'honey-trap-active', 78, 48, (ctx) => {
+    ctx.fillStyle = 'rgba(255, 191, 46, 0.88)';
+    ctx.strokeStyle = '#B56E0C';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(39, 24, 34, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawCircle(ctx, 28, 20, 5, '#FFE885');
+    drawCircle(ctx, 50, 27, 4, '#FFE885');
+  });
+
+  makeTex(scene, 'powerup-melon', 44, 44, (ctx) => {
+    drawCircle(ctx, 22, 22, 15, '#FFD447', '#8C5208', 2.8);
+    drawCircle(ctx, 22, 22, 9, '#FFF07C');
+    drawStarShape(ctx, 22, 22, 4, 6, 2.5, '#FF6B81', '#8F1D2B', 1.2);
+  });
+
+  makeTex(scene, 'powerup-wings', 46, 44, (ctx) => {
+    drawCircle(ctx, 23, 22, 15, '#4DBDF2', '#1D5E82', 2.8);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(12, 26);
+    ctx.quadraticCurveTo(22, 10, 34, 18);
+    ctx.quadraticCurveTo(28, 28, 12, 26);
+    ctx.fill();
+  });
+
+  // === VARIANTES DE ZOMBIES CHISTOSOS ===
+  makeTex(scene, 'zombie-fast', 46, 60, (ctx) => {
+    fillRoundRect(ctx, 13, 30, 20, 22, 7, '#5BA4E5', '#214A70', 2.4);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(19, 32, 4, 18);
+    ctx.fillRect(27, 32, 4, 18);
+    drawCircle(ctx, 23, 19, 13, '#A2E38F', '#325E24', 2.6);
+    drawCircle(ctx, 18, 18, 2.6, '#233B1B');
+    drawCircle(ctx, 28, 18, 2.6, '#233B1B');
+    ctx.fillStyle = '#5BA4E5';
+    ctx.beginPath();
+    ctx.moveTo(14, 11);
+    ctx.lineTo(28, 2);
+    ctx.lineTo(31, 12);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  makeTex(scene, 'zombie-big', 58, 70, (ctx) => {
+    fillRoundRect(ctx, 11, 32, 36, 28, 10, '#8A63C9', '#3F2766', 2.8);
+    drawCircle(ctx, 29, 20, 15, '#9CE088', '#325E24', 2.8);
+    drawCircle(ctx, 23, 19, 2.8, '#233B1B');
+    drawCircle(ctx, 35, 19, 2.8, '#233B1B');
+    // Almohada abrazada
+    fillRoundRect(ctx, 18, 38, 22, 14, 6, '#FFF9EB', '#9E9E9E', 2.2);
+  });
+
+  makeTex(scene, 'zombie-king', 68, 82, (ctx) => {
+    fillRoundRect(ctx, 13, 36, 42, 36, 12, '#E05B78', '#6B1C2E', 3);
+    drawCircle(ctx, 34, 24, 17, '#9CE088', '#2C5920', 3);
+    drawCircle(ctx, 27, 23, 3.2, '#1F3618');
+    drawCircle(ctx, 41, 23, 3.2, '#1F3618');
+    // Corona dorada del Rey Dormilón
+    ctx.fillStyle = '#FFD447';
+    ctx.strokeStyle = '#9C620C';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(21, 14);
+    ctx.lineTo(23, 3);
+    ctx.lineTo(29, 9);
+    ctx.lineTo(34, 1);
+    ctx.lineTo(39, 9);
+    ctx.lineTo(45, 3);
+    ctx.lineTo(47, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // === INTERIOR: TOCADISCOS Y CAMITA DE PANA ===
+  makeTex(scene, 'room-radio', 54, 42, (ctx) => {
+    fillRoundRect(ctx, 5, 10, 44, 28, 8, '#D96B52', '#5C261A', 2.6);
+    drawCircle(ctx, 18, 24, 7, '#2E2B38', '#FFF9EB', 1.8);
+    drawCircle(ctx, 36, 24, 7, '#2E2B38', '#FFF9EB', 1.8);
+    fillRoundRect(ctx, 14, 4, 26, 6, 3, '#8C542D', '#4A2810', 2);
+  });
+
+  makeTex(scene, 'icon-music', 44, 44, (ctx) => {
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(15, 31, 6.2, 0, Math.PI * 2);
+    ctx.arc(31, 27, 6.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#4353A8';
+    ctx.beginPath();
+    ctx.arc(15, 31, 6.2, 0, Math.PI * 2);
+    ctx.arc(31, 27, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4353A8';
+    ctx.fillRect(19, 10, 4.5, 21);
+    ctx.fillRect(35, 6, 4.5, 21);
+    ctx.fillRect(19, 6, 20.5, 7);
+  });
+
+  makeTex(scene, 'pet-bed', 64, 42, (ctx) => {
+    ctx.fillStyle = '#5264B8';
+    ctx.strokeStyle = '#2C3870';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(32, 22, 28, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFE066';
+    ctx.beginPath();
+    ctx.ellipse(32, 21, 19, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  makeTex(scene, 'icon-honey', 48, 48, (ctx) => {
+    drawCircle(ctx, 24, 26, 15, '#FFC22E', '#9C620C', 2.8);
+    drawCircle(ctx, 19, 20, 4, '#FFF2A6');
+  });
+
+  makeTex(scene, 'icon-alert', 38, 38, (ctx) => {
+    drawCircle(ctx, 19, 19, 15, '#FF5964', '#FFFFFF', 2.8);
+    fillRoundRect(ctx, 16.5, 9, 5, 13, 2.5, '#FFFFFF');
+    drawCircle(ctx, 19, 27, 2.8, '#FFFFFF');
+  });
+}
+
 export function generateAllTextures(scene) {
   generateTerrainTextures(scene);
   generateStructureTextures(scene);
@@ -2950,4 +3351,5 @@ export function generateAllTextures(scene) {
   generateExpandedFarmTextures(scene);
   generateZombieAndZonesTextures(scene);
   generateSeasonalTextures(scene);
+  generateExtraFunTextures(scene);
 }

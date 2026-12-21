@@ -1,4 +1,4 @@
-const CACHE_NAME = 'granja-joaquin-v12';
+const CACHE_NAME = 'granja-joaquin-v13';
 const APP_SHELL = [
   './',
   './index.html',

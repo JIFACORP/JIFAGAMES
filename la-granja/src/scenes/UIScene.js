@@ -1,9 +1,21 @@
 import Phaser from 'phaser';
 import { soundManager } from '../audio/SoundManager.js';
-import { IS_SMART_TV } from '../config/gameConfig.js';
+import {
+  ALBUM_ITEMS,
+  COOKING_INGREDIENTS,
+  IS_SMART_TV,
+  SHOP_ITEMS,
+} from '../config/gameConfig.js';
 
 const ACTION_THEME = {
   idle: { fill: 0x99b898, stroke: 0x627d61, icon: 'icon-idle', active: false },
+  'open-shop': { fill: 0xff6b81, stroke: 0x992338, icon: 'icon-shop', active: true },
+  'open-cooking': { fill: 0xff9f43, stroke: 0x9c450b, icon: 'icon-pot', active: true },
+  'toggle-radio': { fill: 0xffd166, stroke: 0x8c5208, icon: 'icon-music', active: true },
+  'dig-treasure': { fill: 0xffd447, stroke: 0xa66e0c, icon: 'icon-star', active: true },
+  'jump-puddle': { fill: 0x62cc47, stroke: 0x256b1e, icon: 'frog-happy', active: true },
+  'catch-gold-butterfly': { fill: 0xffd447, stroke: 0xa66e0c, icon: 'butterfly-gold', active: true },
+  'place-honey-trap': { fill: 0xffc22e, stroke: 0x9c620c, icon: 'icon-honey', active: true },
   water: { fill: 0x4dbdf2, stroke: 0x1d709c, icon: 'icon-water', active: true },
   'refill-water': { fill: 0x3fa9f5, stroke: 0x165e8a, icon: 'icon-refill', active: true },
   pickup: { fill: 0xffb84d, stroke: 0x9c5b10, icon: 'icon-pickup', active: true },
@@ -37,23 +49,30 @@ export class UIScene extends Phaser.Scene {
       stars: 0,
       watered: 0,
       waterCharges: 2,
+      maxWaterCharges: 2,
       stored: 0,
       animals: 0,
       bedEnabled: false,
       carrying: null,
       inHouse: false,
+      weather: 'sunny',
       bunnyStatus: 'wild',
       bunnyHungry: false,
       zombieStatus: 'idle',
       zombiePrepSec: 0,
       zombieRemaining: 0,
       crateStock: 0,
+      speedBuff: false,
+      rapidFire: false,
+      albumCount: 0,
     };
     this.actionType = 'idle';
     this.tvInputMode = IS_SMART_TV;
     this.joyPointerId = null;
     this.joyBasePos = { x: 110, y: 400 };
     this.joyMaxRadius = 46;
+    this.activeModal = null;
+    this.cookingSelection = [];
   }
 
   create() {
@@ -69,18 +88,32 @@ export class UIScene extends Phaser.Scene {
       this.orientLockBtn.setVisible(false);
     }
 
+    const onKeyClose = (e) => {
+      if ((e.code === 'Escape' || e.keyCode === 27) && this.activeModal) {
+        this.closeActiveModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyClose);
+
     this.scale.on('resize', this.layoutUI, this);
     this.game.events.on('hud-update', this.onHudUpdate, this);
     this.game.events.on('context-changed', this.onContextChanged, this);
     this.game.events.on('show-star-celebration', this.showStarCelebration, this);
     this.game.events.on('tv-input-mode', this.onTvInputMode, this);
+    this.game.events.on('open-shop', this.renderShopModal, this);
+    this.game.events.on('open-cooking', this.renderCookingModal, this);
+    this.game.events.on('open-album', this.renderAlbumModal, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('keydown', onKeyClose);
       this.scale.off('resize', this.layoutUI, this);
       this.game.events.off('hud-update', this.onHudUpdate, this);
       this.game.events.off('context-changed', this.onContextChanged, this);
       this.game.events.off('show-star-celebration', this.showStarCelebration, this);
       this.game.events.off('tv-input-mode', this.onTvInputMode, this);
+      this.game.events.off('open-shop', this.renderShopModal, this);
+      this.game.events.off('open-cooking', this.renderCookingModal, this);
+      this.game.events.off('open-album', this.renderAlbumModal, this);
     });
   }
 
@@ -239,6 +272,11 @@ export class UIScene extends Phaser.Scene {
       soundManager.unlock();
       const muted = soundManager.toggleMute();
       this.soundBtn.icon.setTexture(muted ? 'icon-sound-off' : 'icon-sound-on');
+    });
+
+    this.albumBtn = this.makeMiniTopButton('icon-album', () => {
+      soundManager.unlock();
+      this.game.events.emit('open-album-request');
     });
 
     this.orientLockBtn = this.makeMiniTopButton(
@@ -502,7 +540,7 @@ export class UIScene extends Phaser.Scene {
       this.onTvInputMode(false);
       this.game.events.emit('touch-input-mode');
     }
-    if (this.joyPointerId !== null) return;
+    if (this.activeModal || this.joyPointerId !== null) return;
 
     const w = this.scale.width || window.innerWidth;
     const h = this.scale.height || window.innerHeight;
@@ -736,14 +774,16 @@ export class UIScene extends Phaser.Scene {
     this.fullscreenBtn.setScale(hudScale).setPosition(rightEdge, topY);
     if (IS_SMART_TV) {
       this.soundBtn.setScale(hudScale).setPosition(rightEdge - btnStep, topY);
+      if (this.albumBtn) this.albumBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 2, topY);
       if (this.homeBtn) {
-        this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 2, topY);
+        this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 3, topY);
       }
     } else {
       this.orientLockBtn.setScale(hudScale).setPosition(rightEdge - btnStep, topY);
       this.soundBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 2, topY);
+      if (this.albumBtn) this.albumBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 3, topY);
       if (this.homeBtn) {
-        this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 3, topY);
+        this.homeBtn.setScale(hudScale).setPosition(rightEdge - btnStep * 4, topY);
       }
     }
 
@@ -756,5 +796,273 @@ export class UIScene extends Phaser.Scene {
     const actX = Math.round(w - (84 * ctrlScale + 18));
     const actY = Math.round(h - (82 * ctrlScale + 14));
     this.actionContainer.setScale(ctrlScale).setPosition(actX, actY);
+
+    if (this.activeModal) {
+      this.activeModal.setScale(hudScale).setPosition(w / 2, h / 2);
+      if (this.activeModal.backdrop) {
+        this.activeModal.backdrop.setSize(w / hudScale + 60, h / hudScale + 60);
+      }
+    }
+  }
+
+  closeActiveModal() {
+    if (this.activeModal) {
+      this.activeModal.destroy();
+      this.activeModal = null;
+    }
+    this.cookingSelection = [];
+    this.game.events.emit('modal-closed');
+  }
+
+  createModalShell(titleIcon, boxW = 500, boxH = 340, extraRight = null) {
+    if (this.activeModal) {
+      this.activeModal.destroy();
+      this.activeModal = null;
+    }
+    const w = this.scale.width || window.innerWidth;
+    const h = this.scale.height || window.innerHeight;
+    const hudScale = Phaser.Math.Clamp(Math.min(w / 1020, h / 540), 0.68, 1.02);
+
+    const container = this.add.container(w / 2, h / 2).setScale(hudScale).setDepth(300);
+    const backdrop = this.add
+      .rectangle(0, 0, w / hudScale + 60, h / hudScale + 60, 0x1a1e33, 0.62)
+      .setInteractive();
+    backdrop.on('pointerdown', () => this.closeActiveModal());
+
+    const card = this.add.graphics();
+    card.fillStyle(0xfff8e6, 0.98);
+    card.lineStyle(5, 0xd8a85a, 1);
+    card.fillRoundedRect(-boxW / 2, -boxH / 2, boxW, boxH, 30);
+    card.strokeRoundedRect(-boxW / 2, -boxH / 2, boxW, boxH, 30);
+    // Absorber clics dentro de la tarjeta
+    const cardHit = this.add
+      .rectangle(0, 0, boxW, boxH, 0xffffff, 0.001)
+      .setInteractive();
+
+    const headerIcon = this.add.image(-boxW / 2 + 46, -boxH / 2 + 38, titleIcon).setScale(0.75);
+
+    const closeBg = this.add.circle(boxW / 2 - 36, -boxH / 2 + 36, 22, 0xff6b81).setStrokeStyle(3.5, 0xffffff);
+    const closeTxt = this.add
+      .text(boxW / 2 - 36, -boxH / 2 + 35, '✕', {
+        fontFamily: 'Trebuchet MS, sans-serif',
+        fontSize: '24px',
+        fontStyle: 'bold',
+        color: '#FFFFFF',
+      })
+      .setOrigin(0.5);
+    const closeHit = this.add
+      .circle(boxW / 2 - 36, -boxH / 2 + 36, 26, 0xffffff, 0.001)
+      .setInteractive({ useHandCursor: true });
+    closeHit.on('pointerdown', () => {
+      soundManager.unlock();
+      this.closeActiveModal();
+    });
+
+    container.add([backdrop, card, cardHit, headerIcon]);
+    if (extraRight) container.add(extraRight);
+    container.add([closeBg, closeTxt, closeHit]);
+    container.backdrop = backdrop;
+    this.activeModal = container;
+    return container;
+  }
+
+  renderShopModal({ stars = 0, ownedItems = [], equippedHat = null }) {
+    const starBadge = this.add.container(0, -132);
+    const sIcon = this.add.image(-20, 0, 'icon-star').setScale(0.55);
+    const sTxt = this.add
+      .text(14, 0, `${stars}`, {
+        fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
+        fontSize: '26px',
+        fontStyle: 'bold',
+        color: '#8C5208',
+      })
+      .setOrigin(0.5);
+    starBadge.add([sIcon, sTxt]);
+
+    const modal = this.createModalShell('icon-shop', 560, 340, starBadge);
+    const cols = 3;
+    const cellW = 158;
+    const cellH = 82;
+    const startX = -cellW;
+    const startY = -58;
+
+    SHOP_ITEMS.forEach((item, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = startX + col * cellW;
+      const cy = startY + row * cellH;
+      const owned = ownedItems.includes(item.id);
+      const equipped = equippedHat === item.id;
+      const canBuy = !owned && stars >= item.cost;
+
+      const slot = this.add.graphics();
+      slot.fillStyle(equipped ? 0xfff0b3 : owned ? 0xdcf7d8 : canBuy ? 0xffffff : 0xede6d6, 1);
+      slot.lineStyle(3.5, equipped ? 0xffa502 : owned ? 0x58cf48 : canBuy ? 0xd8a85a : 0xc4b8a1, 1);
+      slot.fillRoundedRect(cx - 66, cy - 32, 132, 64, 18);
+      slot.strokeRoundedRect(cx - 66, cy - 32, 132, 64, 18);
+
+      const icon = this.add.image(cx - 26, cy, item.icon).setScale(item.category === 'decor' ? 0.56 : 0.92);
+      if (icon.width > 80) icon.setScale(0.45);
+      modal.add([slot, icon]);
+
+      if (owned) {
+        const chk = this.add.image(cx + 30, cy, 'icon-check').setScale(0.8);
+        modal.add(chk);
+      } else {
+        const priceStar = this.add.image(cx + 16, cy, 'icon-star').setScale(0.42);
+        const priceTxt = this.add
+          .text(cx + 40, cy, `${item.cost}`, {
+            fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
+            fontSize: '21px',
+            fontStyle: 'bold',
+            color: canBuy ? '#8C5208' : '#8E8271',
+          })
+          .setOrigin(0.5);
+        modal.add([priceStar, priceTxt]);
+      }
+
+      const hit = this.add
+        .rectangle(cx, cy, 132, 64, 0xffffff, 0.001)
+        .setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => {
+        soundManager.unlock();
+        if (owned || canBuy) {
+          this.game.events.emit('buy-shop-item', item.id);
+        }
+      });
+      modal.add(hit);
+    });
+  }
+
+  renderCookingModal({ pantry = {}, lastRecipe = null, isNew = false }) {
+    const modal = this.createModalShell('icon-pot', 500, 320);
+
+    // 4 botones grandes de ingredientes
+    const startX = -150;
+    const ingY = -44;
+    const ingKeyMap = {
+      apple: 'item-apple',
+      watermelon: 'item-watermelon',
+      mushroom: 'item-mushroom',
+      fish: 'item-fish',
+    };
+
+    COOKING_INGREDIENTS.forEach((ing, idx) => {
+      const ix = startX + idx * 100;
+      const count = Number(pantry[ing]) || 0;
+      const selectedCount = this.cookingSelection.filter((k) => k === ing).length;
+      const available = count - selectedCount;
+
+      const bg = this.add.graphics();
+      bg.fillStyle(selectedCount > 0 ? 0xffeaa7 : count > 0 ? 0xffffff : 0xe8e0d1, 1);
+      bg.lineStyle(3.5, selectedCount > 0 ? 0xff9f43 : 0xd8a85a, 1);
+      bg.fillRoundedRect(ix - 38, ingY - 38, 76, 76, 20);
+      bg.strokeRoundedRect(ix - 38, ingY - 38, 76, 76, 20);
+
+      const icon = this.add.image(ix, ingY - 6, ingKeyMap[ing]).setScale(0.9).setAlpha(count > 0 ? 1 : 0.35);
+      const cntTxt = this.add
+        .text(ix, ingY + 24, `${count}`, {
+          fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
+          fontSize: '18px',
+          fontStyle: 'bold',
+          color: '#5E3A24',
+        })
+        .setOrigin(0.5);
+
+      const hit = this.add.rectangle(ix, ingY, 76, 76, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => {
+        soundManager.unlock();
+        if (available <= 0) return;
+        this.cookingSelection.push(ing);
+        if (this.cookingSelection.length >= 2) {
+          const [a, b] = this.cookingSelection;
+          this.cookingSelection = [];
+          this.game.events.emit('cook-recipe', { a, b });
+        } else {
+          this.renderCookingModal({ pantry });
+        }
+      });
+
+      modal.add([bg, icon, cntTxt, hit]);
+    });
+
+    // Ranuras de mezcla (2 ingredientes)
+    [0, 1].forEach((slotIdx) => {
+      const sx = slotIdx === 0 ? -56 : 56;
+      const sy = 68;
+      const ring = this.add.circle(sx, sy, 32, 0xfff3d6).setStrokeStyle(3.5, 0xc99652);
+      modal.add(ring);
+      const picked = this.cookingSelection[slotIdx];
+      if (picked) {
+        modal.add(this.add.image(sx, sy, ingKeyMap[picked]).setScale(0.8));
+      }
+    });
+    const plus = this.add
+      .text(0, 68, '+', {
+        fontFamily: 'Trebuchet MS, sans-serif',
+        fontSize: '30px',
+        fontStyle: 'bold',
+        color: '#8C5208',
+      })
+      .setOrigin(0.5);
+    modal.add(plus);
+
+    if (lastRecipe) {
+      const resIcon = this.add.image(155, 68, lastRecipe).setScale(1.05);
+      modal.add(resIcon);
+      if (isNew) {
+        const star = this.add.image(186, 42, 'icon-star').setScale(0.55);
+        modal.add(star);
+      }
+      this.tweens.add({
+        targets: resIcon,
+        scaleX: 1.25,
+        scaleY: 1.25,
+        duration: 280,
+        yoyo: true,
+        ease: 'Back.easeOut',
+      });
+    }
+  }
+
+  renderAlbumModal({ album = [] }) {
+    const countTxt = this.add
+      .text(0, -138, `${album.length}/${ALBUM_ITEMS.length}`, {
+        fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
+        fontSize: '23px',
+        fontStyle: 'bold',
+        color: '#5B45B0',
+      })
+      .setOrigin(0.5);
+    const modal = this.createModalShell('icon-album', 560, 350, countTxt);
+
+    const cols = 5;
+    const cellW = 94;
+    const cellH = 82;
+    const startX = -((cols - 1) * cellW) / 2;
+    const startY = -66;
+
+    ALBUM_ITEMS.forEach((entry, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = startX + col * cellW;
+      const cy = startY + row * cellH;
+      const unlocked = album.includes(entry.id);
+
+      const tile = this.add.graphics();
+      tile.fillStyle(unlocked ? 0xffffff : 0xdfd8c8, 1);
+      tile.lineStyle(3, unlocked ? 0xffd447 : 0xbdb39f, 1);
+      tile.fillRoundedRect(cx - 38, cy - 34, 76, 68, 16);
+      tile.strokeRoundedRect(cx - 38, cy - 34, 76, 68, 16);
+
+      const icon = this.add.image(cx, cy, entry.icon);
+      const maxDim = Math.max(icon.width || 40, icon.height || 40);
+      icon.setScale(Math.min(1.05, 44 / maxDim));
+      if (!unlocked) {
+        icon.setTint(0x4a453c);
+        icon.setAlpha(0.32);
+      }
+      modal.add([tile, icon]);
+    });
   }
 }

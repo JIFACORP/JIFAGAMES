@@ -14,13 +14,16 @@ import {
   CARRIED_HARVEST_TYPES,
   CHEST_POS,
   CLUTTER_TYPES,
+  COOKING_POT_POS,
   DECOR_BUSHES,
   DECOR_TREES,
   FEED_BOX_POS,
+  findRecipe,
   FISHING_SPOT,
   FOREST_MUSHROOMS,
   FRUIT_TREES,
   getActiveObstacles,
+  HONEY_TRAP_POS,
   INTERACT_RADIUS,
   IS_SMART_TV,
   isZombieNightDay,
@@ -33,18 +36,23 @@ import {
   PLOT_POSITIONS,
   POND_DUCKS,
   POND_POS,
+  RAIN_PUDDLES,
   ROOM_BED_POS,
   ROOM_BOUNDS,
   ROOM_EXIT_POS,
   ROOM_H,
   ROOM_LAMP_POS,
   ROOM_OBSTACLES,
+  ROOM_PET_BED_POS,
   ROOM_PET_CUSHION_POS,
+  ROOM_RADIO_POS,
   ROOM_SHELF_POS,
   ROOM_SPAWN,
   ROOM_W,
   ROOM_WINDOW_POS,
   SEASON_THEME,
+  SHOP_ITEMS,
+  SHOP_POS,
   WALKABLE_BOUNDS,
   WATERMELON_CRATE_POS,
   WATERMELON_PATCHES,
@@ -58,7 +66,12 @@ import {
   ZOMBIE_STAR_PENALTY,
   ZONES,
 } from '../config/gameConfig.js';
-import { SaveManager, pickDailyClutter } from '../storage/SaveManager.js';
+import {
+  SaveManager,
+  pickDailyClutter,
+  pickDailyTreasure,
+  pickDailyWeather,
+} from '../storage/SaveManager.js';
 import { soundManager } from '../audio/SoundManager.js';
 
 export class FarmScene extends Phaser.Scene {
@@ -67,6 +80,7 @@ export class FarmScene extends Phaser.Scene {
     this.state = null;
     this.playerKey = 'joaquin';
     this.isTransitioning = false;
+    this.modalOpen = false;
     this.joystickVector = { x: 0, y: 0 };
     this.remoteTapImpulse = { x: 0, y: 0, timer: 0 };
     this.currentContext = { type: 'idle', target: null };
@@ -84,6 +98,14 @@ export class FarmScene extends Phaser.Scene {
     this.launcherPadViews = [];
     this.activeZombies = [];
     this.activeProjectiles = [];
+    this.activePowerups = [];
+    this.powerupSpawnTimer = 0;
+    this.speedBuffTimer = 0;
+    this.rapidFireTimer = 0;
+    this.puddleViews = [];
+    this.raindrops = [];
+    this.goldButterfly = null;
+    this.treasureSprite = null;
     this.lastZombieLostStars = 0;
     this.zombieWave = {
       prepTimer: 0,
@@ -104,6 +126,7 @@ export class FarmScene extends Phaser.Scene {
       hopTimer: 0,
       hopFrame: 0,
       hungryAlerted: false,
+      trackerTimer: 6,
     };
   }
 
@@ -123,6 +146,7 @@ export class FarmScene extends Phaser.Scene {
     soundManager.setBgmSeason(SEASON_THEME);
     this.state = SaveManager.load();
     this.isTransitioning = false;
+    this.modalOpen = false;
     this.joystickVector = { x: 0, y: 0 };
     this.currentContext = { type: 'idle', target: null };
     this.facing = 'down';
@@ -139,6 +163,14 @@ export class FarmScene extends Phaser.Scene {
     this.launcherPadViews = [];
     this.activeZombies = [];
     this.activeProjectiles = [];
+    this.activePowerups = [];
+    this.powerupSpawnTimer = 6;
+    this.speedBuffTimer = 0;
+    this.rapidFireTimer = 0;
+    this.puddleViews = [];
+    this.raindrops = [];
+    this.goldButterfly = null;
+    this.treasureSprite = null;
     this.zombieWave = {
       prepTimer: this.state.zombieNight.status === 'prep' ? ZOMBIE_PREP_DURATION : 0,
       spawnTimer: 0,
@@ -768,6 +800,83 @@ export class FarmScene extends Phaser.Scene {
         fireCooldown: 0.4 + idx * 0.15,
       };
     });
+
+    // 13) Tiendita visual, Olla mágica y Trampa de miel
+    this.shopSprite = this.add
+      .image(SHOP_POS.x, SHOP_POS.y, 'shop-stand')
+      .setDepth(SHOP_POS.y + 18);
+    this.cookingPotSprite = this.add
+      .image(COOKING_POT_POS.x, COOKING_POT_POS.y, 'cooking-pot')
+      .setDepth(COOKING_POT_POS.y + 14);
+    this.honeyTrapSprite = this.add
+      .image(HONEY_TRAP_POS.x, HONEY_TRAP_POS.y, 'honey-trap-empty')
+      .setDepth(14)
+      .setVisible(false);
+    this.outdoorGroup.add([this.shopSprite, this.cookingPotSprite, this.honeyTrapSprite]);
+
+    // 14) Charcos de lluvia con ranitas
+    this.puddleViews = RAIN_PUDDLES.map((p, idx) => {
+      const puddle = this.add.image(p.x, p.y, 'rain-puddle').setDepth(7).setVisible(false);
+      const frog = this.add.image(p.x, p.y - 10, 'frog-happy').setDepth(p.y + 12).setVisible(false);
+      if (!IS_SMART_TV) {
+        this.tweens.add({
+          targets: frog,
+          y: p.y - 17,
+          duration: 520 + idx * 60,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
+      this.outdoorGroup.add([puddle, frog]);
+      return { id: idx, x: p.x, y: p.y, puddle, frog };
+    });
+
+    // Gotitas de lluvia ligeras (no en Smart TV)
+    if (!IS_SMART_TV) {
+      for (let i = 0; i < 16; i += 1) {
+        const drop = this.add
+          .image(Phaser.Math.Between(30, 950), Phaser.Math.Between(20, 520), 'raindrop')
+          .setDepth(1875)
+          .setScrollFactor(0)
+          .setAlpha(0.7)
+          .setVisible(false);
+        this.outdoorGroup.add(drop);
+        this.raindrops.push({ sprite: drop, speed: 240 + (i % 5) * 35 });
+      }
+    }
+
+    // 15) Mariposa dorada diaria (+1★)
+    const gbSprite = this.add
+      .image(760, 320, 'butterfly-gold')
+      .setDepth(1850)
+      .setScale(1.05);
+    this.outdoorGroup.add(gbSprite);
+    this.goldButterfly = {
+      x: 760,
+      y: 320,
+      originX: 760,
+      originY: 320,
+      phase: 0.4,
+      sprite: gbSprite,
+    };
+
+    // 16) Marca X del tesoro diario
+    const tx = this.state.treasure ? this.state.treasure.x : 855;
+    const ty = this.state.treasure ? this.state.treasure.y : 150;
+    this.treasureSprite = this.add.image(tx, ty, 'treasure-x').setDepth(9);
+    if (!IS_SMART_TV) {
+      this.tweens.add({
+        targets: this.treasureSprite,
+        scaleX: 1.12,
+        scaleY: 1.12,
+        duration: 620,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+    this.outdoorGroup.add(this.treasureSprite);
   }
 
   createClutterSprites() {
@@ -909,6 +1018,35 @@ export class FarmScene extends Phaser.Scene {
       this.indoorLampGlow,
       this.roomDimOverlay,
     ]);
+
+    // Camita de Pana al lado de la cama de Joaquín
+    this.roomPetBed = this.add
+      .image(ROOM_PET_BED_POS.x, ROOM_PET_BED_POS.y, 'pet-bed')
+      .setDepth(ROOM_PET_BED_POS.y + 8);
+    // Tocadiscos para cambiar las 4 pistas estilo 16-bit
+    this.roomRadio = this.add
+      .image(ROOM_RADIO_POS.x, ROOM_RADIO_POS.y, 'room-radio')
+      .setDepth(ROOM_RADIO_POS.y + 12);
+    // Decoraciones comprables en la tiendita
+    this.decorRugStar = this.add
+      .image(405, 292, 'decor-rug-star')
+      .setDepth(5)
+      .setVisible(false);
+    this.decorStarFrame = this.add
+      .image(315, 104, 'decor-star-frame')
+      .setDepth(6)
+      .setVisible(false);
+    this.decorWarmLamp = this.add
+      .image(628, 305, 'decor-warm-lamp')
+      .setDepth(310)
+      .setVisible(false);
+    this.indoorGroup.add([
+      this.roomPetBed,
+      this.roomRadio,
+      this.decorRugStar,
+      this.decorStarFrame,
+      this.decorWarmLamp,
+    ]);
   }
 
   createPlayer() {
@@ -930,11 +1068,20 @@ export class FarmScene extends Phaser.Scene {
       .setDepth(startY + 26)
       .setVisible(false);
 
-    if (SEASON_THEME === 'christmas' || SEASON_THEME === 'summer') {
-      this.playerHat = this.add
-        .image(startX, startY - 24, SEASON_THEME === 'christmas' ? 'hat-santa' : 'hat-sun')
-        .setDepth(startY + 28);
+    const initialHatTex = this.getActiveHatTexture();
+    this.playerHat = this.add
+      .image(startX, startY - 24, initialHatTex || 'hat-crown')
+      .setDepth(startY + 28)
+      .setVisible(Boolean(initialHatTex));
+  }
+
+  getActiveHatTexture() {
+    if (this.state && this.state.equippedHat) {
+      return `hat-${this.state.equippedHat}`;
     }
+    if (SEASON_THEME === 'christmas') return 'hat-santa';
+    if (SEASON_THEME === 'summer') return 'hat-sun';
+    return null;
   }
 
   createBunny() {
@@ -943,12 +1090,16 @@ export class FarmScene extends Phaser.Scene {
 
     this.bunnyShadow = this.add.ellipse(bx, by + 20, 32, 10, 0x162e10, 0.22).setDepth(by - 2);
     this.bunnySprite = this.add.image(bx, by, 'bunny-black-idle').setDepth(by + 16);
-    if (SEASON_THEME === 'christmas') {
-      this.bunnyHat = this.add
-        .image(bx, by - 22, 'hat-santa')
-        .setScale(0.6)
-        .setDepth(by + 19);
-    }
+    this.bunnyHat = this.add
+      .image(bx, by - 22, 'hat-santa')
+      .setScale(0.6)
+      .setDepth(by + 19)
+      .setVisible(false);
+    this.bunnyAlertIcon = this.add
+      .image(bx, by - 44, 'icon-alert')
+      .setScale(0.72)
+      .setDepth(1955)
+      .setVisible(false);
     this.bunnyNameTag = this.add
       .text(bx, by + 28, 'Pana', {
         fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
@@ -1190,6 +1341,13 @@ export class FarmScene extends Phaser.Scene {
       this.tvInputActive = false;
     };
 
+    const onBuyShopItem = (itemId) => this.buyShopItem(itemId);
+    const onCookRecipe = (payload) => this.cookRecipe(payload);
+    const onOpenAlbum = () => this.openAlbumModal();
+    const onModalClosed = () => {
+      this.modalOpen = false;
+    };
+
     window.addEventListener('keydown', onWindowKeyDown);
     window.addEventListener('gamepadconnected', onGamepadConnected);
 
@@ -1197,6 +1355,10 @@ export class FarmScene extends Phaser.Scene {
     this.game.events.on('action-pressed', this.handleActionPress, this);
     this.game.events.on('retry-zombie-night', this.retryZombieNight, this);
     this.game.events.on('touch-input-mode', onTouchMode, this);
+    this.game.events.on('buy-shop-item', onBuyShopItem, this);
+    this.game.events.on('cook-recipe', onCookRecipe, this);
+    this.game.events.on('open-album-request', onOpenAlbum, this);
+    this.game.events.on('modal-closed', onModalClosed, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('keydown', onWindowKeyDown);
@@ -1205,6 +1367,10 @@ export class FarmScene extends Phaser.Scene {
       this.game.events.off('action-pressed', this.handleActionPress, this);
       this.game.events.off('retry-zombie-night', this.retryZombieNight, this);
       this.game.events.off('touch-input-mode', onTouchMode, this);
+      this.game.events.off('buy-shop-item', onBuyShopItem, this);
+      this.game.events.off('cook-recipe', onCookRecipe, this);
+      this.game.events.off('open-album-request', onOpenAlbum, this);
+      this.game.events.off('modal-closed', onModalClosed, this);
     });
   }
 
@@ -1350,19 +1516,61 @@ export class FarmScene extends Phaser.Scene {
     this.cabinMoonGuide.setVisible(!inHouse && bedReady);
     this.indoorBedMoonGuide.setVisible(inHouse && bedReady);
 
-    this.duskOverlay.setAlpha(!inHouse && isDusk ? 0.24 : 0);
+    this.duskOverlay.setAlpha(!inHouse && isDusk ? 0.24 : this.state.weather === 'rain' && !inHouse ? 0.1 : 0);
     this.butterflies.forEach((b) => b.sprite.setVisible(!inHouse && !isDusk && b.cooldown <= 0));
     this.fireflies.forEach((f) => f.sprite.setVisible(!inHouse && isDusk && f.cooldown <= 0));
-    this.snowflakes.forEach((f) => f.sprite.setVisible(!inHouse));
+    const isRain = this.state.weather === 'rain';
+    this.snowflakes.forEach((f) => f.sprite.setVisible(!inHouse && !isRain));
+    this.raindrops.forEach((r) => r.sprite.setVisible(!inHouse && isRain));
+
+    // Charcos y ranitas
+    this.puddleViews.forEach((pv) => {
+      const showPud = !inHouse && isRain;
+      pv.puddle.setVisible(showPud);
+      pv.frog.setVisible(showPud && !this.state.puddlesClaimed[pv.id]);
+    });
+
+    // Mariposa dorada y tesoro diario
+    if (this.goldButterfly) {
+      this.goldButterfly.sprite.setVisible(!inHouse && !this.state.goldButterflyCaughtToday);
+    }
+    if (this.treasureSprite && this.state.treasure) {
+      this.treasureSprite
+        .setPosition(this.state.treasure.x, this.state.treasure.y)
+        .setTexture(this.state.treasure.found ? 'treasure-chest-open' : 'treasure-x')
+        .setVisible(!inHouse);
+    }
+
+    // Trampa de miel
+    if (this.honeyTrapSprite) {
+      this.honeyTrapSprite
+        .setTexture(this.state.honeyTrapActive ? 'honey-trap-active' : 'honey-trap-empty')
+        .setVisible(!inHouse && (showDefense || this.state.honeyTrapActive));
+    }
+
+    // Sombrero equipado y espada brillante
+    if (this.playerHat) {
+      const hatTex = this.getActiveHatTexture();
+      if (hatTex) this.playerHat.setTexture(hatTex);
+      this.playerHat.setVisible(Boolean(hatTex) && !this.isTransitioning);
+    }
+    if (this.swordHeldSprite) {
+      const hasShiny = this.state.ownedItems.includes('shiny-sword');
+      this.swordHeldSprite.setTint(hasShiny ? 0x9cf0ff : 0xffffff);
+    }
 
     // Visibilidad y aspecto del conejo negro ("Pana")
     const showBunny = !inHouse || this.state.bunny.status === 'pet';
     this.bunnySprite.setVisible(showBunny);
     this.bunnyShadow.setVisible(showBunny);
-    if (this.bunnyHat) this.bunnyHat.setVisible(showBunny);
+    if (this.bunnyHat) {
+      const activeHat = this.getActiveHatTexture();
+      this.bunnyHat.setVisible(showBunny && Boolean(activeHat) && (this.state.equippedHat || SEASON_THEME === 'christmas'));
+    }
     if (this.bunnyNameTag) this.bunnyNameTag.setVisible(showBunny);
     if (!showBunny) {
       this.bunnyHungryBubble.setVisible(false);
+      if (this.bunnyAlertIcon) this.bunnyAlertIcon.setVisible(false);
     }
     const showBunnyFeedGuide =
       showBunny &&
@@ -1371,13 +1579,16 @@ export class FarmScene extends Phaser.Scene {
     if (this.bunnyGuideRing) this.bunnyGuideRing.setVisible(showBunnyFeedGuide);
     if (this.bunnyGuideRipple) this.bunnyGuideRipple.setVisible(showBunnyFeedGuide);
 
-    // Interior de la casa: lámpara, cielo en ventana, trofeos por día
+    // Interior de la casa: lámpara, cielo en ventana, trofeos por día y decoraciones compradas
     const lampOn = Boolean(this.state.lampOn);
     this.indoorLamp.setTexture(lampOn ? 'room-lamp-on' : 'room-lamp-off');
     this.indoorLampGlow.setVisible(inHouse && lampOn);
     this.roomDimOverlay.setVisible(inHouse && !lampOn);
-    this.roomWindowSky.setFillStyle(isDusk ? 0x3b3578 : 0x8fd8ff);
+    this.roomWindowSky.setFillStyle(isDusk ? 0x3b3578 : isRain ? 0x7699b8 : 0x8fd8ff);
     this.roomTeddy.setVisible(inHouse && this.state.day >= 2);
+    if (this.decorRugStar) this.decorRugStar.setVisible(inHouse && this.state.ownedItems.includes('cozy-rug'));
+    if (this.decorStarFrame) this.decorStarFrame.setVisible(inHouse && this.state.ownedItems.includes('star-frame'));
+    if (this.decorWarmLamp) this.decorWarmLamp.setVisible(inHouse && this.state.ownedItems.includes('warm-lamp'));
     this.shelfStars.forEach((st, idx) => {
       st.setVisible(inHouse && idx < Math.min(this.state.stars, this.shelfStars.length));
     });
@@ -1388,6 +1599,16 @@ export class FarmScene extends Phaser.Scene {
 
     const dt = Math.min(delta / 1000, 0.05);
     const realDt = Math.min(delta / 1000, 0.25);
+
+    if (this.speedBuffTimer > 0) {
+      this.speedBuffTimer = Math.max(0, this.speedBuffTimer - realDt);
+      if (this.speedBuffTimer === 0) this.emitHudUpdate();
+    }
+    if (this.rapidFireTimer > 0) {
+      this.rapidFireTimer = Math.max(0, this.rapidFireTimer - realDt);
+      if (this.rapidFireTimer === 0) this.emitHudUpdate();
+    }
+
     this.updateMovement(dt);
 
     if (!this.state.inHouse) {
@@ -1395,7 +1616,8 @@ export class FarmScene extends Phaser.Scene {
       this.updatePondDucks(time, dt);
       this.updateAmbientBugs(time, dt);
       this.updateZombieNight(dt, realDt);
-      if (this.snowflakes.length > 0) {
+      const isRain = this.state.weather === 'rain';
+      if (!isRain && this.snowflakes.length > 0) {
         const viewW = this.scale.width || 960;
         const viewH = this.scale.height || 540;
         this.snowflakes.forEach((f) => {
@@ -1406,6 +1628,27 @@ export class FarmScene extends Phaser.Scene {
             f.sprite.x = Phaser.Math.Between(30, Math.max(200, viewW - 30));
           }
         });
+      }
+      if (isRain && this.raindrops.length > 0) {
+        const viewW = this.scale.width || 960;
+        const viewH = this.scale.height || 540;
+        this.raindrops.forEach((r) => {
+          r.sprite.y += r.speed * dt;
+          r.sprite.x -= 28 * dt;
+          if (r.sprite.y > viewH + 16 || r.sprite.x < -10) {
+            r.sprite.y = -14;
+            r.sprite.x = Phaser.Math.Between(20, Math.max(220, viewW + 40));
+          }
+        });
+      }
+      if (this.goldButterfly && !this.state.goldButterflyCaughtToday) {
+        this.goldButterfly.phase += dt * 1.15;
+        this.goldButterfly.x = this.goldButterfly.originX + Math.sin(this.goldButterfly.phase) * 190;
+        this.goldButterfly.y =
+          this.goldButterfly.originY + Math.cos(this.goldButterfly.phase * 1.7) * 95;
+        this.goldButterfly.sprite
+          .setPosition(this.goldButterfly.x, this.goldButterfly.y)
+          .setFlipX(Math.cos(this.goldButterfly.phase) < 0);
       }
     }
 
@@ -1561,6 +1804,7 @@ export class FarmScene extends Phaser.Scene {
   }
 
   updateMovement(dt) {
+    if (this.modalOpen) return;
     let vx = this.joystickVector.x;
     let vy = this.joystickVector.y;
 
@@ -1584,8 +1828,9 @@ export class FarmScene extends Phaser.Scene {
     const len = Math.hypot(vx, vy);
     if (len > 0.08) {
       const scale = len > 1 ? 1 / len : 1;
-      const moveX = vx * scale * PLAYER_SPEED * dt;
-      const moveY = vy * scale * PLAYER_SPEED * dt;
+      const moveSpeed = this.speedBuffTimer > 0 ? PLAYER_SPEED * 1.48 : PLAYER_SPEED;
+      const moveX = vx * scale * moveSpeed * dt;
+      const moveY = vy * scale * moveSpeed * dt;
 
       this.moveWithSlide(moveX, moveY);
       soundManager.playStep();
@@ -1849,11 +2094,64 @@ export class FarmScene extends Phaser.Scene {
       .setDepth(this.bunnySprite.y - 2);
     this.bunnySprite.setDepth(this.bunnySprite.y + 18);
     if (this.bunnyHat) {
+      const activeHat = this.getActiveHatTexture();
+      const showHat = Boolean(activeHat) && (this.state.equippedHat || SEASON_THEME === 'christmas');
+      if (showHat) this.bunnyHat.setTexture(activeHat);
       this.bunnyHat
         .setPosition(this.bunnySprite.x, this.bunnySprite.y - 22)
         .setFlipX(this.bunnySprite.flipX)
         .setDepth(this.bunnySprite.y + 20)
-        .setVisible(true);
+        .setVisible(showHat);
+    }
+    if (this.bunnyAlertIcon) {
+      const showZombieAlert =
+        !inHouse &&
+        this.state.bunny.status === 'pet' &&
+        this.state.zombieNight.status === 'wave' &&
+        this.activeZombies.length > 0;
+      this.bunnyAlertIcon.setVisible(showZombieAlert);
+      if (showZombieAlert) {
+        const bob = Math.sin(this.time.now * 0.012) * 5;
+        this.bunnyAlertIcon
+          .setPosition(this.bunnySprite.x, this.bunnySprite.y - 52 + bob)
+          .setDepth(1955);
+      }
+    }
+    if (!inHouse && this.state.bunny.status === 'pet' && this.state.treasure && !this.state.treasure.found) {
+      this.bunnyAI.trackerTimer -= dt;
+      if (this.bunnyAI.trackerTimer <= 0) {
+        this.bunnyAI.trackerTimer = 7.5;
+        const dTr = Phaser.Math.Distance.Between(
+          this.bunnySprite.x,
+          this.bunnySprite.y,
+          this.state.treasure.x,
+          this.state.treasure.y
+        );
+        if (dTr > 90) {
+          const ang = Phaser.Math.Angle.Between(
+            this.bunnySprite.x,
+            this.bunnySprite.y,
+            this.state.treasure.x,
+            this.state.treasure.y
+          );
+          const hint = this.add
+            .image(
+              this.bunnySprite.x + Math.cos(ang) * 28,
+              this.bunnySprite.y + Math.sin(ang) * 28,
+              'sparkle'
+            )
+            .setDepth(1900)
+            .setScale(0.75);
+          this.tweens.add({
+            targets: hint,
+            x: hint.x + Math.cos(ang) * 42,
+            y: hint.y + Math.sin(ang) * 42,
+            alpha: 0,
+            duration: 900,
+            onComplete: () => hint.destroy(),
+          });
+        }
+      }
     }
     if (this.bunnyNameTag) {
       this.bunnyNameTag
@@ -2009,6 +2307,19 @@ export class FarmScene extends Phaser.Scene {
             target: this.indoorLamp,
             x: ROOM_LAMP_POS.x,
             y: ROOM_LAMP_POS.y,
+          };
+        }
+      }
+
+      if (nextContext.type === 'idle') {
+        const dRadio = Phaser.Math.Distance.Between(px, py, ROOM_RADIO_POS.x, ROOM_RADIO_POS.y);
+        if (dRadio <= 88) {
+          nextContext = {
+            type: 'toggle-radio',
+            icon: 'icon-music',
+            target: this.roomRadio,
+            x: ROOM_RADIO_POS.x,
+            y: ROOM_RADIO_POS.y,
           };
         }
       }
@@ -2342,6 +2653,105 @@ export class FarmScene extends Phaser.Scene {
             };
           }
 
+          // Tiendita visual de la granja
+          const dShop = Phaser.Math.Distance.Between(px, py, SHOP_POS.x, SHOP_POS.y);
+          if (dShop <= 102 && dShop < bestDist) {
+            bestDist = dShop;
+            nextContext = {
+              type: 'open-shop',
+              icon: 'icon-shop',
+              target: this.shopSprite,
+              x: SHOP_POS.x,
+              y: SHOP_POS.y,
+            };
+          }
+
+          // Olla mágica de cocina
+          const dPot = Phaser.Math.Distance.Between(px, py, COOKING_POT_POS.x, COOKING_POT_POS.y);
+          if (dPot <= 92 && dPot < bestDist) {
+            bestDist = dPot;
+            nextContext = {
+              type: 'open-cooking',
+              icon: 'icon-pot',
+              target: this.cookingPotSprite,
+              x: COOKING_POT_POS.x,
+              y: COOKING_POT_POS.y,
+            };
+          }
+
+          // Trampa de miel frente a la puerta (durante preparación / oleada zombie)
+          if (showDefense && !this.state.honeyTrapActive) {
+            const dHoney = Phaser.Math.Distance.Between(px, py, HONEY_TRAP_POS.x, HONEY_TRAP_POS.y);
+            if (dHoney <= 90 && dHoney < bestDist) {
+              bestDist = dHoney;
+              nextContext = {
+                type: 'place-honey-trap',
+                icon: 'icon-honey',
+                target: this.honeyTrapSprite,
+                x: HONEY_TRAP_POS.x,
+                y: HONEY_TRAP_POS.y,
+              };
+            }
+          }
+
+          // Marca X del tesoro diario
+          if (this.state.treasure && !this.state.treasure.found) {
+            const dTr = Phaser.Math.Distance.Between(
+              px,
+              py,
+              this.state.treasure.x,
+              this.state.treasure.y
+            );
+            if (dTr <= 88 && dTr < bestDist) {
+              bestDist = dTr;
+              nextContext = {
+                type: 'dig-treasure',
+                icon: 'icon-star',
+                target: this.treasureSprite,
+                x: this.state.treasure.x,
+                y: this.state.treasure.y,
+              };
+            }
+          }
+
+          // Charcos con ranitas en días de lluvia
+          if (this.state.weather === 'rain') {
+            this.puddleViews.forEach((pv) => {
+              if (this.state.puddlesClaimed[pv.id]) return;
+              const dPud = Phaser.Math.Distance.Between(px, py, pv.x, pv.y);
+              if (dPud <= 86 && dPud < bestDist) {
+                bestDist = dPud;
+                nextContext = {
+                  type: 'jump-puddle',
+                  icon: 'frog-happy',
+                  target: pv,
+                  x: pv.x,
+                  y: pv.y,
+                };
+              }
+            });
+          }
+
+          // Mariposa dorada diaria (+1 estrella)
+          if (this.goldButterfly && !this.state.goldButterflyCaughtToday) {
+            const dGold = Phaser.Math.Distance.Between(
+              px,
+              py,
+              this.goldButterfly.x,
+              this.goldButterfly.y
+            );
+            if (dGold <= 88 && dGold < bestDist) {
+              bestDist = dGold;
+              nextContext = {
+                type: 'catch-gold-butterfly',
+                icon: 'butterfly-gold',
+                target: this.goldButterfly,
+                x: this.goldButterfly.x,
+                y: this.goldButterfly.y,
+              };
+            }
+          }
+
           // Mariposas / Luciérnagas (interacción amigable secundaria)
           const bugs = this.state.bedEnabled || showDefense ? this.fireflies : this.butterflies;
           bugs.forEach((bug) => {
@@ -2386,7 +2796,7 @@ export class FarmScene extends Phaser.Scene {
   }
 
   handleActionPress() {
-    if (this.isTransitioning) return;
+    if (this.isTransitioning || this.modalOpen) return;
     soundManager.unlock();
 
     const ctx = this.currentContext;
@@ -2402,6 +2812,27 @@ export class FarmScene extends Phaser.Scene {
     }
 
     switch (ctx.type) {
+      case 'open-shop':
+        this.openShopModal();
+        break;
+      case 'open-cooking':
+        this.openCookingModal();
+        break;
+      case 'toggle-radio':
+        this.toggleRadio();
+        break;
+      case 'dig-treasure':
+        this.digTreasure();
+        break;
+      case 'jump-puddle':
+        this.jumpPuddle(ctx.target);
+        break;
+      case 'catch-gold-butterfly':
+        this.catchGoldButterfly();
+        break;
+      case 'place-honey-trap':
+        this.placeHoneyTrap();
+        break;
       case 'water':
         this.waterPlot(ctx.target, ctx.view);
         break;
@@ -2508,8 +2939,11 @@ export class FarmScene extends Phaser.Scene {
   }
 
   refillWater() {
-    if (this.state.waterCharges >= MAX_WATER_CHARGES) return;
-    this.state.waterCharges = MAX_WATER_CHARGES;
+    const maxWater = this.state.ownedItems.includes('golden-can')
+      ? MAX_WATER_CHARGES + 2
+      : MAX_WATER_CHARGES;
+    if (this.state.waterCharges >= maxWater) return;
+    this.state.waterCharges = maxWater;
     this.spawnWaterDroplets(WELL_POS.x, WELL_POS.y - 32);
     soundManager.playRefill();
 
@@ -2758,6 +3192,7 @@ export class FarmScene extends Phaser.Scene {
       ease: 'Back.easeOut',
     });
 
+    this.addPantryItem('apple');
     soundManager.playShake();
     SaveManager.save(this.state);
     this.syncWorldVisuals();
@@ -2808,6 +3243,8 @@ export class FarmScene extends Phaser.Scene {
   catchFish() {
     if (this.state.carryingItemType || !this.state.unlockedZones.pond) return;
     this.state.carryingItemType = 'fish';
+    this.addPantryItem('fish');
+    this.unlockAlbumItem('fish');
     this.carriedSprite.setTexture('item-fish').setVisible(true).setScale(0.4);
     this.tweens.add({
       targets: this.carriedSprite,
@@ -2828,6 +3265,7 @@ export class FarmScene extends Phaser.Scene {
     if (this.state.carryingItemType || this.state.watermelonsPicked[patchView.id]) return;
     this.state.watermelonsPicked[patchView.id] = true;
     this.state.carryingItemType = 'watermelon';
+    this.addPantryItem('watermelon');
     patchView.sprite.setTexture('watermelon-vine-empty');
 
     this.carriedSprite.setTexture('item-watermelon').setVisible(true).setScale(0.4);
@@ -2850,6 +3288,7 @@ export class FarmScene extends Phaser.Scene {
     if (this.state.carryingItemType || this.state.mushroomsPicked[mushroomView.id]) return;
     this.state.mushroomsPicked[mushroomView.id] = true;
     this.state.carryingItemType = 'mushroom';
+    this.addPantryItem('mushroom');
     mushroomView.sprite.setVisible(false);
 
     this.carriedSprite.setTexture('item-mushroom').setVisible(true).setScale(0.4);
@@ -2866,6 +3305,200 @@ export class FarmScene extends Phaser.Scene {
     SaveManager.save(this.state);
     this.syncWorldVisuals();
     this.emitHudUpdate();
+  }
+
+  addPantryItem(key) {
+    if (!this.state.pantry) this.state.pantry = { apple: 0, watermelon: 0, mushroom: 0, fish: 0 };
+    if (this.state.pantry[key] !== undefined) {
+      this.state.pantry[key] = Math.min(99, this.state.pantry[key] + 1);
+    }
+  }
+
+  unlockAlbumItem(id) {
+    if (!Array.isArray(this.state.album)) this.state.album = [];
+    if (!this.state.album.includes(id)) {
+      this.state.album.push(id);
+      return true;
+    }
+    return false;
+  }
+
+  openShopModal() {
+    this.modalOpen = true;
+    this.game.events.emit('open-shop', {
+      stars: this.state.stars,
+      ownedItems: [...this.state.ownedItems],
+      equippedHat: this.state.equippedHat,
+    });
+  }
+
+  buyShopItem(itemId) {
+    const item = SHOP_ITEMS.find((i) => i.id === itemId);
+    if (!item) return;
+    if (this.state.ownedItems.includes(item.id)) {
+      if (item.category === 'hat') {
+        this.state.equippedHat = this.state.equippedHat === item.id ? null : item.id;
+        soundManager.playSparkle();
+        SaveManager.save(this.state);
+        this.syncWorldVisuals();
+        this.game.events.emit('open-shop', {
+          stars: this.state.stars,
+          ownedItems: [...this.state.ownedItems],
+          equippedHat: this.state.equippedHat,
+        });
+      }
+      return;
+    }
+    if (this.state.stars < item.cost) return;
+    this.state.stars -= item.cost;
+    this.state.ownedItems.push(item.id);
+    if (item.category === 'hat') {
+      this.state.equippedHat = item.id;
+      this.unlockAlbumItem(`hat-${item.id}`);
+    } else if (item.id === 'golden-can') {
+      this.state.waterCharges = MAX_WATER_CHARGES + 2;
+    }
+    soundManager.playBuy();
+    this.spawnSparkles(this.player.x, this.player.y - 24, 6);
+    SaveManager.save(this.state);
+    this.syncWorldVisuals();
+    this.emitHudUpdate();
+    this.game.events.emit('open-shop', {
+      stars: this.state.stars,
+      ownedItems: [...this.state.ownedItems],
+      equippedHat: this.state.equippedHat,
+    });
+  }
+
+  openCookingModal() {
+    this.modalOpen = true;
+    this.game.events.emit('open-cooking', {
+      pantry: { ...this.state.pantry },
+      album: [...this.state.album],
+    });
+  }
+
+  cookRecipe({ a, b }) {
+    if (!a || !b || !this.state.pantry) return;
+    if (a === b && this.state.pantry[a] < 2) return;
+    if (a !== b && (this.state.pantry[a] < 1 || this.state.pantry[b] < 1)) return;
+
+    this.state.pantry[a] -= 1;
+    this.state.pantry[b] -= 1;
+    const recipe = findRecipe(a, b);
+    const isNew = this.unlockAlbumItem(recipe.id);
+    soundManager.playBubble();
+    this.spawnSparkles(COOKING_POT_POS.x, COOKING_POT_POS.y - 24, 6);
+
+    if (recipe.effect === 'speed' || recipe.effect === 'pana_speed') {
+      this.speedBuffTimer = 14;
+    }
+    if (recipe.effect === 'pana' || recipe.effect === 'pana_speed') {
+      this.state.bunny.hunger = 100;
+      this.spawnHearts(this.bunnySprite.x, this.bunnySprite.y - 24, 4);
+    }
+    if (recipe.effect === 'hearts') {
+      this.spawnHearts(this.player.x, this.player.y - 24, 5);
+      this.spawnHearts(this.bunnySprite.x, this.bunnySprite.y - 24, 4);
+    }
+    if (isNew) {
+      this.state.stars += 1;
+      soundManager.playCelebration();
+      this.game.events.emit('show-star-celebration');
+      this.checkZoneUnlocks(true);
+    }
+
+    SaveManager.save(this.state);
+    this.syncWorldVisuals();
+    this.emitHudUpdate();
+    this.game.events.emit('open-cooking', {
+      pantry: { ...this.state.pantry },
+      album: [...this.state.album],
+      lastRecipe: recipe.icon,
+      isNew,
+    });
+  }
+
+  openAlbumModal() {
+    this.modalOpen = true;
+    this.game.events.emit('open-album', {
+      album: [...this.state.album],
+      stars: this.state.stars,
+    });
+  }
+
+  toggleRadio() {
+    soundManager.nextBgmTrack();
+    const note = this.add
+      .image(ROOM_RADIO_POS.x, ROOM_RADIO_POS.y - 28, 'icon-music')
+      .setDepth(1650)
+      .setScale(0.75);
+    this.tweens.add({
+      targets: note,
+      y: note.y - 34,
+      alpha: 0,
+      duration: 750,
+      ease: 'Sine.easeOut',
+      onComplete: () => note.destroy(),
+    });
+  }
+
+  digTreasure() {
+    if (!this.state.treasure || this.state.treasure.found) return;
+    this.state.treasure.found = true;
+    this.state.stars += 1;
+    this.unlockAlbumItem('treasure');
+    if (this.treasureSprite) {
+      this.treasureSprite.setTexture('treasure-chest-open');
+    }
+    this.spawnSparkles(this.state.treasure.x, this.state.treasure.y - 14, 7);
+    soundManager.playTreasure();
+    this.game.events.emit('show-star-celebration');
+    this.checkZoneUnlocks(true);
+
+    SaveManager.save(this.state);
+    this.syncWorldVisuals();
+    this.emitHudUpdate();
+  }
+
+  jumpPuddle(puddleView) {
+    if (!puddleView || this.state.puddlesClaimed[puddleView.id]) return;
+    this.state.puddlesClaimed[puddleView.id] = true;
+    this.state.stars += 1;
+    this.unlockAlbumItem('frog');
+    soundManager.playFrog();
+    this.spawnWaterDroplets(puddleView.x, puddleView.y - 8);
+    this.spawnSparkles(puddleView.x, puddleView.y - 16, 5);
+    this.game.events.emit('show-star-celebration');
+    this.checkZoneUnlocks(true);
+
+    SaveManager.save(this.state);
+    this.syncWorldVisuals();
+    this.emitHudUpdate();
+  }
+
+  catchGoldButterfly() {
+    if (this.state.goldButterflyCaughtToday || !this.goldButterfly) return;
+    this.state.goldButterflyCaughtToday = true;
+    this.state.stars += 1;
+    this.unlockAlbumItem('gold-butterfly');
+    soundManager.playCelebration();
+    this.spawnSparkles(this.goldButterfly.x, this.goldButterfly.y, 7);
+    this.game.events.emit('show-star-celebration');
+    this.checkZoneUnlocks(true);
+
+    SaveManager.save(this.state);
+    this.syncWorldVisuals();
+    this.emitHudUpdate();
+  }
+
+  placeHoneyTrap() {
+    if (this.state.honeyTrapActive) return;
+    this.state.honeyTrapActive = true;
+    soundManager.playStore();
+    this.spawnSparkles(HONEY_TRAP_POS.x, HONEY_TRAP_POS.y - 8, 5);
+    SaveManager.save(this.state);
+    this.syncWorldVisuals();
   }
 
   checkZoneUnlocks(withEffects = true) {
@@ -3009,12 +3642,13 @@ export class FarmScene extends Phaser.Scene {
     if (this.state.bunny.status === 'pet') {
       this.bunnyHungryBubble.setVisible(false);
       if (this.bunnyHat) this.bunnyHat.setVisible(false);
+      if (this.bunnyAlertIcon) this.bunnyAlertIcon.setVisible(false);
       if (this.bunnyNameTag) this.bunnyNameTag.setVisible(false);
       if (this.bunnyGuideRing) this.bunnyGuideRing.setVisible(false);
       if (this.bunnyGuideRipple) this.bunnyGuideRipple.setVisible(false);
-      this.bunnySprite.setPosition(ROOM_PET_CUSHION_POS.x, ROOM_PET_CUSHION_POS.y - 6);
+      this.bunnySprite.setPosition(ROOM_PET_BED_POS.x, ROOM_PET_BED_POS.y - 6);
       this.bunnySprite.setTexture('bunny-black-sleep');
-      this.bunnyShadow.setPosition(ROOM_PET_CUSHION_POS.x, ROOM_PET_CUSHION_POS.y + 12);
+      this.bunnyShadow.setPosition(ROOM_PET_BED_POS.x, ROOM_PET_BED_POS.y + 12);
     }
 
     soundManager.setBgmDucked(true);
@@ -3149,15 +3783,30 @@ export class FarmScene extends Phaser.Scene {
     this.state.day += 1;
     this.state.dayCelebrated = false;
     this.state.bedEnabled = false;
-    this.state.waterCharges = MAX_WATER_CHARGES;
+    this.state.waterCharges = this.state.ownedItems.includes('golden-can')
+      ? MAX_WATER_CHARGES + 2
+      : MAX_WATER_CHARGES;
     this.state.carryingItemType = null;
     this.state.lampOn = true;
+    this.state.weather = pickDailyWeather(this.state.day);
+    this.state.goldButterflyCaughtToday = false;
+    this.state.puddlesClaimed = [false, false, false];
+    this.state.treasure = pickDailyTreasure(this.state.day, this.state.unlockedZones);
+    this.state.honeyTrapActive = false;
+    this.speedBuffTimer = 0;
+    this.rapidFireTimer = 0;
 
+    const rainDay = this.state.weather === 'rain';
     this.state.plots.forEach((p) => {
       if (p.wateredToday && p.stage < 3) {
         p.stage += 1;
       }
-      p.wateredToday = false;
+      if (rainDay) {
+        p.wateredToday = true;
+        if (p.stage === 0) p.stage = 1;
+      } else {
+        p.wateredToday = false;
+      }
     });
 
     this.state.animalsPetted = ANIMAL_SPOTS.map(() => false);
@@ -3278,19 +3927,22 @@ export class FarmScene extends Phaser.Scene {
       onComplete: () => arc.destroy(),
     });
 
-    // Golpea a zombies cercanos al alcance de la espada
+    // Golpea a zombies cercanos al alcance de la espada (espada brillante hace más daño y empuje)
+    const hasShinySword = this.state.ownedItems.includes('shiny-sword');
+    const swordDmg = hasShinySword ? 3 : 2;
+    const swordPush = hasShinySword ? 92 : 64;
     this.activeZombies.forEach((az) => {
       if (az.defeated) return;
       const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, az.x, az.y);
-      if (az === z || d <= 118) {
+      if (az === z || d <= (hasShinySword ? 132 : 118)) {
         const dx = az.x - CABIN_DOOR_POS.x;
         const dy = az.y - CABIN_DOOR_POS.y;
         const distDoor = Math.max(1, Math.hypot(dx, dy));
-        az.x += (dx / distDoor) * 64;
-        az.y += (dy / distDoor) * 64;
+        az.x += (dx / distDoor) * swordPush;
+        az.y += (dy / distDoor) * swordPush;
         az.sprite.setPosition(az.x, az.y);
         this.spawnSparkles(az.x, az.y - 12, 5);
-        this.hitZombie(az, 2);
+        this.hitZombie(az, swordDmg);
       }
     });
   }
@@ -3312,6 +3964,7 @@ export class FarmScene extends Phaser.Scene {
   startZombieWave() {
     this.clearZombieActors();
     this.lastZombieLostStars = 0;
+    this.powerupSpawnTimer = 6.5;
     const total = 6 + Math.min(6, Math.floor(this.state.day / 3) * 2);
     this.state.zombieNight.status = 'wave';
     this.zombieWave = {
@@ -3325,6 +3978,28 @@ export class FarmScene extends Phaser.Scene {
     SaveManager.save(this.state);
     this.syncWorldVisuals();
     this.emitHudUpdate();
+  }
+
+  spawnZombiePowerup() {
+    if (this.activePowerups.length >= 2) return;
+    const type = Math.random() < 0.5 ? 'melon' : 'wings';
+    const px = Phaser.Math.Between(390, 920);
+    const py = Phaser.Math.Between(290, 620);
+    const sprite = this.add
+      .image(px, py, type === 'melon' ? 'powerup-melon' : 'powerup-wings')
+      .setDepth(py + 22);
+    if (!IS_SMART_TV) {
+      this.tweens.add({
+        targets: sprite,
+        y: py - 8,
+        duration: 500,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+    this.outdoorGroup.add(sprite);
+    this.activePowerups.push({ type, x: px, y: py, life: 12, sprite });
   }
 
   updateZombieNight(dt, realDt = dt) {
@@ -3344,6 +4019,33 @@ export class FarmScene extends Phaser.Scene {
 
     if (status !== 'wave') return;
 
+    // 0) Power-ups temporales durante la oleada
+    this.powerupSpawnTimer -= dt;
+    if (this.powerupSpawnTimer <= 0) {
+      this.powerupSpawnTimer = 9.5;
+      this.spawnZombiePowerup();
+    }
+    for (let i = this.activePowerups.length - 1; i >= 0; i -= 1) {
+      const pw = this.activePowerups[i];
+      pw.life -= dt;
+      const dPlayer = Phaser.Math.Distance.Between(this.player.x, this.player.y, pw.x, pw.y);
+      if (dPlayer <= 44) {
+        if (pw.type === 'melon') {
+          this.rapidFireTimer = 7.5;
+        } else {
+          this.speedBuffTimer = 7.5;
+        }
+        soundManager.playPowerup();
+        this.spawnSparkles(pw.x, pw.y - 10, 6);
+        pw.sprite.destroy();
+        this.activePowerups.splice(i, 1);
+        this.emitHudUpdate();
+      } else if (pw.life <= 0) {
+        pw.sprite.destroy();
+        this.activePowerups.splice(i, 1);
+      }
+    }
+
     // 1) Generar zombies escalonados (oleada más larga y emocionante)
     if (this.zombieWave.spawnedCount < this.zombieWave.totalToSpawn) {
       this.zombieWave.spawnTimer -= dt;
@@ -3355,7 +4057,7 @@ export class FarmScene extends Phaser.Scene {
       }
     }
 
-    // 2) Mover zombies hacia la puerta de la cabaña
+    // 2) Mover zombies hacia la puerta de la cabaña (trampa de miel los frena)
     for (let i = 0; i < this.activeZombies.length; i += 1) {
       const z = this.activeZombies[i];
       if (z.defeated) continue;
@@ -3369,11 +4071,15 @@ export class FarmScene extends Phaser.Scene {
         return;
       }
 
-      const step = ZOMBIE_SPEED * dt;
+      const inHoney =
+        this.state.honeyTrapActive &&
+        Phaser.Math.Distance.Between(z.x, z.y, HONEY_TRAP_POS.x, HONEY_TRAP_POS.y) <= 58;
+      const speedMult = inHoney ? 0.36 : 1;
+      const step = (z.speed || ZOMBIE_SPEED) * speedMult * dt;
       z.x += (dx / dist) * step;
       z.y += (dy / dist) * step;
       z.animTimer += dt;
-      if (z.animTimer >= 0.24) {
+      if (z.variant === 'normal' && z.animTimer >= 0.24) {
         z.animTimer = 0;
         z.frame = z.frame === 0 ? 1 : 0;
         z.sprite.setTexture(`zombie-pajama-${z.frame}`);
@@ -3382,7 +4088,8 @@ export class FarmScene extends Phaser.Scene {
       z.sprite.setFlipX(dx < -2);
     }
 
-    // 3) Lanzadores de sandías disparan automáticamente
+    // 3) Lanzadores de sandías disparan automáticamente (más rápido con Sandía Dorada)
+    const fireInterval = this.rapidFireTimer > 0 ? LAUNCHER_FIRE_INTERVAL * 0.45 : LAUNCHER_FIRE_INTERVAL;
     this.launcherPadViews.forEach((pad, idx) => {
       const zoneOk = pad.zone === 'base' || this.state.unlockedZones[pad.zone];
       if (!zoneOk || !this.state.zombieNight.launchers[idx]) return;
@@ -3402,7 +4109,7 @@ export class FarmScene extends Phaser.Scene {
       });
 
       if (bestZ) {
-        pad.fireCooldown = LAUNCHER_FIRE_INTERVAL;
+        pad.fireCooldown = fireInterval;
         this.fireLauncher(pad, bestZ);
       }
     });
@@ -3420,22 +4127,45 @@ export class FarmScene extends Phaser.Scene {
     const validSpawns = ZOMBIE_SPAWNS.filter(
       (s) => s.zone === 'base' || this.state.unlockedZones[s.zone]
     );
-    const spot = validSpawns[this.zombieWave.spawnedCount % validSpawns.length] || ZOMBIE_SPAWNS[0];
-    const sprite = this.add
-      .image(spot.x, spot.y, 'zombie-pajama-0')
-      .setDepth(spot.y + 20);
+    const idx = this.zombieWave.spawnedCount;
+    const spot = validSpawns[idx % validSpawns.length] || ZOMBIE_SPAWNS[0];
+    const isBossDay = this.state.day % 9 === 0;
+    let variant = 'normal';
+    let tex = 'zombie-pajama-0';
+    let hp = ZOMBIE_MAX_HP + Math.min(2, Math.floor(this.state.day / 6));
+    let speed = ZOMBIE_SPEED;
+
+    if (isBossDay && idx === this.zombieWave.totalToSpawn - 1) {
+      variant = 'king';
+      tex = 'zombie-king';
+      hp = ZOMBIE_MAX_HP * 2 + 4;
+      speed = ZOMBIE_SPEED * 0.72;
+    } else if (idx % 4 === 2) {
+      variant = 'fast';
+      tex = 'zombie-fast';
+      hp = Math.max(2, ZOMBIE_MAX_HP - 1);
+      speed = ZOMBIE_SPEED * 1.38;
+    } else if (idx % 5 === 4) {
+      variant = 'big';
+      tex = 'zombie-big';
+      hp = ZOMBIE_MAX_HP + 3;
+      speed = ZOMBIE_SPEED * 0.78;
+    }
+
+    const sprite = this.add.image(spot.x, spot.y, tex).setDepth(spot.y + 20);
     this.outdoorGroup.add(sprite);
-    const hp = ZOMBIE_MAX_HP + Math.min(2, Math.floor(this.state.day / 6));
     this.activeZombies.push({
       x: spot.x,
       y: spot.y,
       hp,
+      speed,
+      variant,
       defeated: false,
       animTimer: 0,
       frame: 0,
       sprite,
     });
-    if (this.zombieWave.spawnedCount % 2 === 0) {
+    if (idx % 2 === 0 || variant === 'king') {
       soundManager.playZombieYawn();
     }
   }
@@ -3450,41 +4180,50 @@ export class FarmScene extends Phaser.Scene {
       yoyo: true,
     });
 
-    const startX = pad.x + 8;
-    const startY = pad.y - 26;
-    const endX = targetZombie.x;
-    const endY = targetZombie.y - 12;
+    const shots = this.state.ownedItems.includes('double-catapult') ? 2 : 1;
+    for (let sIdx = 0; sIdx < shots; sIdx += 1) {
+      const delay = sIdx * 110;
+      const launchShot = () => {
+        if (!pad.sprite || !pad.sprite.scene) return;
+        const startX = pad.x + 8;
+        const startY = pad.y - 26;
+        const endX = targetZombie.x + (sIdx === 1 ? 14 : 0);
+        const endY = targetZombie.y - 12;
 
-    const proj = this.add
-      .image(startX, startY, 'watermelon-proj')
-      .setDepth(1920)
-      .setScale(1.1);
-    this.activeProjectiles.push(proj);
+        const proj = this.add
+          .image(startX, startY, 'watermelon-proj')
+          .setDepth(1920)
+          .setScale(1.1);
+        this.activeProjectiles.push(proj);
 
-    this.tweens.addCounter({
-      from: 0,
-      to: 1,
-      duration: 420,
-      ease: 'Linear',
-      onUpdate: (tween) => {
-        if (!proj.scene) return;
-        const t = tween.getValue();
-        const arcHeight = Math.sin(t * Math.PI) * 62;
-        proj.x = Phaser.Math.Linear(startX, endX, t);
-        proj.y = Phaser.Math.Linear(startY, endY, t) - arcHeight;
-        proj.angle += 10;
-        const s = 1.05 + Math.sin(t * Math.PI) * 0.3;
-        proj.setScale(s);
-      },
-      onComplete: () => {
-        const idx = this.activeProjectiles.indexOf(proj);
-        if (idx >= 0) this.activeProjectiles.splice(idx, 1);
-        proj.destroy();
-        if (!targetZombie.defeated && this.state.zombieNight.status === 'wave') {
-          this.hitZombie(targetZombie, 1);
-        }
-      },
-    });
+        this.tweens.addCounter({
+          from: 0,
+          to: 1,
+          duration: 420,
+          ease: 'Linear',
+          onUpdate: (tween) => {
+            if (!proj.scene) return;
+            const t = tween.getValue();
+            const arcHeight = Math.sin(t * Math.PI) * 62;
+            proj.x = Phaser.Math.Linear(startX, endX, t);
+            proj.y = Phaser.Math.Linear(startY, endY, t) - arcHeight;
+            proj.angle += 10;
+            const sc = 1.05 + Math.sin(t * Math.PI) * 0.3;
+            proj.setScale(sc);
+          },
+          onComplete: () => {
+            const pIdx = this.activeProjectiles.indexOf(proj);
+            if (pIdx >= 0) this.activeProjectiles.splice(pIdx, 1);
+            proj.destroy();
+            if (!targetZombie.defeated && this.state.zombieNight.status === 'wave') {
+              this.hitZombie(targetZombie, 1);
+            }
+          },
+        });
+      };
+      if (delay > 0) this.time.delayedCall(delay, launchShot);
+      else launchShot();
+    }
   }
 
   hitZombie(z, dmg) {
@@ -3517,9 +4256,17 @@ export class FarmScene extends Phaser.Scene {
     z.defeated = true;
     this.zombieWave.defeatedCount += 1;
     z.sprite.clearTint();
-    z.sprite.setTexture('zombie-pajama-laugh');
-    soundManager.playZombieLaugh();
-    this.spawnHearts(z.x, z.y - 24, 3);
+    if (z.variant === 'normal') {
+      z.sprite.setTexture('zombie-pajama-laugh');
+    }
+    if (z.variant === 'king') {
+      this.state.stars += 2;
+      soundManager.playCelebration();
+      this.game.events.emit('show-star-celebration');
+    } else {
+      soundManager.playZombieLaugh();
+    }
+    this.spawnHearts(z.x, z.y - 24, z.variant === 'king' ? 6 : 3);
 
     this.tweens.add({
       targets: z.sprite,
@@ -3596,6 +4343,10 @@ export class FarmScene extends Phaser.Scene {
       if (p && p.scene) p.destroy();
     });
     this.activeProjectiles = [];
+    this.activePowerups.forEach((pw) => {
+      if (pw.sprite && pw.sprite.scene) pw.sprite.destroy();
+    });
+    this.activePowerups = [];
   }
 
   spawnWaterDroplets(x, y) {
@@ -3663,16 +4414,21 @@ export class FarmScene extends Phaser.Scene {
   emitHudUpdate() {
     const { wateredCount, storedCount, animalsCount } = this.getMissionCounts();
     const zRemaining = Math.max(0, this.zombieWave.totalToSpawn - this.zombieWave.defeatedCount);
+    const maxWater = this.state.ownedItems.includes('golden-can')
+      ? MAX_WATER_CHARGES + 2
+      : MAX_WATER_CHARGES;
     this.game.events.emit('hud-update', {
       day: this.state.day,
       stars: this.state.stars,
       watered: wateredCount,
       waterCharges: this.state.waterCharges,
+      maxWaterCharges: maxWater,
       stored: storedCount,
       animals: animalsCount,
       bedEnabled: this.state.bedEnabled,
       carrying: this.state.carryingItemType,
       inHouse: this.state.inHouse,
+      weather: this.state.weather,
       bunnyStatus: this.state.bunny.status,
       bunnyHungry: this.state.bunny.hunger <= BUNNY_HUNGRY_THRESHOLD,
       zombieStatus: this.state.zombieNight.status,
@@ -3680,6 +4436,9 @@ export class FarmScene extends Phaser.Scene {
       zombieRemaining: zRemaining,
       crateStock: this.state.zombieNight.crateStock,
       zombieLostStars: this.lastZombieLostStars,
+      speedBuff: this.speedBuffTimer > 0,
+      rapidFire: this.rapidFireTimer > 0,
+      albumCount: this.state.album.length,
     });
   }
 

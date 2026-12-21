@@ -303,10 +303,12 @@ export const ROOM_W = 760;
 export const ROOM_H = 500;
 export const ROOM_SPAWN = { x: 380, y: 375 };
 export const ROOM_BED_POS = { x: 200, y: 225 };
+export const ROOM_PET_BED_POS = { x: 200, y: 315 };
 export const ROOM_LAMP_POS = { x: 295, y: 185 };
 export const ROOM_WINDOW_POS = { x: 430, y: 108 };
 export const ROOM_SHELF_POS = { x: 575, y: 122 };
-export const ROOM_PET_CUSHION_POS = { x: 560, y: 235 };
+export const ROOM_RADIO_POS = { x: 585, y: 175 };
+export const ROOM_PET_CUSHION_POS = { x: 560, y: 245 };
 export const ROOM_EXIT_POS = { x: 380, y: 428 };
 
 export const ROOM_BOUNDS = {
@@ -319,4 +321,76 @@ export const ROOM_BOUNDS = {
 export const ROOM_OBSTACLES = [
   { x: 158, y: 190, w: 84, h: 66 }, // Cama interior
   { x: 273, y: 164, w: 44, h: 42 }, // Velador con lámpara
+  { x: 561, y: 154, w: 48, h: 36 }, // Tocadiscos
 ];
+
+// === Nuevas actividades: Tiendita, Cocina, Eventos, Trampa y Álbum ===
+export const SHOP_POS = { x: 1080, y: 152 };
+export const COOKING_POT_POS = { x: 172, y: 365 };
+export const HONEY_TRAP_POS = { x: 356, y: 278 };
+
+export const RAIN_PUDDLES = [
+  { id: 0, x: 590, y: 298 },
+  { id: 1, x: 945, y: 356 },
+  { id: 2, x: 640, y: 662 },
+];
+
+export const TREASURE_SPOTS = [
+  { x: 1190, y: 465, zone: 'base' },
+  { x: 475, y: 690, zone: 'base' },
+  { x: 855, y: 150, zone: 'base' },
+  { x: 1480, y: 175, zone: 'pond' },
+  { x: 1945, y: 695, zone: 'watermelon' },
+  { x: 470, y: 985, zone: 'forest' },
+];
+
+export const SHOP_ITEMS = [
+  { id: 'crown', category: 'hat', cost: 2, icon: 'hat-crown' },
+  { id: 'knight', category: 'hat', cost: 3, icon: 'hat-knight' },
+  { id: 'chef', category: 'hat', cost: 2, icon: 'hat-chef' },
+  { id: 'golden-can', category: 'upgrade', cost: 3, icon: 'icon-golden-can' },
+  { id: 'shiny-sword', category: 'upgrade', cost: 4, icon: 'icon-shiny-sword' },
+  { id: 'double-catapult', category: 'upgrade', cost: 5, icon: 'icon-double-launcher' },
+  { id: 'cozy-rug', category: 'decor', cost: 2, icon: 'decor-rug-star' },
+  { id: 'star-frame', category: 'decor', cost: 2, icon: 'decor-star-frame' },
+  { id: 'warm-lamp', category: 'decor', cost: 3, icon: 'decor-warm-lamp' },
+];
+
+export const COOKING_INGREDIENTS = ['apple', 'watermelon', 'mushroom', 'fish'];
+
+export const RECIPES = [
+  { id: 'recipe-juice', pair: ['apple', 'apple'], icon: 'recipe-juice', effect: 'speed' },
+  { id: 'recipe-smoothie', pair: ['apple', 'watermelon'], icon: 'recipe-smoothie', effect: 'pana' },
+  { id: 'recipe-tart', pair: ['apple', 'mushroom'], icon: 'recipe-tart', effect: 'hearts' },
+  { id: 'recipe-feast', pair: ['apple', 'fish'], icon: 'recipe-feast', effect: 'pana_speed' },
+  { id: 'recipe-stew', pair: ['mushroom', 'fish'], icon: 'recipe-stew', effect: 'speed' },
+  { id: 'recipe-soup', pair: ['watermelon', 'mushroom'], icon: 'recipe-soup', effect: 'pana_speed' },
+];
+
+export function findRecipe(a, b) {
+  const key = [a, b].sort().join('+');
+  const exact = RECIPES.find((r) => [...r.pair].sort().join('+') === key);
+  if (exact) return exact;
+  return { id: 'recipe-smoothie', pair: [a, b], icon: 'recipe-smoothie', effect: 'pana' };
+}
+
+export const ALBUM_ITEMS = [
+  { id: 'fish', icon: 'item-fish' },
+  { id: 'frog', icon: 'frog-happy' },
+  { id: 'gold-butterfly', icon: 'butterfly-gold' },
+  { id: 'treasure', icon: 'treasure-chest-open' },
+  { id: 'recipe-juice', icon: 'recipe-juice' },
+  { id: 'recipe-smoothie', icon: 'recipe-smoothie' },
+  { id: 'recipe-tart', icon: 'recipe-tart' },
+  { id: 'recipe-feast', icon: 'recipe-feast' },
+  { id: 'recipe-stew', icon: 'recipe-stew' },
+  { id: 'recipe-soup', icon: 'recipe-soup' },
+  { id: 'hat-crown', icon: 'hat-crown' },
+  { id: 'hat-knight', icon: 'hat-knight' },
+  { id: 'hat-chef', icon: 'hat-chef' },
+];
+
+// Añadir obstáculos para tienda y olla mágica
+SOLID_OBSTACLES.push({ x: 1030, y: 126, w: 100, h: 52 });
+SOLID_OBSTACLES.push({ x: 146, y: 344, w: 52, h: 42 });
+
