@@ -309,11 +309,17 @@ export class FarmScene extends Phaser.Scene {
   }
 
   createOutdoorWorld() {
-    // 1) Pasto y caminos de tierra
-    const grass = this.add.tileSprite(WORLD_W / 2, WORLD_H / 2, WORLD_W, WORLD_H, 'grass-tile').setDepth(0);
+    // 1) Pasto y caminos de tierra (margen extra para evitar franjas en TV y pantallas anchas)
+    const grass = this.add
+      .tileSprite(WORLD_W / 2, WORLD_H / 2, WORLD_W + 260, WORLD_H + 260, 'grass-tile')
+      .setDepth(0);
     this.outdoorGroup.add(grass);
 
     const paths = this.add.graphics().setDepth(2);
+    // Suelo cálido del bosque (dibujado ANTES de los caminos para no tapar la tierra)
+    paths.fillStyle(0x6fb550, 0.72);
+    paths.fillRoundedRect(80, 845, 1210, 265, 36);
+
     paths.fillStyle(0xba9058, 1);
     paths.fillRoundedRect(175, 224, 240, 250, 34);
     paths.fillRoundedRect(240, 310, 580, 96, 34);
@@ -329,16 +335,14 @@ export class FarmScene extends Phaser.Scene {
     // Caminos hacia los portones de zonas nuevas
     paths.fillStyle(0xba9058, 1);
     paths.fillRoundedRect(1110, 260, 480, 64, 24); // hacia Estanque
-    paths.fillRoundedRect(1110, 678, 520, 64, 24); // hacia Sandías
+    paths.fillRoundedRect(1110, 678, 790, 64, 24); // hacia Sandías (conectado a los parches)
+    paths.fillRoundedRect(1690, 690, 64, 220, 24); // bajada al parche central de sandías
     paths.fillRoundedRect(646, 510, 68, 420, 24);  // hacia Bosque
     paths.fillStyle(0xe5c089, 1);
     paths.fillRoundedRect(1114, 266, 472, 52, 20);
-    paths.fillRoundedRect(1114, 684, 512, 52, 20);
+    paths.fillRoundedRect(1114, 684, 782, 52, 20);
+    paths.fillRoundedRect(1696, 694, 52, 210, 20);
     paths.fillRoundedRect(652, 514, 56, 412, 20);
-
-    // Suelo cálido del bosque (suroeste/sur)
-    paths.fillStyle(0x6fb550, 0.72);
-    paths.fillRoundedRect(80, 845, 1210, 265, 36);
 
     // Pasto interior en el huerto de 4 parcelas
     paths.fillStyle(0x88cf65, 1);
@@ -532,12 +536,12 @@ export class FarmScene extends Phaser.Scene {
         .image(CABIN_POS.x, CABIN_POS.y - 4, 'cabin-garland-summer')
         .setDepth(CABIN_POS.y + 52);
       const umbrella = this.add
-        .image(395, 174, 'summer-umbrella')
-        .setDepth(198);
+        .image(392, 232, 'summer-umbrella')
+        .setDepth(248);
       const pool = this.add
         .image(115, 258, 'summer-pool')
         .setDepth(266);
-      const sun1 = this.add.image(465, 206, 'sunflower-decor').setDepth(212);
+      const sun1 = this.add.image(472, 224, 'sunflower-decor').setDepth(230);
       const sun2 = this.add.image(615, 534, 'sunflower-decor').setDepth(540);
       this.outdoorGroup.add([bunting, umbrella, pool, sun1, sun2]);
     }
@@ -1070,7 +1074,7 @@ export class FarmScene extends Phaser.Scene {
 
     const initialHatTex = this.getActiveHatTexture();
     this.playerHat = this.add
-      .image(startX, startY - 24, initialHatTex || 'hat-crown')
+      .image(startX, startY - 29, initialHatTex || 'hat-crown')
       .setDepth(startY + 28)
       .setVisible(Boolean(initialHatTex));
   }
@@ -1260,7 +1264,7 @@ export class FarmScene extends Phaser.Scene {
     this.player.setDepth(this.player.y + 24);
     this.carriedSprite.setPosition(this.player.x, this.player.y - 52).setDepth(this.player.y + 36);
     if (this.playerHat) {
-      this.playerHat.setPosition(this.player.x, this.player.y - 23).setDepth(this.player.y + 26);
+      this.playerHat.setPosition(this.player.x, this.player.y - 29).setDepth(this.player.y + 26);
     }
     if (this.bunnyHat) {
       this.bunnyHat.setPosition(this.bunnySprite.x, this.bunnySprite.y - 22).setDepth(this.bunnySprite.y + 20);
@@ -1875,7 +1879,7 @@ export class FarmScene extends Phaser.Scene {
     }
     if (this.playerHat) {
       this.playerHat
-        .setPosition(this.player.x, this.player.y - 23 + carryBob)
+        .setPosition(this.player.x, this.player.y - 29 + carryBob)
         .setFlipX(this.facing === 'side' && this.player.flipX)
         .setDepth(this.player.y + 26);
     }
@@ -3749,7 +3753,7 @@ export class FarmScene extends Phaser.Scene {
           this.player.setVisible(true);
           if (this.playerHat) {
             this.playerHat
-              .setPosition(this.player.x, this.player.y - 23)
+              .setPosition(this.player.x, this.player.y - 29)
               .setDepth(this.player.y + 26)
               .setVisible(true);
           }

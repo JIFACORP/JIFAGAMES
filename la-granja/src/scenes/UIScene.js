@@ -189,10 +189,12 @@ export class UIScene extends Phaser.Scene {
     this.centerBg.fillRoundedRect(-182, -28, 364, 56, 28);
     this.centerBg.strokeRoundedRect(-182, -28, 364, 56, 28);
 
-    // Misión Regadera (0/4) + 2 gotitas de carga
+    // Misión Regadera (0/4) + gotitas de carga (2 normal / 4 regadera dorada)
     this.canIcon = this.add.image(-146, -4, 'icon-can').setScale(0.56);
-    this.drop1 = this.add.image(-152, 17, 'drop-full').setScale(0.65);
-    this.drop2 = this.add.image(-138, 17, 'drop-full').setScale(0.65);
+    this.drop1 = this.add.image(-152, 17, 'drop-full').setScale(0.62);
+    this.drop2 = this.add.image(-138, 17, 'drop-full').setScale(0.62);
+    this.drop3 = this.add.image(-124, 17, 'drop-full').setScale(0.62).setVisible(false);
+    this.drop4 = this.add.image(-110, 17, 'drop-full').setScale(0.62).setVisible(false);
     this.waterCountText = this.add
       .text(-102, 0, '0/4', {
         fontFamily: '"Trebuchet MS", "Nunito", sans-serif',
@@ -232,6 +234,8 @@ export class UIScene extends Phaser.Scene {
       this.canIcon,
       this.drop1,
       this.drop2,
+      this.drop3,
+      this.drop4,
       this.waterCountText,
       this.waterCheck,
       this.chestIcon,
@@ -652,8 +656,17 @@ export class UIScene extends Phaser.Scene {
     this.storeCountText.setText(`${this.hudState.stored}/3`);
     this.animalCountText.setText(`${this.hudState.animals}/2`);
 
+    const maxWater = Number(this.hudState.maxWaterCharges) || 2;
     this.drop1.setTexture(this.hudState.waterCharges >= 1 ? 'drop-full' : 'drop-empty');
     this.drop2.setTexture(this.hudState.waterCharges >= 2 ? 'drop-full' : 'drop-empty');
+    if (this.drop3) {
+      this.drop3.setVisible(maxWater >= 3);
+      this.drop3.setTexture(this.hudState.waterCharges >= 3 ? 'drop-full' : 'drop-empty');
+    }
+    if (this.drop4) {
+      this.drop4.setVisible(maxWater >= 4);
+      this.drop4.setTexture(this.hudState.waterCharges >= 4 ? 'drop-full' : 'drop-empty');
+    }
 
     this.waterCheck.setVisible(this.hudState.watered >= 4);
     this.storeCheck.setVisible(this.hudState.stored >= 3);
