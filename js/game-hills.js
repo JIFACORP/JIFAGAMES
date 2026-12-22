@@ -96,6 +96,7 @@ class HillsGame {
         this.won = false;
         this.winTimer = 0;
         this.cameraX = 0;
+        this.cameraY = 0;
 
         // Generar estrellas en arcos sobre colinas, obstáculos y huecos
         this.stars = [];
@@ -115,7 +116,9 @@ class HillsGame {
 
     getBaseHeight() {
         const ch = this.canvas ? this.getH() : 0;
-        return ch ? Math.max(340, ch - 200) : 400;
+        if (!ch) return 340;
+        // Mantener la pista siempre por encima de los botones táctiles en móvil, tablet y TV
+        return Math.round(ch * 0.56);
     }
 
     isOverGap(x) {
@@ -141,13 +144,16 @@ class HillsGame {
         const baseH = this.getBaseHeight();
         if (x < 220) return baseH; // Zona plana de inicio
 
+        const ch = this.canvas ? this.getH() : 0;
+        const waveScale = ch && ch < 450 ? 0.65 : 1;
+
         let wave = 0;
         if (this.level === 1) {
-            wave = Math.sin(x * 0.0042) * 75 + Math.sin(x * 0.012) * 32;
+            wave = (Math.sin(x * 0.0042) * 75 + Math.sin(x * 0.012) * 32) * waveScale;
         } else if (this.level === 2) {
-            wave = Math.sin(x * 0.0052) * 95 + Math.cos(x * 0.015) * 44;
+            wave = (Math.sin(x * 0.0052) * 95 + Math.cos(x * 0.015) * 44) * waveScale;
         } else {
-            wave = Math.sin(x * 0.0045) * 110 + Math.sin(x * 0.011) * 52;
+            wave = (Math.sin(x * 0.0045) * 110 + Math.sin(x * 0.011) * 52) * waveScale;
         }
 
         // Suavizado al salir de la zona plana inicial y al entrar a la meta plana
@@ -167,7 +173,7 @@ class HillsGame {
             this.gaps.forEach((g) => {
                 if (x >= g.start - 150 && x <= g.start) {
                     const t = (x - (g.start - 150)) / 150;
-                    h -= Math.sin(t * Math.PI * 0.5) * 38;
+                    h -= Math.sin(t * Math.PI * 0.5) * 38 * waveScale;
                 }
             });
         }
@@ -460,9 +466,16 @@ class HillsGame {
             if (this.popups[i].life <= 0) this.popups.splice(i, 1);
         }
 
-        // Suave seguimiento de cámara
+        // Suave seguimiento de cámara (horizontal + vertical para no perder la moto abajo)
+        const h = this.getH() || 540;
         const targetCamX = b.x - this.getW() * 0.35;
         this.cameraX += (targetCamX - this.cameraX) * 0.1;
+
+        const targetCamY = b.y - h * 0.56;
+        const minCamY = -180;
+        const maxCamY = this.getBaseHeight() + 140 - h * 0.62;
+        const clampedCamY = Math.max(minCamY, Math.min(maxCamY, targetCamY));
+        this.cameraY = (this.cameraY || 0) + (clampedCamY - (this.cameraY || 0)) * 0.12;
     }
 
     triggerCrash(msg = '💥 ¡CAÍDA!') {
@@ -505,8 +518,10 @@ class HillsGame {
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, w, h);
 
-        // Sol sonriente
-        this.drawSmilingSun(ctx, w - 120, 90);
+        // Sol sonriente (despejado de la píldora NIVEL)
+        const sunX = w < 780 ? Math.max(w * 0.72, w - 210) : w - 265;
+        const sunY = h < 450 ? 112 : 128;
+        this.drawSmilingSun(ctx, sunX, sunY);
 
         // Nubes esponjosas (parallax)
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -517,15 +532,17 @@ class HillsGame {
             this.drawCloud(ctx, cx, cloud.y, cloud.size);
         });
 
+        const camY = this.cameraY || 0;
+
         // 2. Colinas de fondo (segundo plano con parallax)
         ctx.save();
-        ctx.translate(-this.cameraX * 0.4, 0);
+        ctx.translate(-this.cameraX * 0.4, -camY * 0.25);
         this.drawBackgroundHills(ctx, w, h);
         ctx.restore();
 
         // 3. Terreno principal en primer plano
         ctx.save();
-        ctx.translate(-this.cameraX, 0);
+        ctx.translate(-this.cameraX, -camY);
 
         this.drawGround(ctx, w, h);
 
@@ -554,11 +571,14 @@ class HillsGame {
             ctx.fill();
         });
 
-        // Moto y Piloto (parpadea brevemente al reaparecer)
+        // Moto y Piloto (parpadea suavemente sin desaparecer al reaparecer)
         const b = this.bike;
-        if (b.invulnTimer <= 0 || Math.floor(b.invulnTimer / 5) % 2 === 0) {
-            drawSideMotorcycle(ctx, b.x, b.y, b.angle, b.wheelAngle, 0, this.keys.gas);
+        ctx.save();
+        if (b.invulnTimer > 0 && Math.floor(b.invulnTimer / 5) % 2 !== 0) {
+            ctx.globalAlpha = 0.45;
         }
+        drawSideMotorcycle(ctx, b.x, b.y, b.angle, b.wheelAngle, 0, this.keys.gas);
+        ctx.restore();
 
         // Popups de acrobacias / choques
         if (this.popups) {
@@ -656,21 +676,25 @@ class HillsGame {
     }
 
     drawBackgroundHills(ctx, w, h) {
+        const baseH = this.getBaseHeight();
+        const bottomY = Math.max(h + 260, baseH + h + 260);
         ctx.fillStyle = this.level === 1 ? '#A8E6CF' : (this.level === 2 ? '#FFD3B6' : '#D0E6FF');
         ctx.beginPath();
-        ctx.moveTo(-200, h);
-        for (let x = -200; x < this.levelLength + 800; x += 100) {
-            const y = 350 + Math.sin(x * 0.002) * 60;
+        ctx.moveTo(-400, bottomY);
+        for (let x = -400; x < this.levelLength + 1000; x += 100) {
+            const y = baseH - 22 + Math.sin(x * 0.002) * 52;
             ctx.lineTo(x, y);
         }
-        ctx.lineTo(this.levelLength + 800, h);
+        ctx.lineTo(this.levelLength + 1000, bottomY);
         ctx.closePath();
         ctx.fill();
     }
 
     drawGround(ctx, w, h) {
-        const startX = Math.max(0, this.cameraX - 50);
+        const camY = this.cameraY || 0;
+        const startX = this.cameraX - 100;
         const endX = this.cameraX + w + 100;
+        const bottomY = Math.max(h + 260, camY + h + 380);
         const step = 15;
         const dirtCol = this.level === 1 ? '#8B5A2B' : (this.level === 2 ? '#C68B59' : '#C7D9EC');
         const topCol = this.level === 1 ? '#4CD964' : (this.level === 2 ? '#FFAA33' : '#FFFFFF');
@@ -691,11 +715,11 @@ class HillsGame {
         }
 
         // Fondo de agua/precipicio dentro de cada hueco visible
-        const waterY = this.getBaseHeight() + 70;
+        const waterY = this.getBaseHeight() + (h < 450 ? 54 : 70);
         (this.gaps || []).forEach((g) => {
             if (g.end >= startX && g.start <= endX) {
                 ctx.fillStyle = this.level === 2 ? '#5D4037' : '#0288D1';
-                ctx.fillRect(g.start - 12, waterY, (g.end - g.start) + 24, h + 200);
+                ctx.fillRect(g.start - 12, waterY, (g.end - g.start) + 24, bottomY - waterY);
                 ctx.fillStyle = this.level === 2 ? '#8D6E63' : '#4FC3F7';
                 ctx.fillRect(g.start - 12, waterY, (g.end - g.start) + 24, 10);
 
@@ -716,12 +740,12 @@ class HillsGame {
         spans.forEach(([sx, ex]) => {
             ctx.fillStyle = dirtCol;
             ctx.beginPath();
-            ctx.moveTo(sx, h + 200);
+            ctx.moveTo(sx, bottomY);
             for (let x = sx; x <= ex; x += step) {
                 ctx.lineTo(x, this.getGroundHeight(x));
             }
             ctx.lineTo(ex, this.getGroundHeight(ex));
-            ctx.lineTo(ex, h + 200);
+            ctx.lineTo(ex, bottomY);
             ctx.closePath();
             ctx.fill();
 
@@ -776,8 +800,8 @@ class HillsGame {
     }
 
     drawScenery(ctx) {
-        const startX = Math.max(0, this.cameraX - 100);
-        const endX = this.cameraX + this.getW() + 100;
+        const startX = this.cameraX - 160;
+        const endX = this.cameraX + this.getW() + 120;
 
         for (let x = Math.floor(startX / 160) * 160; x <= endX; x += 160) {
             if (this.isOverGap(x) || this.isOverGap(x + 60)) continue;
@@ -938,33 +962,36 @@ class HillsGame {
     }
 
     drawHUD(ctx, w) {
+        const h = this.getH() || 540;
         const isMobile = w < 640;
+        const isShort = h < 460;
+        const compact = isMobile || isShort;
 
         // Barra de progreso de la pista
         const barW = isMobile ? Math.max(180, w - 56) : Math.min(280, w - 340);
         const barX = (w - barW) / 2;
-        const barY = isMobile ? 64 : 26;
+        const barY = isMobile ? 64 : (isShort ? 18 : 26);
 
         ctx.fillStyle = 'rgba(0,0,0,0.18)';
         ctx.beginPath();
-        ctx.roundRect(barX, barY, barW, 16, 8);
+        ctx.roundRect(barX, barY, barW, 14, 7);
         ctx.fill();
 
         const progress = Math.min(1, Math.max(0, this.bike.x / this.levelLength));
         ctx.fillStyle = '#34C759';
         ctx.beginPath();
-        ctx.roundRect(barX, barY, barW * progress, 16, 8);
+        ctx.roundRect(barX, barY, barW * progress, 14, 7);
         ctx.fill();
 
         // Mini motito en la barra de progreso
-        ctx.font = '16px sans-serif';
-        ctx.fillText('🛵', barX + barW * progress, barY + 12);
-        ctx.fillText('🏁', barX + barW + 12, barY + 12);
+        ctx.font = '15px sans-serif';
+        ctx.fillText('🛵', barX + barW * progress, barY + 11);
+        ctx.fillText('🏁', barX + barW + 12, barY + 11);
 
         // Contador de Estrellas (debajo de botón Menú para nunca taparse)
-        const pillY = isMobile ? 92 : 66;
-        const starW = isMobile ? 104 : 145;
-        const pillH = isMobile ? 40 : 48;
+        const pillY = isMobile ? 92 : (isShort ? 50 : 66);
+        const starW = compact ? 104 : 145;
+        const pillH = compact ? 36 : 48;
 
         ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.strokeStyle = '#FFCC00';
@@ -975,15 +1002,15 @@ class HillsGame {
         ctx.stroke();
 
         // Estrella dorada grande en el HUD
-        this.drawStar(ctx, isMobile ? 33 : 38, pillY + pillH / 2, 0);
+        this.drawStar(ctx, compact ? 32 : 38, pillY + pillH / 2, 0);
 
         ctx.fillStyle = '#333';
-        ctx.font = isMobile ? '900 17px "Orbitron", sans-serif' : '900 22px "Orbitron", sans-serif';
+        ctx.font = compact ? '900 17px "Orbitron", sans-serif' : '900 22px "Orbitron", sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`×${this.starsCollected}`, isMobile ? 54 : 66, pillY + pillH / 2 + 6);
+        ctx.fillText(`×${this.starsCollected}`, compact ? 54 : 66, pillY + pillH / 2 + 6);
 
         // Vidas / Corazones en el centro
-        const heartsW = isMobile ? 96 : 124;
+        const heartsW = compact ? 96 : 124;
         const heartsX = (w - heartsW) / 2;
         ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.strokeStyle = '#FF3B30';
@@ -993,7 +1020,7 @@ class HillsGame {
         ctx.fill();
         ctx.stroke();
 
-        ctx.font = isMobile ? '16px sans-serif' : '21px sans-serif';
+        ctx.font = compact ? '16px sans-serif' : '21px sans-serif';
         ctx.textAlign = 'center';
         let heartsStr = '';
         for (let i = 0; i < this.maxLives; i++) {
@@ -1002,7 +1029,7 @@ class HillsGame {
         ctx.fillText(heartsStr, w / 2, pillY + pillH / 2 + 6);
 
         // Nivel Actual
-        const lvlW = isMobile ? 104 : 150;
+        const lvlW = compact ? 108 : 150;
         ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.strokeStyle = '#007AFF';
         ctx.lineWidth = 3;
@@ -1012,7 +1039,7 @@ class HillsGame {
         ctx.stroke();
 
         ctx.fillStyle = '#007AFF';
-        ctx.font = isMobile ? 'italic 900 13.5px "Exo 2", sans-serif' : 'italic 900 18px "Exo 2", sans-serif';
+        ctx.font = compact ? 'italic 900 13.5px "Exo 2", sans-serif' : 'italic 900 18px "Exo 2", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(`NIVEL ${this.level}/${this.maxLevel}`, w - lvlW / 2 - 12, pillY + pillH / 2 + 5);
     }
