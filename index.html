@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,900;1,800;1,900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Titillium+Web:ital,wght@0,600;0,700;0,900;1,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=20261222">
+    <link rel="stylesheet" href="css/style.css?v=20261222b">
 </head>
 <body class="on-menu">
     <div id="app-container">
@@ -158,28 +158,36 @@
 
         <!-- Controles Táctiles en Pantalla para Carrera de F1 (Juego 2) -->
         <div id="controls-lanes" class="touch-controls" style="display: none;">
-            <div class="controls-left">
-                <button id="btn-lane-left" class="big-btn btn-dir" type="button" title="Izquierda">
+            <div class="controls-left lanes-steer-pad" id="lanes-steer-pad">
+                <button id="btn-lane-left" class="big-btn btn-dir" type="button" title="Doblar Izquierda">
                     ⬅️
+                </button>
+                <button id="btn-lane-right" class="big-btn btn-dir" type="button" title="Doblar Derecha">
+                    ➡️
                 </button>
             </div>
             <div class="controls-right lanes-right">
+                <button id="btn-lane-brake" class="big-btn btn-brake btn-f1-brake" type="button" title="Frenar">
+                    🛑
+                    <span>Frenar</span>
+                </button>
                 <button id="btn-lane-nitro" class="big-btn btn-nitro" type="button" title="Nitro Top Gear">
                     ⚡
                     <span>NITRO <b id="nitro-count">3</b></span>
                 </button>
-                <button id="btn-lane-right" class="big-btn btn-dir" type="button" title="Derecha">
-                    ➡️
+                <button id="btn-lane-gas" class="big-btn btn-gas btn-f1-gas" type="button" title="Acelerar">
+                    🟢
+                    <span>Acelerar</span>
                 </button>
             </div>
         </div>
     </div>
 
     <!-- Scripts del Juego -->
-    <script src="js/audio.js?v=20261214"></script>
-    <script src="js/characters.js?v=20261214d"></script>
-    <script src="js/game-hills.js?v=20261222"></script>
-    <script src="js/game-lanes.js?v=20261214d"></script>
-    <script src="js/main.js?v=20261215"></script>
+    <script src="js/audio.js?v=20261222b"></script>
+    <script src="js/characters.js?v=20261222b"></script>
+    <script src="js/game-hills.js?v=20261222b"></script>
+    <script src="js/game-lanes.js?v=20261222b"></script>
+    <script src="js/main.js?v=20261222b"></script>
 </body>
 </html>

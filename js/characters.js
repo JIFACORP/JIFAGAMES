@@ -711,7 +711,7 @@ function drawF1PilotHead(ctx, x, y, helmetColor, rider) {
 // =======================================================
 // 3. AUTO DE FÓRMULA 1 EN PERSPECTIVA 3D (VISTA TRASERA)
 // =======================================================
-function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 1, rider = 'joaquin', tilt = 0, hasTurbo = false, isSkidding = false, teamId = null) {
+function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 1, rider = 'joaquin', tilt = 0, hasTurbo = false, isSkidding = false, teamId = null, isAccelerating = false, isBraking = false) {
     if (scale <= 0.05) return;
     ctx.save();
     ctx.translate(x, y);
@@ -735,18 +735,18 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.ellipse(0, 20, 56, 12, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Humo de derrape si patina en aceite
-    if (isSkidding && Math.random() < 0.6) {
-        ctx.fillStyle = 'rgba(80, 80, 80, 0.7)';
+    // 2. Humo de derrape o frenada fuerte
+    if ((isSkidding || isBraking) && Math.random() < (isSkidding ? 0.65 : 0.35)) {
+        ctx.fillStyle = isBraking ? 'rgba(210, 210, 210, 0.5)' : 'rgba(80, 80, 80, 0.7)';
         ctx.beginPath();
-        ctx.arc(-42 + (Math.random() - 0.5) * 10, 16, 8 + Math.random() * 8, 0, Math.PI * 2);
-        ctx.arc(42 + (Math.random() - 0.5) * 10, 16, 8 + Math.random() * 8, 0, Math.PI * 2);
+        ctx.arc(-42 + (Math.random() - 0.5) * 10, 16, 6 + Math.random() * 7, 0, Math.PI * 2);
+        ctx.arc(42 + (Math.random() - 0.5) * 10, 16, 6 + Math.random() * 7, 0, Math.PI * 2);
         ctx.fill();
     }
 
-    // 3. Fuego / Llamas de Escape Nitro
-    if (hasTurbo || Math.random() < 0.8) {
-        const flameLen = hasTurbo ? 32 + Math.random() * 18 : 12 + Math.random() * 8;
+    // 3. Fuego / Llamas de Escape (solo cuando acelera o usa Nitro, nunca detenido)
+    if (hasTurbo || (isAccelerating && !isBraking && Math.random() < 0.75)) {
+        const flameLen = hasTurbo ? 32 + Math.random() * 18 : 10 + Math.random() * 8;
         const flameColOuter = hasTurbo ? '#00e5ff' : '#FF9500';
         const flameColInner = hasTurbo ? '#ffffff' : '#FFEB3B';
 
@@ -780,7 +780,7 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.stroke();
 
     // 5. Ruedas Delanteras asomándose al girar
-    const steerOffset = tilt * 8;
+    const steerOffset = tilt * 9;
     ctx.fillStyle = '#1A1A1A';
     ctx.beginPath();
     ctx.roundRect(-46 + steerOffset, -14, 14, 28, 4);
@@ -789,20 +789,17 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
 
     // 6. Ruedas Traseras Gigantes (Slicks anchos de F1)
     [-46, 26].forEach(wX => {
-        // Goma negra
         ctx.fillStyle = '#181818';
         ctx.beginPath();
         ctx.roundRect(wX, -4, 20, 36, 6);
         ctx.fill();
 
-        // Banda amarilla de Pirelli F1
         ctx.strokeStyle = '#FFD700';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.roundRect(wX + 3, -1, 14, 30, 4);
         ctx.stroke();
 
-        // Tuerca central
         ctx.fillStyle = '#CCCCCC';
         ctx.beginPath();
         ctx.arc(wX + 10, 14, 3.5, 0, Math.PI * 2);
@@ -815,26 +812,25 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.roundRect(-24, 10, 48, 12, 3);
     ctx.fill();
 
-    // Aletas del difusor
     ctx.fillStyle = '#222222';
     for (let i = -16; i <= 16; i += 8) {
         ctx.fillRect(i - 1, 10, 2, 12);
     }
 
-    // Luz de lluvia roja F1 parpadeante en el centro (sin shadowBlur para fluidez en móviles)
-    const rainLightOn = Math.floor(Date.now() / 150) % 2 === 0;
+    // Luz central FIA + luces de freno intensas al frenar
+    const rainLightOn = isBraking || (Math.floor(Date.now() / 150) % 2 === 0);
     if (rainLightOn) {
-        ctx.fillStyle = 'rgba(255, 23, 68, 0.35)';
+        ctx.fillStyle = isBraking ? 'rgba(255, 23, 68, 0.72)' : 'rgba(255, 23, 68, 0.35)';
         ctx.beginPath();
-        ctx.arc(0, 15, 7, 0, Math.PI * 2);
+        ctx.arc(0, 15, isBraking ? 11 : 7, 0, Math.PI * 2);
         ctx.fill();
     }
-    ctx.fillStyle = rainLightOn ? '#FF1744' : '#550000';
+    ctx.fillStyle = isBraking ? '#FF1744' : (rainLightOn ? '#FF1744' : '#550000');
     ctx.beginPath();
     ctx.roundRect(-4, 12, 8, 6, 2);
     ctx.fill();
 
-    // 8. Chasis / Carrocería Trasera con colores de escudería (sólido + reflejo ligero)
+    // 8. Chasis / Carrocería Trasera con colores de escudería
     ctx.fillStyle = bodyCol;
     ctx.beginPath();
     ctx.moveTo(-24, 12);
@@ -849,11 +845,9 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Brillo central ligero en la carrocería
     ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
     ctx.fillRect(-5, -24, 10, 34);
 
-    // Franja lateral de escudería en los pontones
     ctx.fillStyle = accentCol;
     ctx.fillRect(-20, -4, 5, 14);
     ctx.fillRect(15, -4, 5, 14);
@@ -867,7 +861,7 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.lineTo(-2, -28);
     ctx.fill();
 
-    // Toma de aire superior (Airbox con detalle de escudería)
+    // Toma de aire superior
     ctx.fillStyle = accentCol;
     ctx.beginPath();
     ctx.ellipse(0, -26, 7.5, 5, 0, 0, Math.PI * 2);
@@ -877,7 +871,7 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.ellipse(0, -26, 4.5, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 9. Gran Alerón Trasero de F1 (dibujado primero para no tapar al piloto)
+    // 9. Gran Alerón Trasero de F1
     ctx.fillStyle = '#222222';
     ctx.fillRect(-7, -14, 3, 16);
     ctx.fillRect(4, -14, 3, 16);
@@ -892,12 +886,23 @@ function drawF1CarRearView(ctx, x, y, scale = 1, carColor = '#DC0000', number = 
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // Endplates laterales verticales del alerón
+    // Endplates laterales verticales del alerón + LEDs rojos de freno en los endplates
     ctx.fillStyle = endplateCol;
     ctx.beginPath();
     ctx.roundRect(-49, -24, 6, 18, 2);
     ctx.roundRect(43, -24, 6, 18, 2);
     ctx.fill();
+
+    if (isBraking) {
+        ctx.fillStyle = 'rgba(255, 23, 68, 0.55)';
+        ctx.beginPath();
+        ctx.arc(-46, -14, 9, 0, Math.PI * 2);
+        ctx.arc(46, -14, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FF5252';
+        ctx.fillRect(-48, -21, 4, 13);
+        ctx.fillRect(44, -21, 4, 13);
+    }
 
     // Número de carrera en el centro del alerón
     ctx.fillStyle = '#FFFFFF';

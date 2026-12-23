@@ -42,10 +42,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnJump = document.getElementById('btn-jump');
     const btnHorn = document.getElementById('btn-horn');
 
-    // Botones táctiles de Pista
+    // Botones táctiles de Pista (F1)
+    const lanesSteerPad = document.getElementById('lanes-steer-pad');
     const btnLaneLeft = document.getElementById('btn-lane-left');
     const btnLaneRight = document.getElementById('btn-lane-right');
+    const btnLaneBrake = document.getElementById('btn-lane-brake');
     const btnLaneNitro = document.getElementById('btn-lane-nitro');
+    const btnLaneGas = document.getElementById('btn-lane-gas');
 
     let currentScreen = 'menu'; // 'menu', 'setup', 'hills', 'lanes'
     let pendingRaceGame = null; // 'hills' | 'lanes'
@@ -333,14 +336,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // 6. Controles Táctiles y de Ratón (Juego 1: Colinas)
+    // Exponer estado activo para depuración y verificación limpia
+    window.__JIFA_GAMES__ = {
+        get hills() { return hillsGame; },
+        get lanes() { return lanesGame; },
+        get screen() { return currentScreen; }
+    };
+
+    // 6. Controles Táctiles y de Ratón (Juego 1: Colinas y Juego 2: Gran Premio F1)
     const setupHoldButton = (btn, onStart, onEnd) => {
+        if (!btn) return;
         const start = (e) => {
             e.preventDefault();
+            btn.classList.add('pressed');
             onStart();
         };
         const end = (e) => {
             e.preventDefault();
+            btn.classList.remove('pressed');
             onEnd();
         };
         btn.addEventListener('mousedown', start);
@@ -371,15 +384,55 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.soundController) window.soundController.playHorn();
     });
 
-    // Controles Táctiles (Juego 2: Carrera F1) - Soporte para mantener presionado
-    setupHoldButton(btnLaneLeft,
-        () => { if (lanesGame) lanesGame.moveLeft(); },
-        () => { if (lanesGame) lanesGame.stopSteer(); }
+    // Controles Táctiles F1: Volante deslizable [⬅️ ➡️] + Pedales manuales [🛑 Frenar] [⚡ NITRO] [🟢 Acelerar]
+    const applySteerButtons = (leftActive, rightActive) => {
+        if (btnLaneLeft) btnLaneLeft.classList.toggle('pressed', leftActive);
+        if (btnLaneRight) btnLaneRight.classList.toggle('pressed', rightActive);
+        if (lanesGame) {
+            lanesGame.setSteerLeft(leftActive);
+            lanesGame.setSteerRight(rightActive);
+        }
+    };
+
+    if (lanesSteerPad && btnLaneLeft && btnLaneRight) {
+        const updateTouchSteer = (e) => {
+            e.preventDefault();
+            const padRect = lanesSteerPad.getBoundingClientRect();
+            let leftOn = false;
+            let rightOn = false;
+            for (let i = 0; i < e.touches.length; i++) {
+                const t = e.touches[i];
+                if (t.clientX <= padRect.right + 72 && t.clientY >= padRect.top - 72) {
+                    const midX = (padRect.left + padRect.right) / 2;
+                    if (t.clientX < midX - 4) leftOn = true;
+                    else if (t.clientX > midX + 4) rightOn = true;
+                }
+            }
+            applySteerButtons(leftOn, rightOn);
+        };
+
+        lanesSteerPad.addEventListener('touchstart', updateTouchSteer, { passive: false });
+        lanesSteerPad.addEventListener('touchmove', updateTouchSteer, { passive: false });
+        lanesSteerPad.addEventListener('touchend', updateTouchSteer, { passive: false });
+        lanesSteerPad.addEventListener('touchcancel', () => applySteerButtons(false, false), { passive: false });
+
+        btnLaneLeft.addEventListener('mousedown', (e) => { e.preventDefault(); applySteerButtons(true, false); });
+        btnLaneRight.addEventListener('mousedown', (e) => { e.preventDefault(); applySteerButtons(false, true); });
+        const clearMouseSteer = () => applySteerButtons(false, false);
+        btnLaneLeft.addEventListener('mouseup', clearMouseSteer);
+        btnLaneLeft.addEventListener('mouseleave', clearMouseSteer);
+        btnLaneRight.addEventListener('mouseup', clearMouseSteer);
+        btnLaneRight.addEventListener('mouseleave', clearMouseSteer);
+    }
+
+    setupHoldButton(btnLaneGas,
+        () => { if (lanesGame) lanesGame.setGas(true); },
+        () => { if (lanesGame) lanesGame.setGas(false); }
     );
 
-    setupHoldButton(btnLaneRight,
-        () => { if (lanesGame) lanesGame.moveRight(); },
-        () => { if (lanesGame) lanesGame.stopSteer(); }
+    setupHoldButton(btnLaneBrake,
+        () => { if (lanesGame) lanesGame.setBrake(true); },
+        () => { if (lanesGame) lanesGame.setBrake(false); }
     );
 
     if (btnLaneNitro) {
@@ -391,7 +444,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnLaneNitro.addEventListener('mousedown', fireNitro);
     }
 
-    // 7. Controles de Teclado (Ideal para PC / Laptop)
+    // 7. Controles de Teclado Independientes (PC / Laptop / Control TV)
     window.addEventListener('keydown', (e) => {
         if (currentScreen === 'setup') {
             if (e.code === 'Escape') {
@@ -404,6 +457,12 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        if ((currentScreen === 'hills' || currentScreen === 'lanes') && e.code === 'Escape') {
+            e.preventDefault();
+            showScreen('menu');
+            return;
+        }
+
         if (currentScreen === 'hills' && hillsGame) {
             if (e.code === 'ArrowRight' || e.code === 'KeyD') hillsGame.keys.gas = true;
             if (e.code === 'ArrowLeft' || e.code === 'KeyA') hillsGame.keys.brake = true;
@@ -412,11 +471,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (window.soundController) window.soundController.playHorn();
             }
         } else if (currentScreen === 'lanes' && lanesGame) {
-            if (e.code === 'ArrowLeft' || e.code === 'KeyA') lanesGame.moveLeft();
-            if (e.code === 'ArrowRight' || e.code === 'KeyD') lanesGame.moveRight();
-            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyN') {
+            if (lanesGame.won && (e.code === 'Enter' || e.code === 'Space')) {
                 e.preventDefault();
-                lanesGame.triggerNitroButton();
+                lanesGame.triggerEndAction();
+                return;
+            }
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault();
+                lanesGame.setGas(true);
+                if (btnLaneGas) btnLaneGas.classList.add('pressed');
+            }
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                e.preventDefault();
+                lanesGame.setBrake(true);
+                if (btnLaneBrake) btnLaneBrake.classList.add('pressed');
+            }
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                e.preventDefault();
+                lanesGame.setSteerLeft(true);
+                if (btnLaneLeft) btnLaneLeft.classList.add('pressed');
+            }
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                e.preventDefault();
+                lanesGame.setSteerRight(true);
+                if (btnLaneRight) btnLaneRight.classList.add('pressed');
+            }
+            if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyN' || e.code === 'KeyE') {
+                e.preventDefault();
+                if (!e.repeat) lanesGame.triggerNitroButton();
             }
         }
     });
@@ -426,11 +508,128 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.code === 'ArrowRight' || e.code === 'KeyD') hillsGame.keys.gas = false;
             if (e.code === 'ArrowLeft' || e.code === 'KeyA') hillsGame.keys.brake = false;
         } else if (currentScreen === 'lanes' && lanesGame) {
-            if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') {
-                lanesGame.stopSteer();
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+                lanesGame.setGas(false);
+                if (btnLaneGas) btnLaneGas.classList.remove('pressed');
+            }
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                lanesGame.setBrake(false);
+                if (btnLaneBrake) btnLaneBrake.classList.remove('pressed');
+            }
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                lanesGame.setSteerLeft(false);
+                if (btnLaneLeft) btnLaneLeft.classList.remove('pressed');
+            }
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                lanesGame.setSteerRight(false);
+                if (btnLaneRight) btnLaneRight.classList.remove('pressed');
             }
         }
     });
+
+    window.addEventListener('blur', () => {
+        if (hillsGame) {
+            hillsGame.keys.gas = false;
+            hillsGame.keys.brake = false;
+        }
+        if (lanesGame) {
+            lanesGame.setGas(false);
+            lanesGame.setBrake(false);
+            lanesGame.stopSteer();
+            lanesGame.setAnalogSteer(0);
+        }
+        [btnLaneLeft, btnLaneRight, btnLaneGas, btnLaneBrake, btnGas, btnBrake].forEach((b) => {
+            if (b) b.classList.remove('pressed');
+        });
+    });
+
+    // 7.5 Soporte para Control Bluetooth / Gamepad Estándar (Smart TV, Android y PC)
+    let gpWasDriving = false;
+    let gpPrevNitro = false;
+    let gpPrevAction = false;
+    let gpPrevJump = false;
+    let gpPrevHorn = false;
+
+    function pollGamepad() {
+        if (!navigator.getGamepads) return;
+        let pads;
+        try {
+            pads = navigator.getGamepads();
+        } catch {
+            return;
+        }
+        if (!pads) return;
+        let gp = null;
+        for (let i = 0; i < pads.length; i++) {
+            if (pads[i] && pads[i].connected) {
+                gp = pads[i];
+                break;
+            }
+        }
+        if (!gp) return;
+
+        const btnPressed = (idx, thresh = 0.2) => {
+            const b = gp.buttons && gp.buttons[idx];
+            if (!b) return false;
+            return Boolean(b.pressed || (typeof b.value === 'number' && b.value > thresh));
+        };
+        const axisX = (gp.axes && typeof gp.axes[0] === 'number') ? gp.axes[0] : 0;
+
+        if (currentScreen === 'lanes' && lanesGame) {
+            const gasOn = btnPressed(7, 0.15) || btnPressed(0) || btnPressed(12);
+            const brakeOn = btnPressed(6, 0.15) || btnPressed(1) || btnPressed(13);
+            const dLeft = btnPressed(14);
+            const dRight = btnPressed(15);
+            const nitroOn = btnPressed(2) || btnPressed(3) || btnPressed(5) || btnPressed(4);
+            const confirmOn = btnPressed(0) || btnPressed(9);
+            const stickSteer = Math.abs(axisX) > 0.16 ? axisX : 0;
+            const anyActive = gasOn || brakeOn || dLeft || dRight || nitroOn || stickSteer !== 0;
+
+            if (lanesGame.won) {
+                if (confirmOn && !gpPrevAction) {
+                    lanesGame.triggerEndAction();
+                }
+                gpPrevAction = confirmOn;
+                return;
+            }
+            gpPrevAction = confirmOn;
+
+            if (anyActive || gpWasDriving) {
+                lanesGame.setGas(gasOn);
+                lanesGame.setBrake(brakeOn);
+                if (stickSteer !== 0) {
+                    lanesGame.setAnalogSteer(stickSteer);
+                    lanesGame.setSteerLeft(false);
+                    lanesGame.setSteerRight(false);
+                } else {
+                    lanesGame.setAnalogSteer(0);
+                    lanesGame.setSteerLeft(dLeft);
+                    lanesGame.setSteerRight(dRight);
+                }
+                if (nitroOn && !gpPrevNitro) {
+                    lanesGame.triggerNitroButton();
+                }
+                gpWasDriving = anyActive;
+            }
+            gpPrevNitro = nitroOn;
+        } else if (currentScreen === 'hills' && hillsGame) {
+            const gasOn = btnPressed(7, 0.15) || btnPressed(0) || btnPressed(15) || axisX > 0.35;
+            const brakeOn = btnPressed(6, 0.15) || btnPressed(1) || btnPressed(14) || axisX < -0.35;
+            const jumpOn = btnPressed(2) || btnPressed(3) || btnPressed(5) || btnPressed(12);
+            const hornOn = btnPressed(4);
+            const anyActive = gasOn || brakeOn || jumpOn || hornOn;
+
+            if (anyActive || gpWasDriving) {
+                hillsGame.keys.gas = gasOn;
+                hillsGame.keys.brake = brakeOn;
+                if (jumpOn && !gpPrevJump) hillsGame.boostJump();
+                if (hornOn && !gpPrevHorn && window.soundController) window.soundController.playHorn();
+                gpWasDriving = anyActive;
+            }
+            gpPrevJump = jumpOn;
+            gpPrevHorn = hornOn;
+        }
+    }
 
     // 8. Clicks en el Canvas (para botones de Victoria dentro del juego)
     canvas.addEventListener('click', (e) => {
@@ -450,6 +649,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function gameLoop(timestamp) {
         const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
         lastTime = timestamp;
+
+        pollGamepad();
 
         if (!window.GAME_PERF_LOW && currentScreen !== 'menu' && currentScreen !== 'setup') {
             if (dt > 0.032) {

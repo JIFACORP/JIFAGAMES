@@ -190,11 +190,12 @@ class LanesGame {
                 name: 'IGNACIO',
                 startNitro: 3,
                 maxNitro: 4,
-                cruiseSpeed: 255,
-                turboSpeed: 345,
-                offRoadSpeed: 174,
-                offRoadTurboSpeed: 232,
-                steerMult: 1.0
+                topSpeed: 288,
+                turboSpeed: 358,
+                offRoadSpeed: 98,
+                offRoadTurboSpeed: 165,
+                accelMult: 1.0,
+                steerMult: 1.04
             };
         }
         return {
@@ -202,11 +203,12 @@ class LanesGame {
             name: 'JOAQUÍN',
             startNitro: 4,
             maxNitro: 5,
-            cruiseSpeed: 245,
-            turboSpeed: 335,
-            offRoadSpeed: 152,
-            offRoadTurboSpeed: 220,
-            steerMult: 1.14
+            topSpeed: 276,
+            turboSpeed: 348,
+            offRoadSpeed: 92,
+            offRoadTurboSpeed: 158,
+            accelMult: 1.06,
+            steerMult: 1.15
         };
     }
 
@@ -216,17 +218,35 @@ class LanesGame {
 
         this.playerX = 0;       // -1 (izquierda) a +1 (derecha)
         this.playerZ = 0;       // Distancia recorrida
-        this.speed = 0;         // Velocidad visual en km/h (0 - 345)
-        this.targetSpeed = pilot.cruiseSpeed;
+        this.speed = 0;         // Velocidad real en km/h (0 hasta 358, manual)
+        this.targetSpeed = 0;
         this.turboTimer = 0;
         this.skidTimer = 0;
         this.offRoad = false;
+        this.onKerb = false;
         this.offRoadTimer = 0;
         this.bumpTimer = 0;
+        this.propHitCooldown = 0;
+        this.brakeScreechCooldown = 0;
         this.steerInput = 0;
+        this.steerAxis = 0;
         this.tilt = 0;
+        this.slipstreamActive = false;
+        this.revLevel = 0;
+        this.launchBoostTimer = 0;
+        this.idleHintTimer = 0;
+        this.actionBtn = null;
 
-        this.playerRank = 6;    // Empieza en 6º lugar
+        // Estado manual de pedales y volante (sin aceleración automática)
+        this.keys = {
+            left: false,
+            right: false,
+            gas: false,
+            brake: false,
+            analogSteer: 0
+        };
+
+        this.playerRank = 6;    // Largada desde el 6º cajón de la parrilla F1
         this.currentLap = 1;    // Vuelta actual (1 a 3)
         this.skyOffset = 0;     // Desplazamiento horizontal suave del horizonte al doblar
         this.nitroCharges = pilot.startNitro;
@@ -250,9 +270,8 @@ class LanesGame {
         this.updateNitroUI();
 
         const spdScale = track.rivalSpeedScale || 1.0;
-        const headScale = track.rivalHeadStart || 1.0;
 
-        // 5 AUTOS RIVALES CALIBRADOS CON DIFICULTAD PROGRESIVA POR ETAPA (3 vueltas)
+        // PARRILLA DE LARGADA F1 ESCALONADA: los 5 rivales arrancan visibles frente al jugador desde 0 km/h
         this.rivals = [
             {
                 id: 5,
@@ -260,9 +279,12 @@ class LanesGame {
                 color: '#006F62',
                 number: 14,
                 rider: 'leon',
-                z: 1800 * headScale,
-                x: -0.45,
-                speedUnits: 13.2 * spdScale,
+                z: 270,
+                x: -0.42,
+                laneTarget: -0.38,
+                baseSpeedUnits: 13.40 * spdScale,
+                currentSpeedUnits: 0,
+                isBraking: false,
                 overtaken: false,
                 wobble: 0
             },
@@ -272,9 +294,12 @@ class LanesGame {
                 color: '#FF8000',
                 number: 4,
                 rider: 'conejo',
-                z: 3200 * headScale,
-                x: 0.45,
-                speedUnits: 13.75 * spdScale,
+                z: 490,
+                x: 0.42,
+                laneTarget: 0.38,
+                baseSpeedUnits: 14.00 * spdScale,
+                currentSpeedUnits: 0,
+                isBraking: false,
                 overtaken: false,
                 wobble: 0
             },
@@ -284,9 +309,12 @@ class LanesGame {
                 color: '#00D2BE',
                 number: 44,
                 rider: 'zorro',
-                z: 4500 * headScale,
-                x: -0.35,
-                speedUnits: 14.15 * spdScale,
+                z: 710,
+                x: -0.42,
+                laneTarget: -0.32,
+                baseSpeedUnits: 14.55 * spdScale,
+                currentSpeedUnits: 0,
+                isBraking: false,
                 overtaken: false,
                 wobble: 0
             },
@@ -296,9 +324,12 @@ class LanesGame {
                 color: '#0600EF',
                 number: 33,
                 rider: 'tigre',
-                z: 5600 * headScale,
-                x: 0.35,
-                speedUnits: 14.55 * spdScale,
+                z: 930,
+                x: 0.42,
+                laneTarget: 0.32,
+                baseSpeedUnits: 15.05 * spdScale,
+                currentSpeedUnits: 0,
+                isBraking: false,
                 overtaken: false,
                 wobble: 0
             },
@@ -308,9 +339,12 @@ class LanesGame {
                 color: '#FF1801',
                 number: 16,
                 rider: 'leon',
-                z: 6400 * headScale,
-                x: 0.0,
-                speedUnits: 14.90 * spdScale,
+                z: 1150,
+                x: -0.36,
+                laneTarget: -0.15,
+                baseSpeedUnits: 15.50 * spdScale,
+                currentSpeedUnits: 0,
+                isBraking: false,
                 overtaken: false,
                 wobble: 0
             }
@@ -547,16 +581,47 @@ class LanesGame {
         return Math.sin(z * 0.0008) * 180;
     }
 
+    setSteerLeft(active) {
+        if (!this.keys) return;
+        this.keys.left = Boolean(active);
+    }
+
+    setSteerRight(active) {
+        if (!this.keys) return;
+        this.keys.right = Boolean(active);
+    }
+
+    setGas(active) {
+        if (!this.keys) return;
+        this.keys.gas = Boolean(active);
+    }
+
+    setBrake(active) {
+        if (!this.keys) return;
+        this.keys.brake = Boolean(active);
+    }
+
+    setAnalogSteer(val) {
+        if (!this.keys) return;
+        this.keys.analogSteer = Math.max(-1, Math.min(1, Number(val) || 0));
+    }
+
     moveLeft() {
         this.steerInput = -1;
+        this.setSteerLeft(true);
+        this.setSteerRight(false);
     }
 
     moveRight() {
         this.steerInput = 1;
+        this.setSteerRight(true);
+        this.setSteerLeft(false);
     }
 
     stopSteer() {
         this.steerInput = 0;
+        this.setSteerLeft(false);
+        this.setSteerRight(false);
     }
 
     updateNitroUI() {
@@ -621,8 +686,8 @@ class LanesGame {
     }
 
     triggerOilSkid() {
-        this.skidTimer = 56; // ~0.9 segundos de frenada fuerte al chocar la valla
-        this.speed = Math.min(this.speed, 130);
+        this.skidTimer = 50; // ~0.85 segundos de impacto con la valla
+        this.speed = Math.min(this.speed, 108);
         this.turboTimer = 0;
         if (window.soundController) {
             window.soundController.playOops();
@@ -640,8 +705,18 @@ class LanesGame {
     update(dt) {
         const dtFactor = Math.min((dt || 1 / 60) * 60, 2.5);
 
-        // 1. SEMÁFORO DE LARGADA
+        // 1. SEMÁFORO DE LARGADA (Permite revolucionar el motor antes de la luz verde)
         if (this.startCountdown > 0) {
+            const holdingGas = Boolean(this.keys && this.keys.gas && !this.keys.brake);
+            if (holdingGas) {
+                this.revLevel = Math.min(1, this.revLevel + 0.045 * dtFactor);
+            } else {
+                this.revLevel = Math.max(0, this.revLevel - 0.035 * dtFactor);
+            }
+            if (window.soundController) {
+                window.soundController.updateEngine(0.08 + this.revLevel * 0.65, holdingGas);
+            }
+
             const prev = Math.ceil(this.startCountdown / 30);
             this.startCountdown -= dtFactor;
             const curr = Math.ceil(this.startCountdown / 30);
@@ -652,6 +727,18 @@ class LanesGame {
             if (this.startCountdown <= 0) {
                 this.startCountdown = 0;
                 if (window.soundController) window.soundController.playTurbo();
+                if (this.revLevel >= 0.35) {
+                    this.speed = 82;
+                    this.launchBoostTimer = 38;
+                    const vmLaunch = this.getViewportMetrics(this.getW(), this.getH());
+                    this.emitSparks(this.getW() / 2, vmLaunch.carY + 10, 10, '#00E676');
+                    this.overtakePopups.push({
+                        text: '🟢 ¡GRAN LARGADA!',
+                        color: '#00E676',
+                        y: this.getH() * 0.42,
+                        life: 44
+                    });
+                }
             }
             return;
         }
@@ -673,15 +760,25 @@ class LanesGame {
             return;
         }
 
-        // 2. VELOCIDAD F1, PENALIZACIÓN FUERA DE PISTA Y DIRECCIÓN DEL JUGADOR
+        // 2. FÍSICA MANUAL DE F1: ACELERADOR, FRENO, PIANOS, TRAMPA DE GRAVA Y CURVAS REALES
         if (this.bumpTimer > 0) this.bumpTimer -= dtFactor;
+        if (this.propHitCooldown > 0) this.propHitCooldown -= dtFactor;
+        if (this.brakeScreechCooldown > 0) this.brakeScreechCooldown -= dtFactor;
+        if (this.launchBoostTimer > 0) this.launchBoostTimer -= dtFactor;
 
-        this.offRoad = Math.abs(this.playerX) > 0.94;
-        if (this.offRoad) {
+        const pilot = this.getPilotStats();
+        const vm = this.getViewportMetrics(this.getW(), this.getH());
+        const estCarZ = this.playerZ + vm.carZOffset;
+
+        const absX = Math.abs(this.playerX);
+        this.onKerb = absX >= 0.88 && absX <= 1.04;
+        this.offRoad = absX > 1.04;
+
+        if (this.offRoad && this.speed > 15) {
             const prevOffStep = Math.floor(this.offRoadTimer);
             this.offRoadTimer += dtFactor;
             const currOffStep = Math.floor(this.offRoadTimer);
-            if (currOffStep > 20 && currOffStep !== prevOffStep && currOffStep % 45 === 0) {
+            if (currOffStep > 16 && currOffStep !== prevOffStep && currOffStep % 44 === 0) {
                 this.overtakePopups.push({
                     text: '🌿 ¡FUERA DE PISTA!',
                     color: '#FFD600',
@@ -689,14 +786,13 @@ class LanesGame {
                     life: 32
                 });
             }
-            if (Math.random() < 0.4) {
-                const vmOff = this.getViewportMetrics(this.getW(), this.getH());
+            if (Math.random() < 0.45) {
                 this.particles.push({
-                    x: this.getW() / 2 + (Math.random() - 0.5) * 44,
-                    y: vmOff.carY + 14,
-                    vx: (Math.random() - 0.5) * 4,
-                    vy: -1 - Math.random() * 2.5,
-                    size: 3.5 + Math.random() * 3,
+                    x: this.getW() / 2 + (Math.random() - 0.5) * 48,
+                    y: vm.carY + 14,
+                    vx: (Math.random() - 0.5) * 4.5,
+                    vy: -1 - Math.random() * 2.8,
+                    size: 3.5 + Math.random() * 3.2,
                     color: '#8D6E63',
                     life: 16
                 });
@@ -705,63 +801,163 @@ class LanesGame {
             this.offRoadTimer = 0;
         }
 
-        const pilot = this.getPilotStats();
+        // Rebufo F1 (Slipstream) detrás de un monoplaza rival cercano
+        this.slipstreamActive = !this.offRoad && this.speed > 155 && this.rivals.some((r) => {
+            const dz = r.z - estCarZ;
+            return dz > 95 && dz < 920 && Math.abs(r.x - this.playerX) < 0.32;
+        });
 
-        if (this.skidTimer > 0) {
+        const isBraking = Boolean(this.keys && this.keys.brake);
+        const isAccelerating = Boolean(this.keys && this.keys.gas) && !isBraking;
+
+        if (isBraking) {
+            // Frenada real F1: cancela turbo activo y desacelera con mordida fuerte
+            this.turboTimer = 0;
+            if (this.speed > 195 && this.brakeScreechCooldown <= 0) {
+                this.brakeScreechCooldown = 36;
+                if (window.soundController && window.soundController.playSkid) {
+                    window.soundController.playSkid();
+                }
+            }
+            const brakeDecel = 4.6 + (this.speed / 140) * 1.65;
+            this.speed = Math.max(0, this.speed - brakeDecel * dtFactor);
+        } else if (this.skidTimer > 0) {
             this.skidTimer -= dtFactor;
-            this.targetSpeed = 108; // Frenada fuerte al chocar la valla
-        } else if (this.offRoad) {
-            if (this.turboTimer > 0) this.turboTimer -= dtFactor;
-            this.targetSpeed = this.turboTimer > 0 ? pilot.offRoadTurboSpeed : pilot.offRoadSpeed; // Frena fuera del asfalto
+            const skidCap = 104;
+            if (this.speed > skidCap) {
+                this.speed = Math.max(skidCap, this.speed - 4.4 * dtFactor);
+            } else if (isAccelerating) {
+                this.speed = Math.min(skidCap, this.speed + 1.5 * dtFactor);
+            } else {
+                this.speed = Math.max(0, this.speed - 1.2 * dtFactor);
+            }
         } else if (this.turboTimer > 0) {
             this.turboTimer -= dtFactor;
-            this.targetSpeed = pilot.turboSpeed; // Turbo Red Bull / Nitro según piloto
+            const maxTurbo = this.offRoad ? pilot.offRoadTurboSpeed : pilot.turboSpeed;
+            this.speed += (maxTurbo - this.speed) * 0.13 * dtFactor;
+        } else if (isAccelerating) {
+            const maxSpd = this.offRoad
+                ? pilot.offRoadSpeed
+                : (pilot.topSpeed + (this.slipstreamActive ? 18 : 0) - (this.onKerb ? 6 : 0));
+
+            if (this.offRoad && this.speed > maxSpd) {
+                // La grava/pasto frena con fuerza al salirse en una curva
+                this.speed = Math.max(maxSpd, this.speed - 3.1 * dtFactor);
+            } else if (this.speed > maxSpd) {
+                this.speed = Math.max(maxSpd, this.speed - 1.45 * dtFactor);
+            } else {
+                const ratio = this.speed / Math.max(1, pilot.topSpeed);
+                const launchMult = this.launchBoostTimer > 0 ? 1.55 : 1.0;
+                const slipMult = this.slipstreamActive ? 1.22 : 1.0;
+                const surfaceMult = this.offRoad ? 0.55 : 1.0;
+                const accelStep = Math.max(0.55, (3.35 - ratio * 2.05) * pilot.accelMult * launchMult * slipMult * surfaceMult);
+                this.speed = Math.min(maxSpd, this.speed + accelStep * dtFactor);
+            }
         } else {
-            this.targetSpeed = pilot.cruiseSpeed; // Velocidad crucero según piloto
+            // Sin pisar acelerador: el auto NUNCA avanza solo, pierde velocidad por freno motor y grava hasta 0 km/h
+            const coastDecel = this.offRoad ? 2.85 : (0.95 + (this.speed / 280) * 0.85);
+            this.speed = Math.max(0, this.speed - coastDecel * dtFactor);
+            if (this.speed < 0.25) this.speed = 0;
         }
 
-        const accelRate = this.offRoad ? 0.14 : 0.10;
-        this.speed += (this.targetSpeed - this.speed) * accelRate * dtFactor;
+        if (this.speed < 10 && !isAccelerating && this.turboTimer <= 0) {
+            this.idleHintTimer += dtFactor;
+        } else {
+            this.idleHintTimer = 0;
+        }
 
-        // A 245 km/h avanza 15 unidades por frame (900 u/s)
+        // Avance longitudinal proporcional a la velocidad real
         const prevPlayerZ = this.playerZ;
         const unitsMoved = (this.speed * 0.06122) * dtFactor;
         this.playerZ += unitsMoved;
 
-        const vm = this.getViewportMetrics(this.getW(), this.getH());
         const prevCarZ = prevPlayerZ + vm.carZOffset;
         const currCarZ = this.playerZ + vm.carZOffset;
 
-        // Paralaje suave del cielo y montañas al recorrer las curvas + leve fuerza centrífuga solo en curvas cerradas
+        // Curvatura actual y paralaje del horizonte
         const curCurve = this.getSegmentCurveInterpolated(currCarZ / this.segmentLength);
         this.skyOffset = (this.skyOffset || 0) + curCurve * (unitsMoved / this.segmentLength) * 3.8;
 
-        const steerSpeed = 0.044 * pilot.steerMult * (this.turboTimer > 0 ? 1.15 : 1) * dtFactor;
-        if (this.steerInput !== 0) {
-            this.playerX += this.steerInput * steerSpeed;
-            this.tilt += (this.steerInput - this.tilt) * 0.22 * dtFactor;
+        // Dirección analógica / digital dependiente del movimiento + extra de giro al frenar o levantar en la entrada de curva
+        let rawSteer = 0;
+        if (this.keys && Math.abs(this.keys.analogSteer) > 0.08) {
+            rawSteer = this.keys.analogSteer;
+        } else if (this.keys && (this.keys.left || this.keys.right)) {
+            rawSteer = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
         } else {
-            this.tilt *= Math.pow(0.82, dtFactor);
+            rawSteer = this.steerInput;
         }
 
-        if (Math.abs(curCurve) >= 1.8) {
-            this.playerX -= curCurve * (this.speed / 245) * 0.0023 * dtFactor;
+        this.steerAxis += (rawSteer - this.steerAxis) * Math.min(1, 0.34 * dtFactor);
+        if (Math.abs(this.steerAxis) < 0.01 && rawSteer === 0) this.steerAxis = 0;
+
+        const moveAuthority = this.speed <= 2 ? 0 : Math.min(1.0, 0.28 + (this.speed / 120));
+        const turnInBonus = isBraking ? 1.24 : (!isAccelerating && this.speed > 90 ? 1.10 : 1.0);
+        const offRoadGrip = this.offRoad ? 0.78 : 1.0;
+
+        const steerDelta = this.steerAxis * 0.045 * pilot.steerMult * moveAuthority * turnInBonus * offRoadGrip * dtFactor;
+        this.playerX += steerDelta;
+        this.tilt += (this.steerAxis * moveAuthority - this.tilt) * Math.min(1, 0.24 * dtFactor);
+
+        // Fuerza centrífuga real en curvas: si no doblas (o entras pasado con Nitro en una horquilla), te empuja hacia afuera
+        if (this.speed > 18 && Math.abs(curCurve) >= 0.5) {
+            const speedNorm = this.speed / 265;
+            this.playerX -= curCurve * (speedNorm * speedNorm) * 0.0046 * dtFactor;
         }
 
-        this.playerX = Math.max(-1.26, Math.min(1.26, this.playerX));
+        this.playerX = Math.max(-1.48, Math.min(1.48, this.playerX));
+
+        // Colisión contra carteles, señales chevron y obstáculos sólidos al salirse demasiado del asfalto
+        if (Math.abs(this.playerX) >= 1.12 && this.propHitCooldown <= 0 && this.speed > 35 && this.propsBySeg) {
+            const minSeg = Math.floor(prevCarZ / this.segmentLength);
+            const maxSeg = Math.floor(currCarZ / this.segmentLength) + 1;
+            const solidTypes = new Set([
+                'chevron_left', 'chevron_right', 'billboard',
+                'cactus', 'building', 'streetlamp', 'snowtree',
+                'mountainrock', 'araucaria', 'iceberg'
+            ]);
+            let hitRoadside = false;
+            for (let s = minSeg; s <= maxSeg && !hitRoadside; s++) {
+                const segProps = this.propsBySeg.get(s);
+                if (!segProps) continue;
+                for (let k = 0; k < segProps.length; k++) {
+                    const prop = segProps[k];
+                    if (!solidTypes.has(prop.type)) continue;
+                    if (prop.z >= prevCarZ - 46 && prop.z <= currCarZ + 46 && Math.abs(prop.x - this.playerX) < 0.36) {
+                        hitRoadside = true;
+                        break;
+                    }
+                }
+            }
+            if (hitRoadside) {
+                this.propHitCooldown = 34;
+                this.speed = Math.min(this.speed, 84);
+                this.turboTimer = 0;
+                this.skidTimer = 24;
+                this.playerX = Math.sign(this.playerX) * 0.94;
+                if (window.soundController) window.soundController.playOops();
+                this.emitSparks(this.getW() / 2, vm.carY, 14, '#FF6D00');
+                this.overtakePopups.push({
+                    text: '💥 ¡BORDE DE PISTA!',
+                    color: '#FF5252',
+                    y: this.getH() * 0.44,
+                    life: 38
+                });
+            }
+        }
 
         if (window.soundController) {
-            window.soundController.updateEngine(this.speed / 260, true);
+            window.soundController.updateEngine(this.speed / 280, isAccelerating || this.turboTimer > 0);
         }
 
         // Marcha automática Top Gear 2 (1ª a 6ª según velocidad)
-        const newGear = Math.max(1, Math.min(6, Math.floor(this.speed / 52) + 1));
-        if (newGear > this.currentGear && this.speed > 70 && window.soundController) {
+        const newGear = this.speed < 5 ? 1 : Math.max(1, Math.min(6, Math.floor(this.speed / 50) + 1));
+        if (newGear > this.currentGear && this.speed > 65 && window.soundController) {
             window.soundController.playGearShift();
         }
         this.currentGear = newGear;
 
-        // 3. COLISIÓN EXACTA EN PÍXELES VISUALES (idéntica en iPhone y MacBook)
+        // 3. COLISIÓN EXACTA CON ITEMS EN PISTA (Latas Red Bull / Vallas)
         const carHalfW = 42 * vm.carScale;
         this.items.forEach((item) => {
             if (!item.hit && item.z >= prevCarZ - 48 && item.z <= currCarZ + 48) {
@@ -778,27 +974,38 @@ class LanesGame {
             }
         });
 
-        // 4. ACTUALIZAR AUTOS RIVALES Y ADELANTAMIENTOS
+        // 4. ACTUALIZAR AUTOS RIVALES (Arrancan desde 0 en la parrilla, frenan en horquillas y compiten de verdad)
         const weaveAmp = this.getCurrentTrack().weaveAmp || 0.004;
         const rivalHalfW = 42 * 0.98 * vm.rivalScaleFactor * vm.scaleCar;
         const rivalHitThreshold = (carHalfW + rivalHalfW) / Math.max(40, vm.rwCar);
 
         this.rivals.forEach((rival) => {
-            rival.z += rival.speedUnits * dtFactor;
+            const rCurve = this.getSegmentCurveInterpolated((rival.z + 350) / this.segmentLength);
+            const absRCurve = Math.abs(rCurve);
+            const curveFactor = absRCurve > 8.2 ? 0.83 : (absRCurve > 5.5 ? 0.91 : 1.0);
+            rival.isBraking = absRCurve > 6.8 && rival.currentSpeedUnits > 10;
 
-            // Movimiento lateral suave (más activo en pistas avanzadas)
-            rival.x += Math.sin(this.playerZ * 0.001 + rival.id * 2) * weaveAmp * dtFactor;
-            rival.x = Math.max(-0.75, Math.min(0.75, rival.x));
+            const gapAhead = rival.z - currCarZ;
+            const rubberFactor = gapAhead > 4500 ? 0.93 : (gapAhead < -3200 ? 1.07 : 1.0);
+            const targetUnits = rival.baseSpeedUnits * curveFactor * rubberFactor;
+
+            rival.currentSpeedUnits += (targetUnits - rival.currentSpeedUnits) * Math.min(1, 0.05 * dtFactor);
+            rival.z += rival.currentSpeedUnits * dtFactor;
+
+            // Trazada lateral suave usando el propio avance del rival
+            const desiredX = (rival.laneTarget || 0) + Math.sin(rival.z * 0.0009 + rival.id * 1.9) * 0.28;
+            rival.x += (desiredX - rival.x) * Math.min(1, (0.025 + weaveAmp) * dtFactor);
+            rival.x = Math.max(-0.74, Math.min(0.74, rival.x));
 
             if (rival.wobble > 0) rival.wobble -= dtFactor;
 
-            // Permitir que los rivales vuelvan a adelantarte si bajas el ritmo
-            if (rival.overtaken && rival.z > currCarZ + 120) {
+            // Si bajas el ritmo o te sales, el rival vuelve a superarte
+            if (rival.overtaken && rival.z > currCarZ + 95) {
                 rival.overtaken = false;
             }
 
-            // Comprobar adelantamiento al pasar la nariz del jugador
-            if (!rival.overtaken && currCarZ >= rival.z) {
+            // Comprobar adelantamiento limpio al superar al rival
+            if (!rival.overtaken && currCarZ > rival.z + 30 && this.speed > 40) {
                 rival.overtaken = true;
                 this.playerRank = Math.max(1, 1 + this.rivals.filter((r) => r.z > currCarZ).length);
 
@@ -813,7 +1020,7 @@ class LanesGame {
                     life: 60
                 });
 
-                for (let p = 0; p < 18; p++) {
+                for (let p = 0; p < 16; p++) {
                     this.particles.push({
                         x: (this.getW() / 2) + (Math.random() - 0.5) * 180,
                         y: this.getH() * 0.65,
@@ -821,15 +1028,21 @@ class LanesGame {
                         vy: (Math.random() - 0.5) * 8,
                         size: 5 + Math.random() * 5,
                         color: ['#FFD700', '#00E5FF', '#FF3B30', '#FFFFFF'][Math.floor(Math.random() * 4)],
-                        life: 25
+                        life: 24
                     });
                 }
             }
 
-            // Choque con penalización real de velocidad + chispas
-            if (Math.abs(rival.z - currCarZ) < 110 && Math.abs(rival.x - this.playerX) < rivalHitThreshold) {
+            // Choque real rueda con rueda / alcance trasero (sin regalar velocidad si estabas detenido)
+            if (Math.abs(rival.z - currCarZ) < 108 && Math.abs(rival.x - this.playerX) < rivalHitThreshold) {
                 if (this.bumpTimer <= 0) {
-                    this.speed = Math.max(125, this.speed - 42);
+                    if (currCarZ <= rival.z) {
+                        const rivalKmh = rival.currentSpeedUnits / 0.06122;
+                        this.speed = Math.max(0, Math.min(this.speed, rivalKmh * 0.88) - 22);
+                    } else {
+                        this.speed = Math.max(0, this.speed - 14);
+                    }
+                    this.turboTimer = 0;
                     this.bumpTimer = 24;
                     if (window.soundController) window.soundController.playOops();
                     this.overtakePopups.push({
@@ -844,8 +1057,8 @@ class LanesGame {
                     this.emitSparks(this.getW() / 2 + (rival.x - this.playerX) * vm.rwCar * 0.5, vm.carY - 4, 8, '#FFD700');
                 }
                 const pushDir = this.playerX <= rival.x ? 1 : -1;
-                rival.x = Math.max(-0.82, Math.min(0.82, rival.x + pushDir * 0.032 * dtFactor));
-                this.playerX = Math.max(-1.20, Math.min(1.20, this.playerX - pushDir * 0.018 * dtFactor));
+                rival.x = Math.max(-0.82, Math.min(0.82, rival.x + pushDir * 0.034 * dtFactor));
+                this.playerX = Math.max(-1.42, Math.min(1.42, this.playerX - pushDir * 0.022 * dtFactor));
             }
         });
 
@@ -1002,7 +1215,7 @@ class LanesGame {
         // 2. CALCULAR SEGMENTOS DE CARRETERA 3D (De adelante hacia el horizonte)
         const cameraZ = this.playerZ - 280;
         const cameraY = this.cameraY + this.getRoadHill(this.playerZ);
-        const camOffsetX = this.playerX * this.worldHalfW * 0.65;
+        const camOffsetX = this.playerX * this.worldHalfW * 0.78;
 
         const isLowPerf = (typeof window !== 'undefined' && window.GAME_PERF_LOW);
         const drawDistance = isLowPerf ? 56 : 75;
@@ -1098,8 +1311,8 @@ class LanesGame {
                 });
             }
 
-            // Línea de Vuelta / Meta Cuadriculada en 3D (cada vuelta + meta final)
-            for (let lap = 1; lap <= this.totalLaps; lap++) {
+            // Línea de Largada / Vuelta / Meta Cuadriculada en 3D
+            for (let lap = 0; lap <= this.totalLaps; lap++) {
                 const lapZ = lap * this.lapLength;
                 if (s1.segZ <= lapZ && s2.segZ >= lapZ) {
                     this.drawCheckeredFinish3D(ctx, p1.x, p1.y, p1.rw, p2.x, p2.y, p2.rw);
@@ -1170,10 +1383,12 @@ class LanesGame {
                     const ry = p.y;
                     const carScale = p.scale * 0.98 * vm.rivalScaleFactor;
                     const tilt = rival.wobble > 0 ? Math.sin(rival.wobble * 0.45) * 0.35 : 0;
+                    const rivalGas = rival.currentSpeedUnits > 1 && !rival.isBraking;
+                    const rivalBrake = Boolean(rival.isBraking);
 
                     if (ry >= playerCarY) {
                         if (ry <= h + 70 && ry >= horizonY) {
-                            behindRivals.push({ rival, rx, ry, carScale, tilt });
+                            behindRivals.push({ rival, rx, ry, carScale, tilt, rivalGas, rivalBrake });
                         }
                     } else if (ry <= maxClipY + 20 && ry >= horizonY) {
                         drawF1CarRearView(
@@ -1186,7 +1401,10 @@ class LanesGame {
                             rival.rider,
                             tilt,
                             false,
-                            false
+                            false,
+                            null,
+                            rivalGas,
+                            rivalBrake
                         );
                     }
                 }
@@ -1208,7 +1426,10 @@ class LanesGame {
                 b.rival.rider,
                 b.tilt,
                 false,
-                false
+                false,
+                null,
+                b.rivalGas,
+                b.rivalBrake
             );
         });
 
@@ -1781,18 +2002,22 @@ class LanesGame {
         const cameraZ = this.playerZ - 280;
         const playerCarZ = this.playerZ + vm.carZOffset;
         const cameraY = this.cameraY + this.getRoadHill(this.playerZ);
-        const camOffsetX = this.playerX * this.worldHalfW * 0.65;
+        const camOffsetX = this.playerX * this.worldHalfW * 0.78;
         const playerWorldX = this.playerX * this.worldHalfW;
 
         // Proyectar exactamente en la profundidad visual playerCarZ (evita desfase lateral en bordes de iPhone)
         const proj = this.project(playerWorldX, this.getRoadHill(this.playerZ), playerCarZ, camOffsetX, cameraY, cameraZ, horizonY, w, h);
         const carX = proj ? proj.x : w / 2;
-        const rumbleY = (this.offRoad && !this.won) ? (Math.random() - 0.5) * 3.0 : 0;
+        const rumbleY = (!this.won && this.speed > 15)
+            ? (this.offRoad ? (Math.random() - 0.5) * 3.6 : (this.onKerb ? (Math.random() - 0.5) * 1.6 : 0))
+            : 0;
         const carY = vm.carY + rumbleY;
         const carScale = vm.carScale;
 
         const hasTurbo = this.turboTimer > 0;
         const isSkidding = this.skidTimer > 0;
+        const isBraking = Boolean(this.keys && this.keys.brake) && !this.won;
+        const isAccelerating = Boolean(this.keys && this.keys.gas) && !isBraking && !this.won;
         const teamId = GAME_CONFIG.selectedTeam || 'ferrari';
         const teamNum = GAME_CONFIG.teams && GAME_CONFIG.teams[teamId] ? GAME_CONFIG.teams[teamId].number : 1;
         const visualTilt = Math.max(-1.35, Math.min(1.35, this.tilt * 1.25));
@@ -1808,7 +2033,9 @@ class LanesGame {
             visualTilt,
             hasTurbo,
             isSkidding,
-            teamId
+            teamId,
+            isAccelerating,
+            isBraking
         );
     }
 
@@ -1841,39 +2068,47 @@ class LanesGame {
     }
 
     drawStartLights(ctx, w, h) {
-        const sw = 280;
-        const sh = 90;
+        const isCompact = h < 440;
+        const sw = isCompact ? 236 : 276;
+        const sh = isCompact ? 76 : 92;
         const sx = (w - sw) / 2;
-        const sy = h * 0.2;
+        const sy = (w < 640 ? 148 : 124);
 
-        ctx.fillStyle = 'rgba(20, 20, 20, 0.9)';
+        ctx.fillStyle = 'rgba(16, 18, 24, 0.92)';
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.roundRect(sx, sy, sw, sh, 20);
+        ctx.roundRect(sx, sy, sw, sh, 18);
         ctx.fill();
         ctx.stroke();
 
         const lightsLit = this.startCountdown > 80 ? 1 : (this.startCountdown > 50 ? 2 : (this.startCountdown > 20 ? 3 : 0));
         const isGreen = this.startCountdown <= 20;
+        const step = isCompact ? 72 : 86;
+        const r = isCompact ? 19 : 23;
 
         for (let i = 0; i < 3; i++) {
-            const lx = sx + 50 + i * 90;
-            const ly = sy + 45;
+            const lx = sx + (sw - step * 2) / 2 + i * step;
+            const ly = sy + (isCompact ? 31 : 38);
             const active = isGreen || (i < lightsLit);
 
             if (active) {
                 ctx.fillStyle = isGreen ? 'rgba(0, 230, 118, 0.30)' : 'rgba(255, 23, 68, 0.30)';
                 ctx.beginPath();
-                ctx.arc(lx, ly, 33, 0, Math.PI * 2);
+                ctx.arc(lx, ly, r + 6, 0, Math.PI * 2);
                 ctx.fill();
             }
 
             ctx.fillStyle = isGreen ? (active ? '#00E676' : '#1B5E20') : (active ? '#FF1744' : '#550000');
             ctx.beginPath();
-            ctx.arc(lx, ly, 26, 0, Math.PI * 2);
+            ctx.arc(lx, ly, r, 0, Math.PI * 2);
             ctx.fill();
         }
+
+        ctx.fillStyle = isGreen ? '#00E676' : '#FFE082';
+        ctx.font = isCompact ? 'italic 900 11.5px "Exo 2", sans-serif' : 'italic 900 13px "Exo 2", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(isGreen ? '🟢 ¡LARGADA! ¡ACELERA!' : '🟢 PREPARA EL ACELERADOR', w / 2, sy + sh - (isCompact ? 9 : 11));
     }
 
     drawHUD(ctx, w, h) {
@@ -2001,15 +2236,18 @@ class LanesGame {
         const speedW = isMobile ? 120 : 158;
         const speedX = w - speedW - 14;
         const speedKmh = Math.floor(this.speed);
+        const isBrakingHud = Boolean(this.keys && this.keys.brake) && !this.won;
         ctx.fillStyle = 'rgba(20, 20, 20, 0.88)';
-        ctx.strokeStyle = this.turboTimer > 0 ? '#00E5FF' : (this.skidTimer > 0 ? '#FF9500' : '#FFFFFF');
+        ctx.strokeStyle = isBrakingHud
+            ? '#FF1744'
+            : ((this.turboTimer > 0 || this.slipstreamActive) ? '#00E5FF' : ((this.skidTimer > 0 || this.offRoad) ? '#FF9500' : '#FFFFFF'));
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.roundRect(speedX, pillY, speedW, pillH, pillH / 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = this.turboTimer > 0 ? '#00E5FF' : '#FFFFFF';
+        ctx.fillStyle = isBrakingHud ? '#FF5252' : (this.turboTimer > 0 ? '#00E5FF' : '#FFFFFF');
         ctx.font = isMobile ? '900 16px "Orbitron", sans-serif' : '900 20px "Orbitron", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(`${speedKmh}`, speedX + speedW * 0.28, pillY + pillH - 16);
@@ -2023,9 +2261,14 @@ class LanesGame {
         ctx.font = isMobile ? 'italic 900 13px "Orbitron", sans-serif' : 'italic 900 16px "Orbitron", sans-serif';
         ctx.fillText(`${this.currentGear || 1}ª`, speedX + speedW * 0.81, pillY + pillH - 16);
 
-        // Barra LED RPM estilo Top Gear 2 en el borde inferior del velocímetro
+        // Barra LED RPM estilo Top Gear 2 (responde al acelerador en largada y queda apagada en 0 km/h)
         const ledCount = 10;
-        const rpmRatio = Math.min(1, Math.max(0.1, (this.speed % 62) / 55 + (this.turboTimer > 0 ? 0.35 : 0)));
+        let rpmRatio = 0;
+        if (this.startCountdown > 0) {
+            rpmRatio = this.revLevel || 0;
+        } else if (this.speed >= 2) {
+            rpmRatio = Math.min(1, Math.max(0.12, (this.speed % 54) / 48 + (this.turboTimer > 0 ? 0.35 : 0)));
+        }
         const activeLeds = Math.round(rpmRatio * ledCount);
         const ledStartX = speedX + 18;
         const ledStep = (speedW - 36) / ledCount;
@@ -2035,8 +2278,99 @@ class LanesGame {
             ctx.fillRect(ledStartX + l * ledStep, pillY + pillH - 9, ledStep - 2, 4);
         }
 
+        // INDICADORES VISUALES DE CURVA CERRADA, REBUFO E INSTRUCCIÓN DE PEDAL
+        this.drawDrivingAssistsHUD(ctx, w, h, isMobile, pillY, pillH);
+
         // MAPA DEL CIRCUITO EN VIVO CON TODOS LOS CORREDORES
         this.drawCircuitMinimap(ctx, w, h, track, isMobile, pillY, pillH);
+    }
+
+    drawDrivingAssistsHUD(ctx, w, h, isMobile, pillY, pillH) {
+        if (this.won || this.startCountdown > 0) return;
+
+        // 1. Aviso anticipado de curva cerrada / horquilla estilo Rally / F1
+        if (this.speed > 105) {
+            const cNear = this.getSegmentCurveInterpolated((this.playerZ + 1450) / this.segmentLength);
+            const cFar = this.getSegmentCurveInterpolated((this.playerZ + 2250) / this.segmentLength);
+            const aheadCurve = Math.abs(cNear) >= Math.abs(cFar) ? cNear : cFar;
+            const absCurve = Math.abs(aheadCurve);
+
+            if (absCurve >= 6.6) {
+                const isRight = aheadCurve > 0;
+                const isHairpinFast = absCurve >= 8.8 && this.speed > 240;
+                const badgeW = isMobile ? 124 : 154;
+                const badgeH = isMobile ? 28 : 34;
+                const bx = (w - badgeW) / 2;
+                const by = pillY + pillH + (isMobile ? 6 : 8);
+
+                ctx.save();
+                ctx.fillStyle = isHairpinFast ? 'rgba(213, 0, 0, 0.90)' : 'rgba(20, 24, 32, 0.88)';
+                ctx.strokeStyle = isHairpinFast ? '#FFFFFF' : '#FFD600';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.roundRect(bx, by, badgeW, badgeH, badgeH / 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = isHairpinFast ? '#FFFFFF' : '#FFD600';
+                ctx.font = isMobile ? 'italic 900 12px "Exo 2", sans-serif' : 'italic 900 14.5px "Exo 2", sans-serif';
+                ctx.textAlign = 'center';
+                const label = isHairpinFast
+                    ? (isRight ? '🛑 ¡FRENA! ➡️' : '⬅️ ¡FRENA! 🛑')
+                    : (isRight ? 'CURVA ➡️' : '⬅️ CURVA');
+                ctx.fillText(label, w / 2, by + badgeH * 0.69);
+                ctx.restore();
+            }
+        }
+
+        // 2. Indicador de Rebufo F1 (Slipstream)
+        if (this.slipstreamActive) {
+            const vm = this.getViewportMetrics(w, h);
+            const sw = isMobile ? 122 : 142;
+            const sh = isMobile ? 24 : 28;
+            const sx = (w - sw) / 2;
+            const sy = Math.max(pillY + pillH + 44, vm.carY - Math.round(98 * vm.carScale));
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(0, 38, 58, 0.86)';
+            ctx.strokeStyle = '#00E5FF';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(sx, sy, sw, sh, sh / 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#00E5FF';
+            ctx.font = isMobile ? 'italic 900 11px "Exo 2", sans-serif' : 'italic 900 12.5px "Exo 2", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('💨 REBUFO +KM/H', w / 2, sy + sh * 0.69);
+            ctx.restore();
+        }
+
+        // 3. Guía visual amigable si el auto está detenido esperando el acelerador
+        if (this.idleHintTimer > 32) {
+            const vm = this.getViewportMetrics(w, h);
+            const pulse = 1 + Math.sin(Date.now() * 0.009) * 0.04;
+            const hw = Math.round((isMobile ? 196 : 238) * pulse);
+            const hh = isMobile ? 32 : 38;
+            const hx = (w - hw) / 2;
+            const hy = Math.max(pillY + pillH + 16, vm.carY - Math.round(104 * vm.carScale));
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(12, 28, 18, 0.92)';
+            ctx.strokeStyle = '#00E676';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(hx, hy, hw, hh, hh / 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#00E676';
+            ctx.font = isMobile ? 'italic 900 12.5px "Exo 2", sans-serif' : 'italic 900 15px "Exo 2", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🟢 ¡MANTÉN ACELERAR!', w / 2, hy + hh * 0.68);
+            ctx.restore();
+        }
     }
 
     getCurrentStreetLabel(track) {
@@ -2474,20 +2808,26 @@ class LanesGame {
         ctx.restore();
     }
 
+    triggerEndAction() {
+        if (!this.won || !this.actionBtn) return false;
+        const act = this.actionBtn.action;
+        if (act === 'next') {
+            this.currentTrackIndex++;
+            this.initRoad();
+        } else if (act === 'restart') {
+            this.currentTrackIndex = 0;
+            this.initRoad();
+        } else if (act === 'retry') {
+            this.initRoad();
+        }
+        return true;
+    }
+
     handleClick(x, y) {
         if (this.won && this.actionBtn) {
             const r = this.actionBtn;
             if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-                if (r.action === 'next') {
-                    this.currentTrackIndex++;
-                    this.initRoad();
-                } else if (r.action === 'restart') {
-                    this.currentTrackIndex = 0;
-                    this.initRoad();
-                } else if (r.action === 'retry') {
-                    this.initRoad();
-                }
-                return true;
+                return this.triggerEndAction();
             }
         }
         return false;
