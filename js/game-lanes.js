@@ -160,8 +160,8 @@ class LanesGame {
         this.lapLength = 18000;
         this.trackLength = this.lapLength * this.totalLaps; // 54000
         this.segmentLength = 150;   // 18000 / 150 = 120 segmentos exactos por vuelta
-        this.worldHalfW = 550;      // Pista más ancha para comodidad y adelantamientos
-        this.cameraY = 740;         // Cámara baja estilo Top Gear 2 para mayor sensación de velocidad
+        this.worldHalfW = 560;      // Pista amplia y clara estilo Mario Kart / Horizon Chase
+        this.cameraY = 910;         // Cámara más alta y estable para anticipar bien cada curva
 
         this.tracks.forEach((t) => {
             t.circuit = this.buildTrackCircuit(t.circuitControl, 120, t.curveAmp || 1.0);
@@ -192,10 +192,10 @@ class LanesGame {
                 maxNitro: 4,
                 topSpeed: 288,
                 turboSpeed: 358,
-                offRoadSpeed: 98,
-                offRoadTurboSpeed: 165,
+                offRoadSpeed: 122,
+                offRoadTurboSpeed: 185,
                 accelMult: 1.0,
-                steerMult: 1.04
+                steerMult: 1.05
             };
         }
         return {
@@ -205,10 +205,10 @@ class LanesGame {
             maxNitro: 5,
             topSpeed: 276,
             turboSpeed: 348,
-            offRoadSpeed: 92,
-            offRoadTurboSpeed: 158,
+            offRoadSpeed: 112,
+            offRoadTurboSpeed: 175,
             accelMult: 1.06,
-            steerMult: 1.15
+            steerMult: 1.12
         };
     }
 
@@ -217,10 +217,17 @@ class LanesGame {
         const pilot = this.getPilotStats();
 
         this.playerX = 0;       // -1 (izquierda) a +1 (derecha)
+        this.playerVx = 0;      // Velocidad lateral amortiguada (cero tirones)
         this.playerZ = 0;       // Distancia recorrida
+        this.camX = 0;          // Cámara lateral suavizada (auto-centrado cómodo)
+        this.camCurveLook = 0;  // Anticipación suave hacia la curva (look-ahead)
         this.speed = 0;         // Velocidad real en km/h (0 hasta 358, manual)
         this.targetSpeed = 0;
         this.turboTimer = 0;
+        this.miniTurboTimer = 0;
+        this.driftTimer = 0;
+        this.driftDir = 0;
+        this.driftSparkCooldown = 0;
         this.skidTimer = 0;
         this.offRoad = false;
         this.onKerb = false;
@@ -811,56 +818,61 @@ class LanesGame {
         const isAccelerating = Boolean(this.keys && this.keys.gas) && !isBraking;
 
         if (isBraking) {
-            // Frenada real F1: cancela turbo activo y desacelera con mordida fuerte
+            // Frenada progresiva F1: cancela turbo y ayuda a entrar suave a horquillas
             this.turboTimer = 0;
+            this.miniTurboTimer = 0;
             if (this.speed > 195 && this.brakeScreechCooldown <= 0) {
                 this.brakeScreechCooldown = 36;
                 if (window.soundController && window.soundController.playSkid) {
                     window.soundController.playSkid();
                 }
             }
-            const brakeDecel = 4.6 + (this.speed / 140) * 1.65;
+            const brakeDecel = 3.8 + (this.speed / 150) * 1.45;
             this.speed = Math.max(0, this.speed - brakeDecel * dtFactor);
         } else if (this.skidTimer > 0) {
             this.skidTimer -= dtFactor;
-            const skidCap = 104;
+            const skidCap = 122;
             if (this.speed > skidCap) {
-                this.speed = Math.max(skidCap, this.speed - 4.4 * dtFactor);
+                this.speed = Math.max(skidCap, this.speed - 3.6 * dtFactor);
             } else if (isAccelerating) {
-                this.speed = Math.min(skidCap, this.speed + 1.5 * dtFactor);
+                this.speed = Math.min(skidCap, this.speed + 1.8 * dtFactor);
             } else {
-                this.speed = Math.max(0, this.speed - 1.2 * dtFactor);
+                this.speed = Math.max(0, this.speed - 1.1 * dtFactor);
             }
-        } else if (this.turboTimer > 0) {
-            this.turboTimer -= dtFactor;
-            const maxTurbo = this.offRoad ? pilot.offRoadTurboSpeed : pilot.turboSpeed;
-            this.speed += (maxTurbo - this.speed) * 0.13 * dtFactor;
+        } else if (this.turboTimer > 0 || this.miniTurboTimer > 0) {
+            if (this.turboTimer > 0) this.turboTimer -= dtFactor;
+            if (this.miniTurboTimer > 0) this.miniTurboTimer -= dtFactor;
+            const isFullNitro = this.turboTimer > 0;
+            const maxTurbo = this.offRoad
+                ? (isFullNitro ? pilot.offRoadTurboSpeed : pilot.offRoadSpeed + 38)
+                : (isFullNitro ? pilot.turboSpeed : pilot.topSpeed + 28);
+            this.speed += (maxTurbo - this.speed) * (isFullNitro ? 0.13 : 0.10) * dtFactor;
         } else if (isAccelerating) {
             const maxSpd = this.offRoad
                 ? pilot.offRoadSpeed
-                : (pilot.topSpeed + (this.slipstreamActive ? 18 : 0) - (this.onKerb ? 6 : 0));
+                : (pilot.topSpeed + (this.slipstreamActive ? 18 : 0) - (this.onKerb ? 3 : 0));
 
             if (this.offRoad && this.speed > maxSpd) {
-                // La grava/pasto frena con fuerza al salirse en una curva
-                this.speed = Math.max(maxSpd, this.speed - 3.1 * dtFactor);
+                // La grava/pasto frena con suavidad (sin frenazo seco)
+                this.speed = Math.max(maxSpd, this.speed - 2.15 * dtFactor);
             } else if (this.speed > maxSpd) {
-                this.speed = Math.max(maxSpd, this.speed - 1.45 * dtFactor);
+                this.speed = Math.max(maxSpd, this.speed - 1.2 * dtFactor);
             } else {
                 const ratio = this.speed / Math.max(1, pilot.topSpeed);
                 const launchMult = this.launchBoostTimer > 0 ? 1.55 : 1.0;
                 const slipMult = this.slipstreamActive ? 1.22 : 1.0;
-                const surfaceMult = this.offRoad ? 0.55 : 1.0;
-                const accelStep = Math.max(0.55, (3.35 - ratio * 2.05) * pilot.accelMult * launchMult * slipMult * surfaceMult);
+                const surfaceMult = this.offRoad ? 0.62 : 1.0;
+                const accelStep = Math.max(0.65, (3.45 - ratio * 2.0) * pilot.accelMult * launchMult * slipMult * surfaceMult);
                 this.speed = Math.min(maxSpd, this.speed + accelStep * dtFactor);
             }
         } else {
-            // Sin pisar acelerador: el auto NUNCA avanza solo, pierde velocidad por freno motor y grava hasta 0 km/h
-            const coastDecel = this.offRoad ? 2.85 : (0.95 + (this.speed / 280) * 0.85);
+            // Sin pisar acelerador: el auto NUNCA avanza solo, pierde velocidad suavemente hasta 0 km/h
+            const coastDecel = this.offRoad ? 2.15 : (0.90 + (this.speed / 280) * 0.75);
             this.speed = Math.max(0, this.speed - coastDecel * dtFactor);
             if (this.speed < 0.25) this.speed = 0;
         }
 
-        if (this.speed < 10 && !isAccelerating && this.turboTimer <= 0) {
+        if (this.speed < 10 && !isAccelerating && this.turboTimer <= 0 && this.miniTurboTimer <= 0) {
             this.idleHintTimer += dtFactor;
         } else {
             this.idleHintTimer = 0;
@@ -874,11 +886,12 @@ class LanesGame {
         const prevCarZ = prevPlayerZ + vm.carZOffset;
         const currCarZ = this.playerZ + vm.carZOffset;
 
-        // Curvatura actual y paralaje del horizonte
+        // Curvatura actual y adelantada (interpoladas para cero tirones)
         const curCurve = this.getSegmentCurveInterpolated(currCarZ / this.segmentLength);
-        this.skyOffset = (this.skyOffset || 0) + curCurve * (unitsMoved / this.segmentLength) * 3.8;
+        const aheadCurve = this.getSegmentCurveInterpolated((currCarZ + 950) / this.segmentLength);
+        this.skyOffset = (this.skyOffset || 0) + curCurve * (unitsMoved / this.segmentLength) * 2.4;
 
-        // Dirección analógica / digital dependiente del movimiento + extra de giro al frenar o levantar en la entrada de curva
+        // 2.5 MANEJO SEDOSO ESTILO MARIO KART / HORIZON CHASE (velocidad lateral amortiguada + drift mini-turbo)
         let rawSteer = 0;
         if (this.keys && Math.abs(this.keys.analogSteer) > 0.08) {
             rawSteer = this.keys.analogSteer;
@@ -888,66 +901,80 @@ class LanesGame {
             rawSteer = this.steerInput;
         }
 
-        this.steerAxis += (rawSteer - this.steerAxis) * Math.min(1, 0.34 * dtFactor);
+        // Suavizado progresivo del volante (evita latigazos con botones digitales o flechas)
+        const steerResp = rawSteer === 0 ? 0.20 : 0.16;
+        this.steerAxis += (rawSteer - this.steerAxis) * Math.min(1, steerResp * dtFactor);
         if (Math.abs(this.steerAxis) < 0.01 && rawSteer === 0) this.steerAxis = 0;
 
-        const moveAuthority = this.speed <= 2 ? 0 : Math.min(1.0, 0.28 + (this.speed / 120));
-        const turnInBonus = isBraking ? 1.24 : (!isAccelerating && this.speed > 90 ? 1.10 : 1.0);
-        const offRoadGrip = this.offRoad ? 0.78 : 1.0;
+        const moveAuthority = this.speed <= 2 ? 0 : Math.min(1.0, 0.35 + (this.speed / 135));
+        const offRoadGrip = this.offRoad ? 0.85 : 1.0;
 
-        const steerDelta = this.steerAxis * 0.045 * pilot.steerMult * moveAuthority * turnInBonus * offRoadGrip * dtFactor;
-        this.playerX += steerDelta;
-        this.tilt += (this.steerAxis * moveAuthority - this.tilt) * Math.min(1, 0.24 * dtFactor);
+        // Detectar derrape suave al girar sostenidamente en una curva rápida (estilo Mario Kart)
+        const turningIntoCurve = Math.abs(curCurve) >= 2.2 && Math.sign(this.steerAxis) === Math.sign(curCurve);
+        const canDrift = !this.offRoad && this.speed > 140 && Math.abs(rawSteer) > 0.3 && (turningIntoCurve || Math.abs(curCurve) >= 3.2);
 
-        // Fuerza centrífuga real en curvas: si no doblas (o entras pasado con Nitro en una horquilla), te empuja hacia afuera
-        if (this.speed > 18 && Math.abs(curCurve) >= 0.5) {
-            const speedNorm = this.speed / 265;
-            this.playerX -= curCurve * (speedNorm * speedNorm) * 0.0046 * dtFactor;
-        }
-
-        this.playerX = Math.max(-1.48, Math.min(1.48, this.playerX));
-
-        // Colisión contra carteles, señales chevron y obstáculos sólidos al salirse demasiado del asfalto
-        if (Math.abs(this.playerX) >= 1.12 && this.propHitCooldown <= 0 && this.speed > 35 && this.propsBySeg) {
-            const minSeg = Math.floor(prevCarZ / this.segmentLength);
-            const maxSeg = Math.floor(currCarZ / this.segmentLength) + 1;
-            const solidTypes = new Set([
-                'chevron_left', 'chevron_right', 'billboard',
-                'cactus', 'building', 'streetlamp', 'snowtree',
-                'mountainrock', 'araucaria', 'iceberg'
-            ]);
-            let hitRoadside = false;
-            for (let s = minSeg; s <= maxSeg && !hitRoadside; s++) {
-                const segProps = this.propsBySeg.get(s);
-                if (!segProps) continue;
-                for (let k = 0; k < segProps.length; k++) {
-                    const prop = segProps[k];
-                    if (!solidTypes.has(prop.type)) continue;
-                    if (prop.z >= prevCarZ - 46 && prop.z <= currCarZ + 46 && Math.abs(prop.x - this.playerX) < 0.36) {
-                        hitRoadside = true;
-                        break;
-                    }
-                }
+        if (canDrift) {
+            this.driftDir = Math.sign(rawSteer);
+            this.driftTimer += dtFactor * (isBraking ? 1.35 : 1.0);
+            if (this.driftSparkCooldown > 0) this.driftSparkCooldown -= dtFactor;
+            if (this.driftTimer > 18 && this.driftSparkCooldown <= 0) {
+                this.driftSparkCooldown = 5;
+                const sparkColor = this.driftTimer > 52 ? '#FFD700' : '#00E5FF';
+                const vmDrift = this.getViewportMetrics(this.getW(), this.getH());
+                const driftScreenX = this.getW() / 2 + (this.playerX - this.camX) * vmDrift.rwCar * 0.72;
+                this.emitSparks(driftScreenX, vmDrift.carY + 12, 2, sparkColor);
             }
-            if (hitRoadside) {
-                this.propHitCooldown = 34;
-                this.speed = Math.min(this.speed, 84);
-                this.turboTimer = 0;
-                this.skidTimer = 24;
-                this.playerX = Math.sign(this.playerX) * 0.94;
-                if (window.soundController) window.soundController.playOops();
-                this.emitSparks(this.getW() / 2, vm.carY, 14, '#FF6D00');
+        } else {
+            // Al soltar el giro después de cargar derrape: ¡Mini-Turbo!
+            if (this.driftTimer >= 26 && !this.offRoad && this.speed > 105) {
+                const isSuper = this.driftTimer >= 58;
+                this.miniTurboTimer = isSuper ? 55 : 36;
+                if (window.soundController) window.soundController.playTurbo();
+                const vmBoost = this.getViewportMetrics(this.getW(), this.getH());
+                this.emitSparks(this.getW() / 2, vmBoost.carY + 10, isSuper ? 12 : 7, isSuper ? '#FFD700' : '#00E5FF');
                 this.overtakePopups.push({
-                    text: '💥 ¡BORDE DE PISTA!',
-                    color: '#FF5252',
+                    text: isSuper ? '🔥 ¡SUPER DRIFT!' : '✨ ¡DRIFT TURBO!',
+                    color: isSuper ? '#FFD700' : '#00E5FF',
                     y: this.getH() * 0.44,
-                    life: 38
+                    life: 36
                 });
             }
+            this.driftTimer = 0;
+            this.driftDir = 0;
         }
 
+        // Fuerza de giro progresiva + leve empuje centrífugo (predecible, nunca te arroja de golpe)
+        const targetVx = this.steerAxis * 0.036 * pilot.steerMult * moveAuthority * offRoadGrip * (isBraking ? 1.16 : 1.0);
+        const speedNorm = this.speed / 285;
+        const gentleCurvePull = (this.speed > 35 && Math.abs(curCurve) >= 1.2)
+            ? -curCurve * (speedNorm * speedNorm) * (turningIntoCurve ? 0.0012 : 0.0022)
+            : 0;
+
+        // Auto-centrado muy suave al enderezar tras una curva para evitar rebotes laterales
+        const desiredVx = targetVx + gentleCurvePull;
+        const vxSmooth = rawSteer === 0 ? 0.16 : 0.14;
+        this.playerVx += (desiredVx - this.playerVx) * Math.min(1, vxSmooth * dtFactor);
+        this.playerX += this.playerVx * dtFactor;
+
+        // Límite suave de pista (en vez de rebotar violentamente contra carteles)
+        if (Math.abs(this.playerX) > 1.32) {
+            this.playerX = Math.sign(this.playerX) * 1.32;
+            this.playerVx *= 0.25;
+        }
+
+        // Inclinación visual suave del auto al doblar y derrapar
+        const driftVisualBonus = this.driftTimer > 12 ? this.driftDir * 0.28 : 0;
+        const targetTilt = this.steerAxis * moveAuthority + driftVisualBonus;
+        this.tilt += (targetTilt - this.tilt) * Math.min(1, 0.16 * dtFactor);
+
+        // Cámara chase suave con auto-centrado y anticipación hacia la curva (look-ahead)
+        const targetCamX = this.playerX * 0.44;
+        this.camX += (targetCamX - this.camX) * Math.min(1, 0.10 * dtFactor);
+        const targetCurveLook = Math.max(-1, Math.min(1, aheadCurve / 9.5));
+        this.camCurveLook += (targetCurveLook - this.camCurveLook) * Math.min(1, 0.055 * dtFactor);
+
         if (window.soundController) {
-            window.soundController.updateEngine(this.speed / 280, isAccelerating || this.turboTimer > 0);
+            window.soundController.updateEngine(this.speed / 280, isAccelerating || this.turboTimer > 0 || this.miniTurboTimer > 0);
         }
 
         // Marcha automática Top Gear 2 (1ª a 6ª según velocidad)
@@ -1148,10 +1175,10 @@ class LanesGame {
         const safeW = w || 800;
         const safeH = h || 600;
         const isMobile = safeW < 640;
-        const horizonY = safeH * 0.40;
+        const horizonY = safeH * 0.36; // Horizonte más alto: se ven las curvas con mucha más anticipación
         const roadH = Math.max(100, safeH - horizonY);
-        const widthFactor = safeW < 600 ? (safeW * 0.84) / 1000.0 : Math.min(safeW, 950) / 1000.0;
-        const carY = safeH < 480 ? safeH - 82 : (isMobile ? safeH - 125 : safeH - 105);
+        const widthFactor = safeW < 600 ? (safeW * 0.86) / 1000.0 : Math.min(safeW, 980) / 1000.0;
+        const carY = safeH < 480 ? safeH - 80 : (isMobile ? safeH - 122 : safeH - 102);
         const carScale = isMobile ? Math.max(0.72, Math.min(0.88, (safeW * 0.84) / 450)) : 1.05;
         const objScaleFactor = Math.max(0.64, Math.min(1.0, widthFactor / 0.86));
         const rivalScaleFactor = Math.max(0.78, carScale / 1.05);
@@ -1185,7 +1212,7 @@ class LanesGame {
         const scale = 300.0 / dz;
         const roadH = h - horizonY;
         // Pista ancha y proporcional tanto en iPhone como en Desktop
-        const widthFactor = w < 600 ? (w * 0.84) / 1000.0 : Math.min(w, 950) / 1000.0;
+        const widthFactor = w < 600 ? (w * 0.86) / 1000.0 : Math.min(w, 980) / 1000.0;
 
         const screenY = horizonY + (cameraY - worldY) * scale * (roadH / 1000.0);
         const screenX = (w / 2) + (worldX - cameraX) * scale * widthFactor;
@@ -1203,7 +1230,7 @@ class LanesGame {
         const track = this.getCurrentTrack();
         ctx.clearRect(0, 0, w, h);
 
-        const horizonY = h * 0.40; // Horizonte en el 40% superior
+        const horizonY = h * 0.36; // Cámara chase más alta estilo Mario Kart / Horizon Chase
 
         // 1. CIELO Y CORDILLERA CHILENA DE FONDO
         this.drawSkyAndMountains(ctx, w, h, horizonY, track);
@@ -1212,20 +1239,20 @@ class LanesGame {
         ctx.fillStyle = track.groundColor1;
         ctx.fillRect(0, horizonY, w, h - horizonY);
 
-        // 2. CALCULAR SEGMENTOS DE CARRETERA 3D (De adelante hacia el horizonte)
+        // 2. CALCULAR SEGMENTOS DE CARRETERA 3D (Suavizados y con look-ahead hacia la curva)
         const cameraZ = this.playerZ - 280;
         const cameraY = this.cameraY + this.getRoadHill(this.playerZ);
-        const camOffsetX = this.playerX * this.worldHalfW * 0.78;
+        const camOffsetX = ((this.camX || 0) * this.worldHalfW) + ((this.camCurveLook || 0) * 44);
 
         const isLowPerf = (typeof window !== 'undefined' && window.GAME_PERF_LOW);
-        const drawDistance = isLowPerf ? 56 : 75;
+        const drawDistance = isLowPerf ? 60 : 82;
         const baseSeg = Math.floor(cameraZ / this.segmentLength);
 
         const projectedSegments = [];
         const firstAheadSeg = Math.floor(this.playerZ / this.segmentLength) + 1;
         const playerPercent = (this.playerZ % this.segmentLength) / this.segmentLength;
-        const curveMult = 1.65;
-        const firstCurve = this.getSegmentCurve(firstAheadSeg) * curveMult;
+        const curveMult = 1.24; // Curvas más largas y fluidas (sin quiebres bruscos)
+        const firstCurve = this.getSegmentCurveInterpolated(firstAheadSeg) * curveMult;
 
         let curveX = 0;
         let dx = -(firstCurve * playerPercent);
@@ -1236,9 +1263,9 @@ class LanesGame {
             const segZ = segIndex * this.segmentLength;
             const segY = this.getRoadHill(segZ);
 
-            // Curvatura real estilo Top Gear 2 (con inicialización fraccionaria sin saltos)
+            // Curvatura suavizada interpolada (cero saltos entre segmentos)
             if (segZ > this.playerZ) {
-                dx += this.getSegmentCurve(segIndex) * curveMult;
+                dx += this.getSegmentCurveInterpolated(segIndex) * curveMult;
                 curveX += dx;
             }
 
@@ -2002,25 +2029,28 @@ class LanesGame {
         const cameraZ = this.playerZ - 280;
         const playerCarZ = this.playerZ + vm.carZOffset;
         const cameraY = this.cameraY + this.getRoadHill(this.playerZ);
-        const camOffsetX = this.playerX * this.worldHalfW * 0.78;
+        const camOffsetX = ((this.camX || 0) * this.worldHalfW) + ((this.camCurveLook || 0) * 44);
         const playerWorldX = this.playerX * this.worldHalfW;
 
-        // Proyectar exactamente en la profundidad visual playerCarZ (evita desfase lateral en bordes de iPhone)
+        // Proyectar exactamente en la profundidad visual playerCarZ y mantener el auto visible entre los controles táctiles
         const proj = this.project(playerWorldX, this.getRoadHill(this.playerZ), playerCarZ, camOffsetX, cameraY, cameraZ, horizonY, w, h);
-        const carX = proj ? proj.x : w / 2;
+        const rawCarX = proj ? proj.x : w / 2;
+        const safeMinX = w * 0.28;
+        const safeMaxX = w * 0.72;
+        const carX = Math.max(safeMinX, Math.min(safeMaxX, rawCarX));
         const rumbleY = (!this.won && this.speed > 15)
-            ? (this.offRoad ? (Math.random() - 0.5) * 3.6 : (this.onKerb ? (Math.random() - 0.5) * 1.6 : 0))
+            ? (this.offRoad ? (Math.random() - 0.5) * 2.8 : (this.onKerb ? (Math.random() - 0.5) * 1.2 : 0))
             : 0;
         const carY = vm.carY + rumbleY;
         const carScale = vm.carScale;
 
-        const hasTurbo = this.turboTimer > 0;
+        const hasTurbo = this.turboTimer > 0 || this.miniTurboTimer > 0;
         const isSkidding = this.skidTimer > 0;
         const isBraking = Boolean(this.keys && this.keys.brake) && !this.won;
         const isAccelerating = Boolean(this.keys && this.keys.gas) && !isBraking && !this.won;
         const teamId = GAME_CONFIG.selectedTeam || 'ferrari';
         const teamNum = GAME_CONFIG.teams && GAME_CONFIG.teams[teamId] ? GAME_CONFIG.teams[teamId].number : 1;
-        const visualTilt = Math.max(-1.35, Math.min(1.35, this.tilt * 1.25));
+        const visualTilt = Math.max(-1.25, Math.min(1.25, this.tilt * 1.15));
 
         drawF1CarRearView(
             ctx,
