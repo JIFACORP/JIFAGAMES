@@ -239,6 +239,55 @@
   let serveTimer = 0;
   let deliveryLoadTimer = 0;
   let spendTimer = 0;
+  let activeDwellPad = null;
+  let padDwellTimer = 0;
+  let padSpendUnlocked = false;
+  const PAD_TRIGGER_RADIUS = 1.08;
+  const PAD_STAY_RADIUS = 1.28;
+  const PAD_DWELL_SECONDS = 0.6;
+
+  // Shared lightweight radial progress ring shown only while standing still on a pad to confirm purchase
+  const dwellCanvas = document.createElement("canvas");
+  dwellCanvas.width = 128;
+  dwellCanvas.height = 128;
+  const dwellCtx = dwellCanvas.getContext("2d");
+  const dwellTex = new THREE.CanvasTexture(dwellCanvas);
+  dwellTex.encoding = THREE.sRGBEncoding;
+  const dwellRingMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.15, 3.15),
+    new THREE.MeshBasicMaterial({ map: dwellTex, transparent: true, depthWrite: false })
+  );
+  dwellRingMesh.rotation.x = -Math.PI / 2;
+  dwellRingMesh.position.y = 0.09;
+  dwellRingMesh.visible = false;
+  scene.add(dwellRingMesh);
+  let lastDwellPct = -1;
+  let lastDwellReady = false;
+
+  function drawDwellRing(progress, ready) {
+    const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
+    if (pct === lastDwellPct && ready === lastDwellReady) return;
+    lastDwellPct = pct;
+    lastDwellReady = ready;
+    dwellCtx.clearRect(0, 0, 128, 128);
+    // Subtle dark track
+    dwellCtx.beginPath();
+    dwellCtx.arc(64, 64, 54, 0, Math.PI * 2);
+    dwellCtx.strokeStyle = "rgba(17, 92, 42, 0.35)";
+    dwellCtx.lineWidth = 10;
+    dwellCtx.stroke();
+    // Bright radial charge arc
+    const start = -Math.PI / 2;
+    const end = start + Math.PI * 2 * (ready ? 1 : progress);
+    dwellCtx.beginPath();
+    dwellCtx.arc(64, 64, 54, start, end);
+    dwellCtx.strokeStyle = ready ? "#22e564" : "#ffe066";
+    dwellCtx.lineWidth = 10;
+    dwellCtx.lineCap = "round";
+    dwellCtx.stroke();
+    dwellTex.needsUpdate = true;
+  }
+
   let autoDough1Timer = 0;
   let autoDough2Timer = 0;
   let steamTimer = 0;
@@ -1583,13 +1632,60 @@
         }
       }
 
-      // Spend cash on upgrade pads
+      // Spend cash on upgrade pads only after standing still briefly (~0.6s) to prevent accidental buys
       spendTimer -= dt;
-      for (let i = 0; i < world.pads.length; i++) {
-        const p = world.pads[i];
-        if (!p.group.visible || p.completed) continue;
-        const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-        if (d < 1.45 && state.cash > 0 && spendTimer <= 0) {
+      const moveSpeed = Math.hypot(player.velX || 0, player.velZ || 0);
+      const isStandingStill = moveSpeed < 0.9;
+      let candidatePad = null;
+      let candidateDist = Infinity;
+
+      if (state.cash > 0) {
+        for (let i = 0; i < world.pads.length; i++) {
+          const p = world.pads[i];
+          if (!p.group.visible || p.completed) continue;
+          const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+          const radius = (activeDwellPad === p && padSpendUnlocked) ? PAD_STAY_RADIUS : PAD_TRIGGER_RADIUS;
+          if (d < radius && d < candidateDist) {
+            candidatePad = p;
+            candidateDist = d;
+          }
+        }
+      }
+
+      if (!candidatePad) {
+        activeDwellPad = null;
+        padDwellTimer = 0;
+        padSpendUnlocked = false;
+        dwellRingMesh.visible = false;
+      } else {
+        if (activeDwellPad !== candidatePad) {
+          activeDwellPad = candidatePad;
+          padDwellTimer = 0;
+          padSpendUnlocked = false;
+        }
+
+        if (!padSpendUnlocked) {
+          if (isStandingStill) {
+            padDwellTimer += dt;
+            if (padDwellTimer >= PAD_DWELL_SECONDS) {
+              padSpendUnlocked = true;
+            }
+          } else {
+            // Walking across the pad never drains cash and resets confirmation progress
+            padDwellTimer = 0;
+          }
+        }
+
+        if (padDwellTimer > 0.04 || padSpendUnlocked) {
+          dwellRingMesh.position.set(candidatePad.x, 0.09, candidatePad.z);
+          dwellRingMesh.visible = true;
+          drawDwellRing(padDwellTimer / PAD_DWELL_SECONDS, padSpendUnlocked);
+        } else {
+          dwellRingMesh.visible = false;
+        }
+
+        if (padSpendUnlocked && spendTimer <= 0) {
+          const p = candidatePad;
           spendTimer = 0.03;
           const chunk = Math.min(state.cash, p.remaining, Math.max(5, Math.ceil(p.cost / 24)));
           state.cash -= chunk;
@@ -1611,11 +1707,16 @@
           p.redraw(state.cash >= p.remaining);
           if (p.remaining <= 0.01) {
             p.remaining = 0;
+            activeDwellPad = null;
+            padDwellTimer = 0;
+            padSpendUnlocked = false;
+            dwellRingMesh.visible = false;
             completeUpgrade(p);
           }
-          break;
         }
       }
+    } else {
+      dwellRingMesh.visible = false;
     }
 
     // Automation conveyor belts spawning items
