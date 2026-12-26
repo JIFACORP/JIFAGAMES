@@ -106,6 +106,25 @@
         this.tone(n, n, 0.16, "sine", 0.12, i * 0.055);
       });
     }
+
+    playHorn() {
+      if (!this.canPlay("horn", 250)) return;
+      this.tone(440, 460, 0.12, "sawtooth", 0.09, 0);
+      this.tone(554, 580, 0.18, "sawtooth", 0.1, 0.14);
+    }
+
+    playBunnyHop() {
+      if (!this.canPlay("hop", 180)) return;
+      this.tone(520, 760, 0.06, "sine", 0.035);
+    }
+
+    playBranchUnlock() {
+      if (!this.canPlay("branch", 400)) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+      notes.forEach((n, i) => {
+        this.tone(n, n * 1.01, 0.28, "triangle", 0.15, i * 0.08);
+      });
+    }
   }
 
   window.SoundFX = new SoundFX();

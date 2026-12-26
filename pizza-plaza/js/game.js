@@ -1,10 +1,10 @@
-// Core game loop, physics, automation belts, progression & controls for Pizza Plaza 3D
+// Core game loop: Joaquín, Francisca, Daniela, Ignacio (Moto Delivery), Pana Rabit, Heladería, Mesas VIP & Sucursales!
 (function () {
   const E = window.PizzaEntities;
   const W = window.PizzaWorld;
   const SFX = window.SoundFX;
 
-  const SAVE_KEY = "pizza_plaza_3d_save_v2";
+  const SAVE_KEY = "pizza_plaza_3d_save_v3";
 
   // DOM refs
   const container = document.getElementById("game-container");
@@ -13,6 +13,8 @@
   const cashPillEl = document.getElementById("cash-pill");
   const servedValueEl = document.getElementById("served-value");
   const autoValueEl = document.getElementById("auto-value");
+  const branchIconEl = document.getElementById("branch-icon");
+  const branchValueEl = document.getElementById("branch-value");
   const levelBadgeEl = document.getElementById("level-badge");
   const levelGoalEl = document.getElementById("level-goal");
   const levelTimerEl = document.getElementById("level-timer");
@@ -37,10 +39,10 @@
   // Three.js scene setup
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8ed6ff);
-  scene.fog = new THREE.Fog(0x9ce0ff, 34, 72);
+  scene.fog = new THREE.Fog(0x9ce0ff, 38, 82);
 
-  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 120);
-  camera.position.set(0, 21.5, 19.5);
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 135);
+  camera.position.set(0, 23.8, 21.8);
   camera.lookAt(0, 0, 0.8);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -53,48 +55,72 @@
   renderer.toneMappingExposure = 0.86;
   container.appendChild(renderer.domElement);
 
-  // Crisp sunny daylight rig (balanced contrast so colors POP!)
   const hemiLight = new THREE.HemisphereLight(0xfff7e6, 0x4b7a38, 0.56);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(0xfff2d2, 0.86);
-  sunLight.position.set(16, 26, 14);
+  sunLight.position.set(18, 28, 15);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 70;
-  sunLight.shadow.camera.left = -20;
-  sunLight.shadow.camera.right = 20;
-  sunLight.shadow.camera.top = 20;
-  sunLight.shadow.camera.bottom = -20;
+  sunLight.shadow.camera.far = 78;
+  sunLight.shadow.camera.left = -24;
+  sunLight.shadow.camera.right = 24;
+  sunLight.shadow.camera.top = 22;
+  sunLight.shadow.camera.bottom = -22;
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight);
 
-  // Build world & entities
+  // Build world & cast of characters!
   const world = W.buildWorld(scene);
   const player = E.createPlayer(scene);
+  const panaRabit = E.createPanaRabit(scene);
+  const ignacioMoto = E.createIgnacioMoto(scene);
   const particles = E.createParticles(scene);
 
-  // Level definitions (increasingly challenging!)
+  // Sucursales / Branches configuration
+  const BRANCHES = [
+    { icon: "🌳", short: "Plaza", fullName: "Plaza del Parque", mult: 1, nextCost: 2400 },
+    { icon: "🏖️", short: "Playa", fullName: "Costanera en la Playa", mult: 2, nextCost: 5800 },
+    { icon: "❄️", short: "Nieve", fullName: "Campamento en la Nieve", mult: 3.5, nextCost: 12500 },
+    { icon: "🎡", short: "Neón", fullName: "Feria Nocturna Neón", mult: 5.5, nextCost: 25000 }
+  ];
+
+  function getBranchInfo(branchNum) {
+    const idx = (branchNum - 1) % BRANCHES.length;
+    const preset = BRANCHES[idx];
+    const loops = Math.floor((branchNum - 1) / BRANCHES.length);
+    const mult = +(preset.mult * Math.pow(2.5, loops)).toFixed(1);
+    const nextCost = Math.round(preset.nextCost * Math.pow(3.2, loops));
+    return {
+      icon: preset.icon,
+      short: preset.short,
+      fullName: loops > 0 ? preset.fullName + " ★" + (loops + 1) : preset.fullName,
+      mult,
+      nextCost
+    };
+  }
+
+  // Level definitions (escalating challenge)
   const LEVEL_PRESETS = [
     { target: 15, time: 75, cookMult: 1.0, bonus: 80, vipGap: 20, patience: 0, title: "Apertura en la Plaza" },
-    { target: 35, time: 85, cookMult: 1.08, bonus: 140, vipGap: 18, patience: 22, title: "Hora Pico" },
-    { target: 60, time: 90, cookMult: 1.16, bonus: 220, vipGap: 15, patience: 18, title: "Lluvia de Pedidos" },
-    { target: 95, time: 95, cookMult: 1.24, bonus: 320, vipGap: 13, patience: 15, title: "Festival de Pizzas" },
-    { target: 140, time: 100, cookMult: 1.32, bonus: 450, vipGap: 11, patience: 13, title: "Gran Inauguración" }
+    { target: 35, time: 85, cookMult: 1.07, bonus: 150, vipGap: 18, patience: 22, title: "Hora Pico" },
+    { target: 60, time: 90, cookMult: 1.14, bonus: 250, vipGap: 15, patience: 19, title: "Lluvia de Pedidos" },
+    { target: 95, time: 95, cookMult: 1.22, bonus: 380, vipGap: 13, patience: 16, title: "Festival Gourmet" },
+    { target: 140, time: 100, cookMult: 1.3, bonus: 550, vipGap: 11, patience: 14, title: "Gran Franquicia" }
   ];
 
   function getLevelConfig(lvl) {
     if (lvl <= LEVEL_PRESETS.length) return LEVEL_PRESETS[lvl - 1];
     const extra = lvl - LEVEL_PRESETS.length;
     return {
-      target: Math.round(140 * Math.pow(1.36, extra)),
-      time: Math.max(75, 100 - extra * 3),
-      cookMult: Math.min(1.85, 1.32 + extra * 0.08),
-      bonus: 450 + extra * 120,
+      target: Math.round(140 * Math.pow(1.32, extra)),
+      time: Math.max(78, 102 - extra * 2),
+      cookMult: Math.min(1.75, 1.3 + extra * 0.06),
+      bonus: Math.round((550 + extra * 180) * getBranchInfo(state.branch).mult),
       vipGap: Math.max(8, 11 - extra),
-      patience: Math.max(9, 13 - extra * 0.8),
-      title: "Fiebre de Pizzas " + lvl
+      patience: Math.max(10, 14 - extra * 0.6),
+      title: "Fiebre Mundial " + lvl
     };
   }
 
@@ -102,17 +128,25 @@
   const state = {
     started: false,
     paused: false,
+    branch: 1,
     level: 1,
     levelServed: 0,
     levelTimeLeft: LEVEL_PRESETS[0].time,
     cash: 0,
     served: 0,
     turboLevel: 0,
+    gourmetLevel: 0,
     beltDough1: false,
     oven2: false,
     beltPizza1: false,
     beltPizza2: false,
-    celebratedAllAuto: false,
+    panaRabit: false,
+    patineta: false,
+    mesasVip: false,
+    heladeria: false,
+    beltHelado: false,
+    motoIgnacio: false,
+    beltDelivery: false,
     cashCombo: 0,
     cashComboTimer: 0,
     lastHint: ""
@@ -143,32 +177,41 @@
   }
 
   const routeDough1 = createBeltRoute([
-    new THREE.Vector3(-6.3, 0.82, -3.2),
-    new THREE.Vector3(-3.65, 0.82, -3.2)
+    new THREE.Vector3(-9.15, 0.82, -3.4),
+    new THREE.Vector3(-6.65, 0.82, -3.4)
   ]);
   const routeDough2 = createBeltRoute([
-    new THREE.Vector3(-8.0, 0.88, -3.7),
-    new THREE.Vector3(-8.0, 0.88, -5.15),
-    new THREE.Vector3(3.35, 0.88, -5.15),
-    new THREE.Vector3(3.35, 0.88, -3.2)
+    new THREE.Vector3(-10.8, 0.88, -4.35),
+    new THREE.Vector3(-10.8, 0.88, -5.55),
+    new THREE.Vector3(-0.65, 0.88, -5.55),
+    new THREE.Vector3(-0.65, 0.88, -3.4)
   ]);
   const routePizza1 = createBeltRoute([
-    new THREE.Vector3(-1.6, 0.78, -0.85),
-    new THREE.Vector3(-1.6, 0.78, 4.9)
+    new THREE.Vector3(-4.6, 0.78, -1.05),
+    new THREE.Vector3(-4.6, 0.78, 4.9)
   ]);
   const routePizza2 = createBeltRoute([
-    new THREE.Vector3(5.4, 0.78, -0.85),
-    new THREE.Vector3(5.4, 0.78, 4.9)
+    new THREE.Vector3(1.4, 0.78, -1.05),
+    new THREE.Vector3(1.4, 0.78, 4.9)
+  ]);
+  const routeIceCream = createBeltRoute([
+    new THREE.Vector3(7.4, 0.78, -1.05),
+    new THREE.Vector3(7.4, 0.78, 4.9)
+  ]);
+  const routeDelivery = createBeltRoute([
+    new THREE.Vector3(7.4, 0.86, -1.05),
+    new THREE.Vector3(10.8, 0.86, -0.8)
   ]);
 
   // Dynamic collections
-  const binPizzas = []; // raw pizzas piled in the bin
-  const supplyBeltItems = []; // decorative raw pizzas traveling from food truck to bin
-  const autoBeltItems = []; // { mesh, route, dist, speed, kind, ovenIdx }
-  const flyingItems = []; // { mesh, start, end, height, t, duration, onArrive, spin }
-  const groundCash = []; // { mesh, value, pos, vel, landed }
-  const customers = []; // hungry crowd
-  const popAnims = []; // { obj, t, duration }
+  const binPizzas = [];
+  const supplyBeltItems = [];
+  const autoBeltItems = [];
+  const flyingItems = [];
+  const groundCash = [];
+  const customers = [];
+  const vipDiners = [];
+  const popAnims = [];
 
   // Timers
   let supplySpawnTimer = 0;
@@ -177,6 +220,7 @@
   let depositTimer = 0;
   let outputPickupTimer = 0;
   let serveTimer = 0;
+  let deliveryLoadTimer = 0;
   let spendTimer = 0;
   let autoDough1Timer = 0;
   let autoDough2Timer = 0;
@@ -186,39 +230,63 @@
   let elapsed = 0;
   let toastTimer = 0;
 
-  // Input state
+  // Input
   const keys = {};
-  const joy = {
-    active: false,
-    id: null,
-    originX: 0,
-    originY: 0,
-    dx: 0,
-    dy: 0,
-    maxR: 46
-  };
+  const joy = { active: false, id: null, originX: 0, originY: 0, dx: 0, dy: 0, maxR: 46 };
 
-  // Initialize raw pizza bin with generous overflowing mound
+  function getBillValue() {
+    const bMult = getBranchInfo(state.branch).mult;
+    const gMult = Math.pow(1.34, state.gourmetLevel);
+    return Math.max(10, Math.round(10 * bMult * gMult));
+  }
+
+  function formatCash(n) {
+    const v = Math.floor(n);
+    if (v >= 1000000) return (v / 1000000).toFixed(2) + "M";
+    if (v >= 10000) return (v / 1000).toFixed(1) + "k";
+    return String(v);
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + ":" + (r < 10 ? "0" : "") + r;
+  }
+
+  function countUnlockedMajor() {
+    return (
+      (state.beltDough1 ? 1 : 0) +
+      (state.oven2 ? 1 : 0) +
+      (state.beltPizza1 ? 1 : 0) +
+      (state.beltPizza2 ? 1 : 0) +
+      (state.panaRabit ? 1 : 0) +
+      (state.patineta ? 1 : 0) +
+      (state.mesasVip ? 1 : 0) +
+      (state.heladeria ? 1 : 0) +
+      (state.beltHelado ? 1 : 0) +
+      (state.motoIgnacio ? 1 : 0)
+    );
+  }
+
   function seedBin(count) {
-    for (let i = 0; i < count; i++) {
-      spawnBinPizza(false);
-    }
+    for (let i = 0; i < count; i++) spawnBinPizza(false);
   }
 
   function spawnBinPizza(fromChute) {
-    if (binPizzas.length >= 96) return;
+    if (binPizzas.length >= 76) return;
     const mesh = E.createPizzaMesh(false);
     const b = world.binBounds;
     const idx = binPizzas.length;
-    const layer = Math.floor(idx / 24);
+    const layer = Math.floor(idx / 20);
     const col = idx % 4;
-    const row = Math.floor((idx % 24) / 4);
-    const tx = b.minX + 0.55 + col * 0.96 + (Math.random() - 0.5) * 0.45;
-    const tz = b.minZ + 0.5 + row * 0.92 + (Math.random() - 0.5) * 0.45;
+    const row = Math.floor((idx % 20) / 4);
+    const tx = b.minX + 0.52 + col * 0.92 + (Math.random() - 0.5) * 0.35;
+    const tz = b.minZ + 0.48 + row * 0.88 + (Math.random() - 0.5) * 0.35;
     const ty = 0.32 + layer * 0.145 + Math.random() * 0.04;
 
     if (fromChute) {
-      const start = new THREE.Vector3(-8.4, 1.0, -4.1);
+      const start = new THREE.Vector3(-11.4, 1.0, -4.5);
       const end = new THREE.Vector3(tx, ty, tz);
       scene.add(mesh);
       mesh.position.copy(start);
@@ -226,9 +294,9 @@
         mesh,
         start,
         end,
-        height: 1.2,
+        height: 1.15,
         t: 0,
-        duration: 0.32,
+        duration: 0.3,
         spin: 2.2,
         onArrive() {
           mesh.rotation.set(0, Math.random() * Math.PI * 2, 0);
@@ -244,31 +312,43 @@
     }
   }
 
-  // Initialize lively hungry crowd behind the fence
   function seedCrowd() {
-    const total = 74;
+    const total = 82;
     for (let i = 0; i < total; i++) {
-      const c = E.createCustomer(scene, false);
-      const row = Math.floor(i / 15);
-      const col = i % 15;
-      c.targetX = -10.2 + col * 1.44 + (row % 2) * 0.45 + (Math.random() - 0.5) * 0.3;
+      const c = E.createCustomer(scene, false, "pizza");
+      const row = Math.floor(i / 17);
+      const col = i % 17;
+      c.targetX = -12.6 + col * 1.56 + (row % 2) * 0.45 + (Math.random() - 0.5) * 0.3;
       c.targetZ = 6.45 + row * 1.05 + Math.random() * 0.28;
-      c.x = c.targetX + (Math.random() - 0.5) * 1.4;
-      c.z = c.targetZ + Math.random() * 1.5;
+      c.x = c.targetX + (Math.random() - 0.5) * 1.2;
+      c.z = c.targetZ + Math.random() * 1.4;
       c.group.position.set(c.x, 0, c.z);
       customers.push(c);
     }
   }
 
+  function ensureVipDiners() {
+    if (vipDiners.length > 0) return;
+    world.vipPatio.seatPositions.forEach((sp, idx) => {
+      const d = E.createCustomer(scene, true, idx % 2 === 0 ? "pizza" : "icecream");
+      d.group.position.set(sp.x, 0, sp.z + 0.92);
+      d.group.rotation.y = Math.PI;
+      d.bubble.visible = false;
+      vipDiners.push(d);
+    });
+  }
+
   function assignCustomerSlot(c) {
-    c.targetX = (Math.random() - 0.5) * 19.8;
+    c.targetX = (Math.random() - 0.5) * 25.4;
     c.targetZ = 6.45 + Math.random() * 4.2;
+    if (!c.isVip) {
+      c.setWantType(state.heladeria && Math.random() < 0.36 ? "icecream" : "pizza");
+    }
   }
 
   function showToast(text, duration) {
     toastEl.textContent = text;
     toastEl.classList.remove("hidden");
-    // retrigger animation
     toastEl.style.animation = "none";
     toastEl.offsetHeight;
     toastEl.style.animation = "";
@@ -282,28 +362,22 @@
     setTimeout(() => cashPillEl.classList.remove("bump"), 140);
   }
 
-  function formatTime(sec) {
-    const s = Math.max(0, Math.ceil(sec));
-    const m = Math.floor(s / 60);
-    const r = s % 60;
-    return m + ":" + (r < 10 ? "0" : "") + r;
-  }
-
-  let modalMode = null; // 'win' | 'fail'
+  let modalMode = null; // 'win' | 'fail' | 'branch'
 
   function openLevelWinModal() {
     const cfg = getLevelConfig(state.level);
+    const bonus = Math.round(cfg.bonus * getBranchInfo(state.branch).mult);
     state.paused = true;
     modalMode = "win";
-    state.cash += cfg.bonus;
+    state.cash += bonus;
     SFX.playUpgrade();
     particles.spawnConfetti(new THREE.Vector3(0, 3.2, 1.2), 55);
-    particles.spawnConfetti(new THREE.Vector3(-4, 2.8, 0.5), 30);
-    particles.spawnConfetti(new THREE.Vector3(4, 2.8, 0.5), 30);
+    particles.spawnConfetti(new THREE.Vector3(-5, 2.8, 0.5), 30);
+    particles.spawnConfetti(new THREE.Vector3(5, 2.8, 0.5), 30);
     modalEmojiEl.textContent = "🎉";
     modalTitleEl.textContent = "¡Nivel " + state.level + " Superado!";
-    modalSubtitleEl.textContent = "¡Francisca y Joaquín son un equipazo! El próximo nivel será más rápido.";
-    modalBonusEl.textContent = "+$" + cfg.bonus + " bono";
+    modalSubtitleEl.textContent = "¡Equipazo con Joaquín, Francisca, Daniela, Ignacio y el Pana Rabit!";
+    modalBonusEl.textContent = "+$" + formatCash(bonus) + " bono";
     modalBonusEl.classList.remove("fail");
     btnModalAction.textContent = "¡SIGUIENTE NIVEL!";
     levelModal.classList.remove("hidden");
@@ -317,10 +391,27 @@
     modalMode = "fail";
     modalEmojiEl.textContent = "⏰";
     modalTitleEl.textContent = "¡Se acabó el tiempo!";
-    modalSubtitleEl.textContent = "Llegaron a " + state.levelServed + " / " + cfg.target + " pizzas. ¡Conservás todas tus mejoras!";
+    modalSubtitleEl.textContent =
+      "Llegaron a " + state.levelServed + " / " + cfg.target + " pedidos. ¡Conservás todas tus mejoras!";
     modalBonusEl.textContent = "Nivel " + state.level + " • " + cfg.title;
     modalBonusEl.classList.add("fail");
     btnModalAction.textContent = "REINTENTAR NIVEL";
+    levelModal.classList.remove("hidden");
+  }
+
+  function openNewBranchModal() {
+    const bInfo = getBranchInfo(state.branch);
+    state.paused = true;
+    modalMode = "branch";
+    SFX.playBranchUnlock();
+    particles.spawnConfetti(new THREE.Vector3(0, 3.5, 1.0), 75);
+    modalEmojiEl.textContent = bInfo.icon;
+    modalTitleEl.textContent = "¡Nueva Sucursal!";
+    modalSubtitleEl.textContent =
+      "Abrieron \"" + bInfo.fullName + "\". ¡Todas las ventas ahora valen ×" + bInfo.mult + "!";
+    modalBonusEl.textContent = "Ganancias ×" + bInfo.mult;
+    modalBonusEl.classList.remove("fail");
+    btnModalAction.textContent = "¡INAUGURAR SUCURSAL!";
     levelModal.classList.remove("hidden");
   }
 
@@ -330,8 +421,10 @@
       state.level += 1;
     }
     const nextCfg = getLevelConfig(state.level);
-    state.levelServed = 0;
-    state.levelTimeLeft = nextCfg.time;
+    if (modalMode === "win" || modalMode === "fail" || modalMode === "branch") {
+      state.levelServed = 0;
+      state.levelTimeLeft = nextCfg.time;
+    }
     state.paused = false;
     modalMode = null;
     levelModal.classList.add("hidden");
@@ -345,16 +438,14 @@
   });
 
   function updateHUD() {
-    cashValueEl.textContent = Math.floor(state.cash);
+    cashValueEl.textContent = formatCash(state.cash);
     servedValueEl.textContent = state.served;
-    const autoCount =
-      (state.beltDough1 ? 1 : 0) +
-      (state.oven2 ? 1 : 0) +
-      (state.beltPizza1 ? 1 : 0) +
-      (state.beltPizza2 ? 1 : 0);
-    autoValueEl.textContent = autoCount + "/4";
+    autoValueEl.textContent = countUnlockedMajor() + "/10";
 
-    // Level HUD
+    const bInfo = getBranchInfo(state.branch);
+    branchIconEl.textContent = bInfo.icon;
+    branchValueEl.textContent = bInfo.short + " ×" + bInfo.mult;
+
     const cfg = getLevelConfig(state.level);
     levelBadgeEl.textContent = "NIVEL " + state.level;
     levelGoalEl.textContent = Math.min(state.levelServed, cfg.target) + " / " + cfg.target + " 🍕";
@@ -364,11 +455,12 @@
     levelProgressFillEl.style.width = pct + "%";
     levelTitleEl.textContent = cfg.title;
 
-    // Sync Joaquín's back cash visual tower smoothly (1 visual bill per $10, capped at 36)
-    const targetBills = Math.min(36, Math.floor(state.cash / 10));
+    // Visual cash tower on Joaquín's back (scaled smoothly to current bill value)
+    const unit = Math.max(10, getBillValue());
+    const targetBills = Math.min(34, Math.floor(state.cash / unit));
     while (player.cashVisuals.length < targetBills) {
       const m = E.createCashMesh();
-      m.position.set(player.pos.x, 1.2 + player.cashVisuals.length * 0.145, player.pos.z);
+      m.position.set(player.pos.x, 1.0 + player.cashVisuals.length * 0.145, player.pos.z);
       scene.add(m);
       player.cashVisuals.push({ mesh: m });
     }
@@ -400,36 +492,105 @@
   }
 
   function getCookDuration() {
-    const speeds = [1.05, 0.62, 0.4, 0.27];
-    const base = speeds[Math.min(state.turboLevel, speeds.length - 1)];
+    const base = Math.max(0.18, 1.02 * Math.pow(0.76, state.turboLevel));
     const cfg = getLevelConfig(state.level);
-    // Higher levels slightly increase baking challenge, encouraging conveyor & Turbo upgrades!
     return base * Math.min(1.45, cfg.cookMult);
   }
 
   function getBeltSpeed() {
-    return 1.0 + state.turboLevel * 0.38;
+    return 1.0 + state.turboLevel * 0.34;
   }
 
-  function applyTurboStats() {
-    player.speed = 7.4 + state.turboLevel * 1.15;
-    player.maxFood = 16 + state.turboLevel * 6;
+  function applyStatsAndVisuals() {
+    player.setSkateboard(state.patineta);
+    player.speed = 7.5 + (state.patineta ? 2.7 : 0) + Math.min(3.2, state.turboLevel * 0.45);
+    player.maxFood = 16 + (state.patineta ? 8 : 0) + state.turboLevel * 3;
     world.ovens.forEach((ov) => {
       ov.turboRing.visible = state.turboLevel > 0;
     });
+    panaRabit.unlocked = state.panaRabit;
+    panaRabit.group.visible = state.panaRabit;
+    world.vipPatio.unlocked = state.mesasVip;
+    world.vipPatio.group.visible = state.mesasVip;
+    if (state.mesasVip) {
+      ensureVipDiners();
+      vipDiners.forEach((d) => (d.group.visible = true));
+    } else {
+      vipDiners.forEach((d) => (d.group.visible = false));
+    }
+    world.iceCreamStand.unlocked = state.heladeria;
+    world.iceCreamStand.group.visible = state.heladeria;
+    world.iceCreamStand.hasOutBelt = state.beltHelado;
+    world.beltIceCream.group.visible = state.beltHelado;
+
+    world.deliveryStation.unlocked = state.motoIgnacio;
+    world.deliveryStation.group.visible = state.motoIgnacio;
+    world.deliveryStation.hasBelt = state.beltDelivery;
+    world.beltDelivery.group.visible = state.beltDelivery;
+    if (state.motoIgnacio && ignacioMoto.state === "hidden") {
+      startIgnacioArrival();
+    } else if (!state.motoIgnacio) {
+      ignacioMoto.state = "hidden";
+      ignacioMoto.group.visible = false;
+    }
+
+    world.applyBranchTheme(state.branch, hemiLight, sunLight);
+  }
+
+  function startIgnacioArrival() {
+    ignacioMoto.state = "arriving";
+    ignacioMoto.group.visible = true;
+    ignacioMoto.group.position.set(12.6, 0, -13.5);
+    ignacioMoto.group.rotation.set(0, 0, 0);
+    ignacioMoto.orderCount = 0;
+    ignacioMoto.orderTarget = 5 + Math.min(5, Math.floor(state.level / 2));
+    ignacioMoto.setOrderUI(0, ignacioMoto.orderTarget);
+    ignacioMoto.orderSprite.visible = false;
   }
 
   function updatePadVisibility() {
+    const unlockedCount = countUnlockedMajor();
+    const bInfo = getBranchInfo(state.branch);
+
     world.pads.forEach((p) => {
       if (p.id === "belt_pizza_2") {
-        const shouldShow = state.oven2 && !state.beltPizza2;
-        if (shouldShow && !p.visible) {
+        const show = state.oven2 && !state.beltPizza2;
+        if (show && !p.visible) {
           p.visible = true;
           addPopAnim(p.group);
         }
         p.group.visible = p.visible && !p.completed;
-      } else if (p.id === "turbo") {
-        p.group.visible = !p.completed;
+      } else if (p.id === "belt_helado") {
+        const show = state.heladeria && !state.beltHelado;
+        if (show && !p.visible) {
+          p.visible = true;
+          addPopAnim(p.group);
+        }
+        p.group.visible = p.visible && !p.completed;
+      } else if (p.id === "belt_delivery") {
+        const show = state.motoIgnacio && !state.beltDelivery;
+        if (show && !p.visible) {
+          p.visible = true;
+          addPopAnim(p.group);
+        }
+        p.group.visible = p.visible && !p.completed;
+      } else if (p.id === "nueva_sucursal") {
+        const show = unlockedCount >= 4;
+        p.title = "SUCURSAL " + (state.branch + 1);
+        if (p.cost !== bInfo.nextCost && p.remaining === p.cost) {
+          p.cost = bInfo.nextCost;
+          p.remaining = bInfo.nextCost;
+        }
+        if (show && !p.visible) {
+          p.visible = true;
+          p.cost = bInfo.nextCost;
+          p.remaining = bInfo.nextCost;
+          addPopAnim(p.group);
+          showToast("🚚 ¡Ya podés abrir la Sucursal " + (state.branch + 1) + "!", 3.2);
+        }
+        p.group.visible = show && !p.completed;
+      } else if (p.id === "turbo" || p.id === "gourmet") {
+        p.group.visible = true;
       } else {
         p.group.visible = p.visible && !p.completed;
       }
@@ -439,97 +600,206 @@
     });
   }
 
+  function transitionToNewBranch() {
+    // Clear dynamic meshes from old plaza cleanly before starting fresh in the new themed Sucursal!
+    while (player.foodItems.length > 0) scene.remove(player.foodItems.pop().mesh);
+    while (autoBeltItems.length > 0) scene.remove(autoBeltItems.pop().mesh);
+    while (groundCash.length > 0) scene.remove(groundCash.pop().mesh);
+    world.ovens.forEach((ov) => {
+      while (ov.rawStack.length > 0) scene.remove(ov.rawStack.pop());
+      while (ov.bakedStack.length > 0) scene.remove(ov.bakedStack.pop());
+      ov.isCooking = false;
+      ov.cookTimer = 0;
+      ov.progGroup.visible = false;
+      ov.hasOutBelt = false;
+    });
+    while (world.iceCreamStand.stack.length > 0) scene.remove(world.iceCreamStand.stack.pop());
+
+    state.branch += 1;
+    state.cash = 0;
+    state.turboLevel = 0;
+    state.gourmetLevel = 0;
+    state.beltDough1 = false;
+    state.oven2 = false;
+    state.beltPizza1 = false;
+    state.beltPizza2 = false;
+    state.panaRabit = false;
+    state.patineta = false;
+    state.mesasVip = false;
+    state.heladeria = false;
+    state.beltHelado = false;
+    state.motoIgnacio = false;
+    state.beltDelivery = false;
+
+    world.ovens[1].unlocked = false;
+    world.ovens[1].group.visible = false;
+    world.beltDough1.group.visible = false;
+    world.beltDough2.group.visible = false;
+    world.beltPizza1.group.visible = false;
+    world.beltPizza2.group.visible = false;
+    world.beltIceCream.group.visible = false;
+    world.beltDelivery.group.visible = false;
+
+    // Reset all pads scaled mildly for the higher income multiplier so pacing stays snappy!
+    const costScale = Math.pow(1.45, state.branch - 1);
+    const nextBInfo = getBranchInfo(state.branch);
+    world.pads.forEach((p) => {
+      p.completed = false;
+      if (p.id === "nueva_sucursal") {
+        p.visible = false;
+        p.cost = nextBInfo.nextCost;
+      } else {
+        p.visible = p.startVisible !== false;
+        p.cost = Math.round(p.baseCost * costScale);
+      }
+      if (p.id === "turbo") p.title = "TURBO NV.1";
+      if (p.id === "gourmet") p.title = "GOURMET +$";
+      p.remaining = p.cost;
+      p.lastRemInt = -1;
+      p.group.visible = p.visible;
+    });
+
+    customers.forEach((c) => c.setWantType("pizza"));
+    player.pos.set(-7.6, 0, 3.85);
+
+    applyStatsAndVisuals();
+    updatePadVisibility();
+    updateHUD();
+    saveProgress();
+    openNewBranchModal();
+  }
+
   function completeUpgrade(pad) {
-    pad.completed = true;
-    pad.group.visible = false;
     SFX.playUpgrade();
     particles.spawnConfetti(new THREE.Vector3(pad.x, 1.5, pad.z), 34);
+
+    if (pad.id === "nueva_sucursal") {
+      transitionToNewBranch();
+      return;
+    }
+
+    if (pad.id === "turbo") {
+      state.turboLevel++;
+      const costScale = Math.pow(1.45, state.branch - 1);
+      pad.cost = Math.round(380 * costScale * Math.pow(1.62, state.turboLevel));
+      pad.remaining = pad.cost;
+      pad.title = "TURBO NV." + (state.turboLevel + 1);
+      pad.lastRemInt = -1;
+      applyStatsAndVisuals();
+      showToast("⚡ ¡Turbo Chef Nv." + state.turboLevel + "!", 2.5);
+      updatePadVisibility();
+      saveProgress();
+      return;
+    }
+
+    if (pad.id === "gourmet") {
+      state.gourmetLevel++;
+      const costScale = Math.pow(1.45, state.branch - 1);
+      pad.cost = Math.round(500 * costScale * Math.pow(1.6, state.gourmetLevel));
+      pad.remaining = pad.cost;
+      pad.title = "GOURMET NV." + (state.gourmetLevel + 1);
+      pad.lastRemInt = -1;
+      showToast("👑 ¡Receta Gourmet Nv." + state.gourmetLevel + "! (+34% $)", 2.6);
+      updatePadVisibility();
+      updateHUD();
+      saveProgress();
+      return;
+    }
+
+    pad.completed = true;
+    pad.group.visible = false;
 
     if (pad.id === "belt_dough_1") {
       state.beltDough1 = true;
       addPopAnim(world.beltDough1.group);
-      showToast("⚙️ ¡Cinta de Masa lista!", 2.5);
-      if (state.oven2) {
-        addPopAnim(world.beltDough2.group);
-      }
+      showToast("⚙️ ¡Cinta de Masa para Francisca!", 2.5);
+      if (state.oven2) addPopAnim(world.beltDough2.group);
     } else if (pad.id === "oven_2") {
       state.oven2 = true;
       world.ovens[1].unlocked = true;
       addPopAnim(world.ovens[1].group);
-      showToast("🔥 ¡Horno #2 + Pizzero!", 2.6);
-      if (state.beltDough1) {
-        addPopAnim(world.beltDough2.group);
-      }
+      showToast("👩‍🍳 ¡Llegó la maestra pizzera Daniela!", 2.8);
+      if (state.beltDough1) addPopAnim(world.beltDough2.group);
     } else if (pad.id === "belt_pizza_1") {
       state.beltPizza1 = true;
       world.ovens[0].hasOutBelt = true;
       addPopAnim(world.beltPizza1.group);
-      showToast("🚀 ¡Cinta de Pizzas lista!", 2.6);
+      showToast("🚀 ¡Cinta de Pizzas de Francisca!", 2.5);
     } else if (pad.id === "belt_pizza_2") {
       state.beltPizza2 = true;
       world.ovens[1].hasOutBelt = true;
       addPopAnim(world.beltPizza2.group);
-      showToast("🚀 ¡Cinta de Pizzas #2 lista!", 2.6);
-    } else if (pad.id === "turbo") {
-      state.turboLevel++;
-      applyTurboStats();
-      if (state.turboLevel < 3) {
-        const nextCosts = [380, 720, 1150];
-        pad.completed = false;
-        pad.cost = nextCosts[state.turboLevel];
-        pad.remaining = pad.cost;
-        pad.title = "TURBO NV." + (state.turboLevel + 1);
-        pad.lastRemInt = -1;
-        pad.group.visible = true;
-        showToast("⚡ ¡Turbo Chef Nv." + state.turboLevel + "!", 2.6);
-      } else {
-        showToast("⚡ ¡Turbo Chef al MÁXIMO!", 3.0);
-      }
+      showToast("🚀 ¡Cinta de Pizzas de Daniela!", 2.5);
+    } else if (pad.id === "pana_rabit") {
+      state.panaRabit = true;
+      panaRabit.unlocked = true;
+      panaRabit.pos.set(pad.x, 0, pad.z);
+      addPopAnim(panaRabit.group);
+      showToast("🐰🖤 ¡El Pana Rabit junta los billetes!", 3.0);
+    } else if (pad.id === "patineta") {
+      state.patineta = true;
+      applyStatsAndVisuals();
+      showToast("🛹 ¡Patineta Turbo para Joaquín!", 2.8);
+    } else if (pad.id === "mesas_vip") {
+      state.mesasVip = true;
+      world.vipPatio.unlocked = true;
+      ensureVipDiners();
+      vipDiners.forEach((d) => (d.group.visible = true));
+      addPopAnim(world.vipPatio.group);
+      showToast("⛱️ ¡Terraza Mesas VIP abierta!", 2.7);
+    } else if (pad.id === "heladeria") {
+      state.heladeria = true;
+      world.iceCreamStand.unlocked = true;
+      addPopAnim(world.iceCreamStand.group);
+      // Let part of the crowd immediately crave ice cream!
+      customers.forEach((c, idx) => {
+        if (!c.isVip && idx % 3 === 0) c.setWantType("icecream");
+      });
+      showToast("🍦 ¡Nuevo negocio: Heladería abierta!", 2.9);
+    } else if (pad.id === "belt_helado") {
+      state.beltHelado = true;
+      world.iceCreamStand.hasOutBelt = true;
+      addPopAnim(world.beltIceCream.group);
+      showToast("🍦 ¡Cinta de Helados automática!", 2.6);
+    } else if (pad.id === "moto_ignacio") {
+      state.motoIgnacio = true;
+      world.deliveryStation.unlocked = true;
+      addPopAnim(world.deliveryStation.group);
+      startIgnacioArrival();
+      showToast("🛵 ¡Ignacio llegó en su Moto Delivery!", 3.0);
+    } else if (pad.id === "belt_delivery") {
+      state.beltDelivery = true;
+      world.deliveryStation.hasBelt = true;
+      addPopAnim(world.beltDelivery.group);
+      showToast("📦 ¡Cinta directa a la Moto de Ignacio!", 2.8);
     }
 
     updatePadVisibility();
+    updateHUD();
     saveProgress();
-
-    // Check full automation celebration!
-    if (
-      !state.celebratedAllAuto &&
-      state.beltDough1 &&
-      state.oven2 &&
-      state.beltPizza1 &&
-      state.beltPizza2
-    ) {
-      state.celebratedAllAuto = true;
-      particles.spawnConfetti(new THREE.Vector3(0, 3.2, 1.5), 60);
-      particles.spawnConfetti(new THREE.Vector3(-4, 3.2, 1.5), 40);
-      particles.spawnConfetti(new THREE.Vector3(4, 3.2, 1.5), 40);
-      setTimeout(() => showToast("🎉 ¡PIZZERÍA 100% AUTOMATIZADA!", 4.2), 600);
-    }
   }
 
-  function spawnCashExplosion(originX, originZ, billsCount, valueEach) {
+  function spawnCashExplosion(originX, originZ, billsCount, valueEach, customMinZ, customMaxZ) {
+    const minZ = typeof customMinZ === "number" ? customMinZ : 3.05;
+    const maxZ = typeof customMaxZ === "number" ? customMaxZ : 4.7;
     for (let i = 0; i < billsCount; i++) {
       if (groundCash.length >= 165) {
-        // Merge value into a random landed bill so performance stays 60fps
         const idx = Math.floor(Math.random() * groundCash.length);
         groundCash[idx].value += valueEach;
         continue;
       }
       const mesh = E.createCashMesh();
-      const start = new THREE.Vector3(originX, 1.4, Math.max(5.5, originZ));
-      const targetX = Math.max(-10.8, Math.min(10.8, originX + (Math.random() - 0.5) * 3.8));
-      const targetZ = 3.05 + Math.random() * 1.65;
+      const start = new THREE.Vector3(originX, 1.4, originZ);
+      const targetX = Math.max(-13.2, Math.min(10.6, originX + (Math.random() - 0.5) * 3.6));
+      const targetZ = minZ + Math.random() * (maxZ - minZ);
       const targetY = 0.14 + Math.random() * 0.18;
-      const bill = {
-        mesh,
-        value: valueEach,
-        landed: false
-      };
+      const bill = { mesh, value: valueEach, landed: false };
       flyItem(
         mesh,
         start,
         new THREE.Vector3(targetX, targetY, targetZ),
-        2.6 + Math.random() * 1.4,
-        0.38 + Math.random() * 0.16,
+        2.5 + Math.random() * 1.4,
+        0.36 + Math.random() * 0.16,
         () => {
           bill.landed = true;
           mesh.rotation.set(0, Math.random() * Math.PI, 0);
@@ -541,16 +811,17 @@
     SFX.playCashDrop();
   }
 
-  function findHungryFrontCustomer(preferX) {
+  function findHungryFrontCustomer(preferX, itemType) {
     let best = null;
     let bestScore = Infinity;
     for (let i = 0; i < customers.length; i++) {
       const c = customers[i];
       if (c.state !== "hungry" || c.reserved) continue;
-      if (c.z > 8.6) continue;
+      if (c.z > 8.8) continue;
       const dx = Math.abs(c.x - preferX);
+      const matchBonus = itemType && c.wantType === itemType ? -4.5 : 0;
       const vipBonus = c.isVip ? -3.0 : 0;
-      const score = dx + (c.z - 6.2) * 1.8 + vipBonus;
+      const score = dx + (c.z - 6.2) * 1.8 + matchBonus + vipBonus;
       if (score < bestScore) {
         bestScore = score;
         best = c;
@@ -559,55 +830,91 @@
     return best;
   }
 
-  function serveCustomerWithPizza(pizzaMesh, startPos, customer) {
+  function recordOrderServed(count) {
+    state.served += count;
+    state.levelServed += count;
+    const cfg = getLevelConfig(state.level);
+    if (!state.paused && state.levelServed >= cfg.target) {
+      openLevelWinModal();
+    } else {
+      updateHUD();
+    }
+  }
+
+  function serveCustomerWithItem(itemMesh, itemType, startPos, customer) {
     customer.reserved = true;
     const endPos = new THREE.Vector3(customer.x, 1.35, customer.z);
+    const bv = getBillValue();
+    const isIce = itemType === "icecream";
     SFX.playServe();
     flyItem(
-      pizzaMesh,
+      itemMesh,
       startPos,
       endPos,
       2.3,
       0.29,
       () => {
-        scene.remove(pizzaMesh);
+        scene.remove(itemMesh);
         customer.state = "leaving";
         customer.leaveTimer = 0.45;
         customer.waitTime = 0;
         customer.bubble.visible = false;
         customer.bubble.material.color.setHex(0xffffff);
-        state.served += 1;
-        state.levelServed += 1;
 
         if (customer.isVip) {
           SFX.playVip();
           particles.spawnBurst(endPos, 0xffe066, 14);
-          spawnCashExplosion(customer.x, customer.z, 5, 10);
-          showToast("👑 ¡Cliente VIP! +$50", 1.8);
+          spawnCashExplosion(customer.x, customer.z, 5, bv);
+          showToast("👑 ¡Cliente VIP! +$" + formatCash(bv * 5), 1.7);
+        } else if (isIce) {
+          particles.spawnBurst(endPos, 0xff8fab, 7);
+          spawnCashExplosion(customer.x, customer.z, 3, bv);
         } else {
           particles.spawnBurst(endPos, 0xfff3b0, 6);
-          spawnCashExplosion(customer.x, customer.z, 2, 10);
+          spawnCashExplosion(customer.x, customer.z, 2, bv);
         }
-
-        const cfg = getLevelConfig(state.level);
-        if (!state.paused && state.levelServed >= cfg.target) {
-          openLevelWinModal();
-        } else {
-          updateHUD();
-        }
+        recordOrderServed(1);
       },
       2.8
     );
   }
 
-  function stackMeshesOnPad(stack, padPos, maxPerCol) {
+  function loadItemIntoIgnacioMoto(itemMesh, startPos) {
+    const endPos = new THREE.Vector3(12.6, 1.45, -1.45);
+    SFX.playDeposit(ignacioMoto.orderCount);
+    flyItem(itemMesh, startPos, endPos, 1.75, 0.24, () => {
+      scene.remove(itemMesh);
+      if (ignacioMoto.state !== "waiting") return;
+      ignacioMoto.orderCount += 1;
+      ignacioMoto.setOrderUI(ignacioMoto.orderCount, ignacioMoto.orderTarget);
+      // Bounce thermal box
+      ignacioMoto.thermalBox.scale.set(1.18, 1.18, 1.18);
+      setTimeout(() => ignacioMoto.thermalBox.scale.set(1, 1, 1), 110);
+
+      if (ignacioMoto.orderCount >= ignacioMoto.orderTarget) {
+        // Delivery complete! Ignacio honks, wheelies & drops a HUGE cash jackpot!
+        ignacioMoto.state = "departing";
+        ignacioMoto.orderSprite.visible = false;
+        SFX.playHorn();
+        const bv = getBillValue();
+        const totalPay = bv * 11;
+        particles.spawnBurst(endPos, 0xfacc15, 16);
+        spawnCashExplosion(10.2, 0.2, 9, Math.round(totalPay / 9), 0.6, 3.6);
+        showToast("🛵 ¡Ignacio salió a repartir! +$" + formatCash(totalPay), 2.3);
+        recordOrderServed(3);
+      }
+    });
+  }
+
+  function stackMeshesOnPad(stack, padPos, maxPerCol, yStep) {
     const perCol = maxPerCol || 12;
+    const step = yStep || 0.16;
     for (let i = 0; i < stack.length; i++) {
       const col = Math.floor(i / perCol);
       const idx = i % perCol;
-      const ox = col === 0 ? 0 : (col % 2 === 1 ? -0.55 : 0.55);
+      const ox = col === 0 ? 0 : col % 2 === 1 ? -0.52 : 0.52;
       const tx = padPos.x + (stack.length > perCol ? ox : 0);
-      const ty = padPos.y + 0.08 + idx * 0.16;
+      const ty = padPos.y + 0.08 + idx * step;
       const tz = padPos.z;
       const m = stack[i];
       m.position.x += (tx - m.position.x) * 0.25;
@@ -624,7 +931,6 @@
     if (keys["KeyS"] || keys["ArrowDown"]) iz += 1;
     if (keys["KeyA"] || keys["ArrowLeft"]) ix -= 1;
     if (keys["KeyD"] || keys["ArrowRight"]) ix += 1;
-
     if (joy.active) {
       ix += joy.dx;
       iz += joy.dy;
@@ -650,10 +956,9 @@
     keys[e.code] = false;
   });
 
-  // Floating joystick pointer events
   function onPointerDown(e) {
-    if (!state.started) return;
-    if (e.target.closest("button")) return;
+    if (!state.started || state.paused) return;
+    if (e.target.closest("button") || e.target.closest("a")) return;
     SFX.unlock();
     if (joy.active) return;
     joy.active = true;
@@ -695,7 +1000,6 @@
   window.addEventListener("pointerup", onPointerUp);
   window.addEventListener("pointercancel", onPointerUp);
 
-  // Buttons
   function startGame() {
     SFX.unlock();
     state.started = true;
@@ -720,24 +1024,38 @@
     location.reload();
   });
 
-  // Save / Load (gentle persistence)
+  // Save / Load
   function saveProgress() {
     try {
       localStorage.setItem(
         SAVE_KEY,
         JSON.stringify({
+          branch: state.branch,
           level: state.level,
           levelServed: state.levelServed,
           levelTimeLeft: state.levelTimeLeft,
           cash: Math.floor(state.cash),
           served: state.served,
           turboLevel: state.turboLevel,
+          gourmetLevel: state.gourmetLevel,
           beltDough1: state.beltDough1,
           oven2: state.oven2,
           beltPizza1: state.beltPizza1,
           beltPizza2: state.beltPizza2,
-          celebratedAllAuto: state.celebratedAllAuto,
-          pads: world.pads.map((p) => ({ id: p.id, remaining: p.remaining, completed: p.completed, cost: p.cost }))
+          panaRabit: state.panaRabit,
+          patineta: state.patineta,
+          mesasVip: state.mesasVip,
+          heladeria: state.heladeria,
+          beltHelado: state.beltHelado,
+          motoIgnacio: state.motoIgnacio,
+          beltDelivery: state.beltDelivery,
+          pads: world.pads.map((p) => ({
+            id: p.id,
+            remaining: p.remaining,
+            completed: p.completed,
+            cost: p.cost,
+            visible: p.visible
+          }))
         })
       );
     } catch (_) {}
@@ -747,22 +1065,30 @@
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return;
-      const data = JSON.parse(raw);
-      if (typeof data.level === "number" && data.level >= 1) state.level = Math.floor(data.level);
-      if (typeof data.levelServed === "number") state.levelServed = Math.max(0, data.levelServed);
-      if (typeof data.levelTimeLeft === "number" && data.levelTimeLeft > 1) {
-        state.levelTimeLeft = data.levelTimeLeft;
-      } else {
-        state.levelTimeLeft = getLevelConfig(state.level).time;
-      }
-      if (typeof data.cash === "number") state.cash = data.cash;
-      if (typeof data.served === "number") state.served = data.served;
-      if (typeof data.turboLevel === "number") state.turboLevel = data.turboLevel;
-      state.beltDough1 = !!data.beltDough1;
-      state.oven2 = !!data.oven2;
-      state.beltPizza1 = !!data.beltPizza1;
-      state.beltPizza2 = !!data.beltPizza2;
-      state.celebratedAllAuto = !!data.celebratedAllAuto;
+      const d = JSON.parse(raw);
+      if (typeof d.branch === "number" && d.branch >= 1) state.branch = Math.floor(d.branch);
+      if (typeof d.level === "number" && d.level >= 1) state.level = Math.floor(d.level);
+      if (typeof d.levelServed === "number") state.levelServed = Math.max(0, d.levelServed);
+      state.levelTimeLeft =
+        typeof d.levelTimeLeft === "number" && d.levelTimeLeft > 1
+          ? d.levelTimeLeft
+          : getLevelConfig(state.level).time;
+      if (typeof d.cash === "number") state.cash = d.cash;
+      if (typeof d.served === "number") state.served = d.served;
+      if (typeof d.turboLevel === "number") state.turboLevel = d.turboLevel;
+      if (typeof d.gourmetLevel === "number") state.gourmetLevel = d.gourmetLevel;
+
+      state.beltDough1 = !!d.beltDough1;
+      state.oven2 = !!d.oven2;
+      state.beltPizza1 = !!d.beltPizza1;
+      state.beltPizza2 = !!d.beltPizza2;
+      state.panaRabit = !!d.panaRabit;
+      state.patineta = !!d.patineta;
+      state.mesasVip = !!d.mesasVip;
+      state.heladeria = !!d.heladeria;
+      state.beltHelado = !!d.beltHelado;
+      state.motoIgnacio = !!d.motoIgnacio;
+      state.beltDelivery = !!d.beltDelivery;
 
       if (state.beltDough1) world.beltDough1.group.visible = true;
       if (state.oven2) {
@@ -779,68 +1105,78 @@
         world.beltPizza2.group.visible = true;
       }
 
-      if (Array.isArray(data.pads)) {
-        data.pads.forEach((sp) => {
+      if (Array.isArray(d.pads)) {
+        d.pads.forEach((sp) => {
           const pad = world.pads.find((p) => p.id === sp.id);
           if (!pad) return;
+          if (typeof sp.cost === "number") pad.cost = sp.cost;
           pad.remaining = typeof sp.remaining === "number" ? sp.remaining : pad.cost;
           pad.completed = !!sp.completed;
-          if (typeof sp.cost === "number") pad.cost = sp.cost;
-          if (pad.id === "turbo" && state.turboLevel > 0 && !pad.completed) {
-            pad.title = "TURBO NV." + (state.turboLevel + 1);
-          }
-          if (pad.id === "belt_pizza_2" && state.oven2 && !pad.completed) {
-            pad.visible = true;
-          }
+          if (typeof sp.visible === "boolean") pad.visible = sp.visible;
         });
       }
-      applyTurboStats();
+      const turboPad = world.pads.find((p) => p.id === "turbo");
+      if (turboPad && state.turboLevel > 0) turboPad.title = "TURBO NV." + (state.turboLevel + 1);
+      const gourmetPad = world.pads.find((p) => p.id === "gourmet");
+      if (gourmetPad && state.gourmetLevel > 0) gourmetPad.title = "GOURMET NV." + (state.gourmetLevel + 1);
+
+      if (state.heladeria) {
+        customers.forEach((c, idx) => {
+          if (!c.isVip && idx % 3 === 0) c.setWantType("icecream");
+        });
+      }
+
+      applyStatsAndVisuals();
       updatePadVisibility();
     } catch (_) {}
   }
 
-  // Contextual objective arrow + short Spanish chip
-  function updateGuide(dt) {
+  function updateGuide() {
     let target = null;
     let hint = "";
     const carrying = player.getFoodType();
 
-    if (!state.started) {
+    if (!state.started || state.paused) {
       world.guideArrow.visible = false;
       return;
     }
 
-    if (carrying === "baked") {
-      target = new THREE.Vector3(player.pos.x, 0, 5.1);
-      hint = "¡Llevá las pizzas a la multitud!";
+    if (carrying === "baked" || carrying === "icecream") {
+      if (state.motoIgnacio && ignacioMoto.state === "waiting" && !state.beltDelivery) {
+        target = world.deliveryStation.loadPos;
+        hint = "🛵 ¡Cargá el pedido en la moto de Ignacio!";
+      } else {
+        target = new THREE.Vector3(player.pos.x, 0, 5.1);
+        hint = carrying === "icecream" ? "🍦 ¡Serví los helados en la cerca!" : "🍕 ¡Serví las pizzas a la multitud!";
+      }
     } else if (carrying === "raw") {
-      const ov = world.ovens.find((o) => o.unlocked && (!state.beltDough1 || o.rawStack.length < 4)) || world.ovens[0];
+      const ov = world.ovens.find((o) => o.unlocked && o.rawStack.length < 18) || world.ovens[0];
       target = ov.inputPos;
-      hint = "¡Dejalas al lado del horno!";
+      hint = "¡Llevale la masa al horno!";
     } else {
-      // Check affordable upgrade pad
       const affordablePad = world.pads
         .filter((p) => p.group.visible && !p.completed && state.cash >= p.remaining)
         .sort((a, b) => a.remaining - b.remaining)[0];
 
       if (affordablePad) {
         target = new THREE.Vector3(affordablePad.x, 0, affordablePad.z);
-        hint = "¡Parate en " + affordablePad.title + " ($" + Math.ceil(affordablePad.remaining) + ")!";
-      } else if (groundCash.length >= 4) {
+        hint = "¡Comprá " + affordablePad.title + " ($" + formatCash(affordablePad.remaining) + ")!";
+      } else if (!state.panaRabit && groundCash.length >= 4) {
         target = groundCash[0].mesh.position;
-        hint = "¡Juntá los billetes del piso!";
+        hint = "¡Juntá los billetes (o desbloqueá al Pana Rabit)!";
+      } else if (state.heladeria && !state.beltHelado && world.iceCreamStand.stack.length > 0) {
+        target = world.iceCreamStand.outputPos;
+        hint = "🍦 ¡Agarrá helados de la Heladería!";
       } else {
         const ovWithBaked = world.ovens.find((o) => o.unlocked && o.bakedStack.length > 0 && !o.hasOutBelt);
         if (ovWithBaked) {
           target = ovWithBaked.outputPos;
           hint = "¡Agarrá las pizzas recién horneadas!";
         } else if (!state.beltDough1) {
-          target = new THREE.Vector3(-7.4, 0, 0.2);
+          target = new THREE.Vector3(-10.4, 0, -1.5);
           hint = "Juntá pizzas crudas en el cajón";
         } else {
-          hint = state.celebratedAllAuto
-            ? "🎉 ¡Fábrica automática! Mejorá Turbo Chef"
-            : "Seguí juntando billetes para automatizar";
+          hint = "✨ Mejorá Gourmet +$, Turbo o abrí la próxima Sucursal";
         }
       }
     }
@@ -859,8 +1195,7 @@
       const dist = Math.hypot(dx, dz);
       if (dist > 1.8) {
         world.guideArrow.rotation.y = Math.atan2(dx, dz);
-        const pulse = 1 + Math.sin(elapsed * 8) * 0.14;
-        world.guideArrow.scale.setScalar(pulse);
+        world.guideArrow.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.14);
       } else {
         world.guideArrow.visible = false;
       }
@@ -869,30 +1204,27 @@
     }
   }
 
-  // Responsive camera framing (works nicely on desktop landscape & phone portrait)
   function fitCamera() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const aspect = w / h;
     camera.aspect = aspect;
-    camera.fov = aspect < 0.85 ? 54 : aspect < 1.25 ? 46 : 42;
+    camera.fov = aspect < 0.85 ? 55 : aspect < 1.25 ? 47 : 43;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
   }
-
   window.addEventListener("resize", fitCamera);
 
-  // Main update loop
+  // Main simulation loop
   function update(dt) {
     elapsed += dt;
 
-    // 1. Toast timer
     if (toastTimer > 0) {
       toastTimer -= dt;
       if (toastTimer <= 0) toastEl.classList.add("hidden");
     }
 
-    // 1b. Level countdown timer (only while actively playing!)
+    // Level countdown
     if (state.started && !state.paused) {
       state.levelTimeLeft = Math.max(0, state.levelTimeLeft - dt);
       if (Math.floor(elapsed * 4) !== Math.floor((elapsed - dt) * 4)) {
@@ -906,97 +1238,210 @@
       }
     }
 
-    // 2. Conveyor belt roller texture scrolling along travel direction (+Z)
-    const beltSpd = getBeltSpeed();
-    world.supplyBelt.beltTextures.forEach((tex) => {
-      tex.offset.y += dt * 1.45;
-    });
-    if (state.beltDough1) {
-      world.beltDough1.beltTextures.forEach((tex) => {
-        tex.offset.y += dt * 1.8 * beltSpd;
-      });
-    }
-    if (state.beltDough1 && state.oven2) {
-      world.beltDough2.beltTextures.forEach((tex) => {
-        tex.offset.y += dt * 1.8 * beltSpd;
-      });
-    }
-    if (state.beltPizza1) {
-      world.beltPizza1.beltTextures.forEach((tex) => {
-        tex.offset.y += dt * 1.9 * beltSpd;
-      });
-    }
-    if (state.beltPizza2) {
-      world.beltPizza2.beltTextures.forEach((tex) => {
-        tex.offset.y += dt * 1.9 * beltSpd;
-      });
+    // Animate beach ocean gently if visible
+    if (world.ocean.visible) {
+      world.ocean.position.z = -27 + Math.sin(elapsed * 1.8) * 0.55;
     }
 
-    // 3. Decorative raw pizzas rolling out of the food truck chute into the bin
+    // Scroll conveyor belt textures
+    const beltSpd = getBeltSpeed();
+    world.supplyBelt.beltTextures.forEach((tex) => (tex.offset.y += dt * 1.45));
+    if (state.beltDough1) world.beltDough1.beltTextures.forEach((t) => (t.offset.y += dt * 1.8 * beltSpd));
+    if (state.beltDough1 && state.oven2) world.beltDough2.beltTextures.forEach((t) => (t.offset.y += dt * 1.8 * beltSpd));
+    if (state.beltPizza1) world.beltPizza1.beltTextures.forEach((t) => (t.offset.y += dt * 1.9 * beltSpd));
+    if (state.beltPizza2) world.beltPizza2.beltTextures.forEach((t) => (t.offset.y += dt * 1.9 * beltSpd));
+    if (state.beltHelado) world.beltIceCream.beltTextures.forEach((t) => (t.offset.y += dt * 1.9 * beltSpd));
+    if (state.beltDelivery) world.beltDelivery.beltTextures.forEach((t) => (t.offset.y += dt * 1.9 * beltSpd));
+
+    // Food truck chute raw dough stream
     supplySpawnTimer -= dt;
     if (supplySpawnTimer <= 0) {
-      supplySpawnTimer = 0.42;
+      supplySpawnTimer = 0.44;
       const m = E.createPizzaMesh(false);
-      m.position.set(-8.4 + (Math.random() - 0.5) * 0.55, 1.72, -9.0);
+      m.position.set(-11.4 + (Math.random() - 0.5) * 0.5, 1.72, -9.0);
       scene.add(m);
       supplyBeltItems.push({ mesh: m, t: 0 });
     }
     for (let i = supplyBeltItems.length - 1; i >= 0; i--) {
       const it = supplyBeltItems[i];
-      it.t += dt * 0.42;
+      it.t += dt * 0.44;
       if (it.t >= 1) {
         scene.remove(it.mesh);
         supplyBeltItems.splice(i, 1);
         spawnBinPizza(true);
       } else {
-        it.mesh.position.z = -9.0 + it.t * 4.9;
+        it.mesh.position.z = -9.0 + it.t * 4.5;
         it.mesh.position.y = 1.72 - it.t * 0.65;
         it.mesh.rotation.y += dt * 0.6;
       }
     }
 
-    // Ensure bin always stays plentiful
     binRefillTimer -= dt;
-    if (binRefillTimer <= 0 && binPizzas.length < 70) {
+    if (binRefillTimer <= 0 && binPizzas.length < 56) {
       binRefillTimer = 0.2;
       spawnBinPizza(true);
     }
 
-    // 4. Player movement (paused when level modal is open)
+    // Joaquín movement
     const input = state.started && !state.paused ? getMoveInput() : { x: 0, z: 0 };
     player.velX = input.x * player.speed;
     player.velZ = input.z * player.speed;
     player.pos.x += player.velX * dt;
     player.pos.z += player.velZ * dt;
 
-    // Clamp player within arena fence
     const ab = world.arenaBounds;
     player.pos.x = Math.max(ab.minX, Math.min(ab.maxX, player.pos.x));
     player.pos.z = Math.max(ab.minZ, Math.min(ab.maxZ, player.pos.z));
 
-    // Gently keep player from clipping through brick oven domes
+    // Keep Joaquín from clipping into Francisca/Daniela ovens or Heladería booth
     world.ovens.forEach((ov) => {
       if (!ov.unlocked) return;
       const dx = player.pos.x - ov.x;
       const dz = player.pos.z - ov.z;
-      const minD = 1.68;
       const d = Math.hypot(dx, dz);
-      if (d < minD && d > 0.001) {
-        player.pos.x = ov.x + (dx / d) * minD;
-        player.pos.z = ov.z + (dz / d) * minD;
+      if (d < 1.65 && d > 0.001) {
+        player.pos.x = ov.x + (dx / d) * 1.65;
+        player.pos.z = ov.z + (dz / d) * 1.65;
       }
     });
+    if (state.heladeria) {
+      const ic = world.iceCreamStand;
+      const dx = player.pos.x - ic.x;
+      const dz = player.pos.z - ic.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1.65 && d > 0.001) {
+        player.pos.x = ic.x + (dx / d) * 1.65;
+        player.pos.z = ic.z + (dz / d) * 1.65;
+      }
+    }
 
     player.updateVisuals(dt);
 
-    // 5. Player interactions (when game started & not paused)
+    // EL PANA RABIT AI (Black Bunny hopping around collecting bills!)
+    if (state.panaRabit && !state.paused) {
+      const bunnySpd = 6.5 + state.turboLevel * 0.95;
+      let targetX = player.pos.x + 1.75;
+      let targetZ = Math.min(4.2, player.pos.z + 0.6);
+      let chasingBill = false;
+
+      if (groundCash.length > 0) {
+        let nearest = null;
+        let bestD = Infinity;
+        for (let i = 0; i < groundCash.length; i++) {
+          const b = groundCash[i];
+          const d = Math.hypot(b.mesh.position.x - panaRabit.pos.x, b.mesh.position.z - panaRabit.pos.z);
+          if (d < bestD) {
+            bestD = d;
+            nearest = b;
+          }
+        }
+        if (nearest) {
+          targetX = nearest.mesh.position.x;
+          targetZ = nearest.mesh.position.z;
+          chasingBill = true;
+        }
+      }
+
+      const dx = targetX - panaRabit.pos.x;
+      const dz = targetZ - panaRabit.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > (chasingBill ? 0.15 : 0.45)) {
+        const step = Math.min(dist, bunnySpd * dt);
+        panaRabit.pos.x += (dx / dist) * step;
+        panaRabit.pos.z += (dz / dist) * step;
+        panaRabit.facing = Math.atan2(dx, dz);
+        panaRabit.hopPhase += dt * 16;
+        panaRabit.rig.position.y = Math.abs(Math.sin(panaRabit.hopPhase)) * 0.46;
+        const earFlop = Math.sin(panaRabit.hopPhase) * 0.28;
+        panaRabit.ears[0].rotation.x = earFlop;
+        panaRabit.ears[1].rotation.x = -earFlop * 0.7;
+      } else {
+        panaRabit.hopPhase += dt * 5;
+        panaRabit.rig.position.y = Math.abs(Math.sin(panaRabit.hopPhase)) * 0.1;
+        panaRabit.ears[0].rotation.x = Math.sin(elapsed * 4) * 0.1;
+        panaRabit.ears[1].rotation.x = Math.cos(elapsed * 4) * 0.1;
+      }
+      panaRabit.group.rotation.y = panaRabit.facing;
+
+      // Pana Rabit collects nearby bills!
+      for (let i = groundCash.length - 1; i >= 0; i--) {
+        const b = groundCash[i];
+        const bdx = panaRabit.pos.x - b.mesh.position.x;
+        const bdz = panaRabit.pos.z - b.mesh.position.z;
+        const bd = Math.hypot(bdx, bdz);
+        if (bd < 2.2) {
+          const pull = Math.min(1, dt * 16);
+          b.mesh.position.x += bdx * pull;
+          b.mesh.position.z += bdz * pull;
+          b.mesh.position.y += (0.85 - b.mesh.position.y) * pull;
+          if (bd < 1.05) {
+            particles.spawnBurst(b.mesh.position, 0x69ff8d, 3);
+            scene.remove(b.mesh);
+            groundCash.splice(i, 1);
+            state.cash += b.value;
+            SFX.playCashCollect(3);
+            bumpCashPill();
+            updateHUD();
+          }
+        }
+      }
+    }
+
+    // IGNACIO MOTO DELIVERY state machine
+    if (state.motoIgnacio && !state.paused) {
+      if (ignacioMoto.state === "arriving") {
+        ignacioMoto.group.position.z += dt * 10.5;
+        ignacioMoto.group.rotation.x = 0.06;
+        if (ignacioMoto.group.position.z >= -0.8) {
+          ignacioMoto.group.position.z = -0.8;
+          ignacioMoto.group.rotation.x = 0;
+          ignacioMoto.state = "waiting";
+          ignacioMoto.orderSprite.visible = true;
+          SFX.playHorn();
+        }
+      } else if (ignacioMoto.state === "waiting") {
+        // Gentle idle engine rumble
+        ignacioMoto.group.position.y = Math.abs(Math.sin(elapsed * 24)) * 0.03;
+      } else if (ignacioMoto.state === "departing") {
+        ignacioMoto.group.position.z -= dt * 13.5;
+        ignacioMoto.group.rotation.x = -0.18; // cool wheelie!
+        if (Math.random() < 0.45) {
+          particles.spawnSteam(new THREE.Vector3(12.6, 0.4, ignacioMoto.group.position.z + 0.9));
+        }
+        if (ignacioMoto.group.position.z <= -14.0) {
+          ignacioMoto.state = "cooldown";
+          ignacioMoto.group.visible = false;
+          ignacioMoto.timer = Math.max(2.6, 4.5 - state.turboLevel * 0.35);
+        }
+      } else if (ignacioMoto.state === "cooldown") {
+        ignacioMoto.timer -= dt;
+        if (ignacioMoto.timer <= 0) {
+          startIgnacioArrival();
+        }
+      }
+    }
+
+    // TERRAZA MESAS VIP passive high-tip diners
+    if (state.mesasVip && state.started && !state.paused) {
+      vipDiners.forEach((d, idx) => {
+        d.group.position.y = Math.abs(Math.sin(elapsed * 5 + idx)) * 0.08;
+      });
+      world.vipPatio.tipTimer -= dt * (1 + state.turboLevel * 0.18);
+      if (world.vipPatio.tipTimer <= 0) {
+        world.vipPatio.tipTimer = 5.2;
+        const bv = getBillValue();
+        particles.spawnBurst(new THREE.Vector3(-11.3, 1.3, 3.0), 0xffe066, 8);
+        spawnCashExplosion(-11.3, 2.2, 3, Math.round(bv * 1.4), 1.1, 2.1);
+      }
+    }
+
+    // Joaquín player interactions
     if (state.started && !state.paused) {
       const carryingType = player.getFoodType();
 
-      // 5a. Scoop raw pizzas from the bin
+      // Scoop raw dough from bin
       pickupTimer -= dt;
-      const nearBin =
-        player.pos.x <= -5.2 && player.pos.z >= -4.2 && player.pos.z <= 3.3;
+      const nearBin = player.pos.x <= -8.4 && player.pos.z >= -4.7 && player.pos.z <= 1.0;
       if (
         nearBin &&
         pickupTimer <= 0 &&
@@ -1004,35 +1449,33 @@
         player.foodItems.length < player.maxFood &&
         binPizzas.length > 0
       ) {
-        pickupTimer = 0.068;
+        pickupTimer = 0.062;
         const m = binPizzas.pop();
         player.foodItems.push({ mesh: m, type: "raw" });
         SFX.playPickup(player.foodItems.length);
       }
 
-      // 5b. Deposit raw pizzas at any unlocked oven's input pad
+      // Deposit raw dough at Francisca / Daniela ovens
       depositTimer -= dt;
       if (carryingType === "raw" && depositTimer <= 0) {
         for (let i = 0; i < world.ovens.length; i++) {
           const ov = world.ovens[i];
           if (!ov.unlocked) continue;
           const dist = Math.hypot(player.pos.x - ov.inputPos.x, player.pos.z - ov.inputPos.z);
-          if (dist < 2.25 && ov.rawStack.length < 22) {
-            depositTimer = 0.065;
+          if (dist < 2.35 && ov.rawStack.length < 26) {
+            depositTimer = 0.06;
             const item = player.foodItems.pop();
             const start = item.mesh.position.clone();
             const target = ov.inputPos.clone();
             target.y += ov.rawStack.length * 0.16;
-            flyItem(item.mesh, start, target, 1.35, 0.2, () => {
-              ov.rawStack.push(item.mesh);
-            });
+            flyItem(item.mesh, start, target, 1.35, 0.2, () => ov.rawStack.push(item.mesh));
             SFX.playDeposit(ov.rawStack.length);
             break;
           }
         }
       }
 
-      // 5c. Pick up baked pizzas from oven output pads
+      // Pick up baked pizzas from Francisca / Daniela output pads
       outputPickupTimer -= dt;
       if ((carryingType === null || carryingType === "baked") && outputPickupTimer <= 0) {
         for (let i = 0; i < world.ovens.length; i++) {
@@ -1040,7 +1483,7 @@
           if (!ov.unlocked || ov.bakedStack.length === 0) continue;
           const dist = Math.hypot(player.pos.x - ov.outputPos.x, player.pos.z - ov.outputPos.z);
           if (dist < 2.15 && player.foodItems.length < player.maxFood) {
-            outputPickupTimer = 0.068;
+            outputPickupTimer = 0.062;
             const m = ov.bakedStack.pop();
             player.foodItems.push({ mesh: m, type: "baked" });
             SFX.playPickup(player.foodItems.length);
@@ -1049,18 +1492,53 @@
         }
       }
 
-      // 5d. Serve hungry crowd from player's baked pizza stack near the front fence
-      serveTimer -= dt;
-      if (carryingType === "baked" && player.pos.z > 2.95 && serveTimer <= 0) {
-        const cust = findHungryFrontCustomer(player.pos.x);
-        if (cust) {
-          serveTimer = 0.095;
-          const item = player.foodItems.pop();
-          serveCustomerWithPizza(item.mesh, item.mesh.position.clone(), cust);
+      // Pick up Ice Cream Cones from Heladería output pad!
+      if (
+        state.heladeria &&
+        (carryingType === null || carryingType === "icecream") &&
+        outputPickupTimer <= 0 &&
+        world.iceCreamStand.stack.length > 0
+      ) {
+        const ic = world.iceCreamStand;
+        const dist = Math.hypot(player.pos.x - ic.outputPos.x, player.pos.z - ic.outputPos.z);
+        if (dist < 2.15 && player.foodItems.length < Math.min(12, player.maxFood)) {
+          outputPickupTimer = 0.075;
+          const m = ic.stack.pop();
+          player.foodItems.push({ mesh: m, type: "icecream" });
+          SFX.playPickup(player.foodItems.length);
         }
       }
 
-      // 5e. Collect green cash bills on the plaza floor
+      // Load pizzas or ice creams into Ignacio's Moto Delivery!
+      deliveryLoadTimer -= dt;
+      if (
+        state.motoIgnacio &&
+        ignacioMoto.state === "waiting" &&
+        (carryingType === "baked" || carryingType === "icecream") &&
+        deliveryLoadTimer <= 0
+      ) {
+        const dp = world.deliveryStation.loadPos;
+        const dist = Math.hypot(player.pos.x - dp.x, player.pos.z - dp.z);
+        if (dist < 2.35 && ignacioMoto.orderCount < ignacioMoto.orderTarget) {
+          deliveryLoadTimer = 0.085;
+          const item = player.foodItems.pop();
+          loadItemIntoIgnacioMoto(item.mesh, item.mesh.position.clone());
+        }
+      }
+
+      // Serve hungry crowd at front fence (supports both baked pizzas & ice creams!)
+      serveTimer -= dt;
+      if ((carryingType === "baked" || carryingType === "icecream") && player.pos.z > 2.9 && serveTimer <= 0) {
+        const want = carryingType === "icecream" ? "icecream" : "pizza";
+        const cust = findHungryFrontCustomer(player.pos.x, want);
+        if (cust) {
+          serveTimer = 0.088;
+          const item = player.foodItems.pop();
+          serveCustomerWithItem(item.mesh, want, item.mesh.position.clone(), cust);
+        }
+      }
+
+      // Joaquín collects nearby cash bills
       if (state.cashComboTimer > 0) {
         state.cashComboTimer -= dt;
         if (state.cashComboTimer <= 0) state.cashCombo = 0;
@@ -1071,12 +1549,11 @@
         const dz = player.pos.z - b.mesh.position.z;
         const d = Math.hypot(dx, dz);
         if (d < 2.8) {
-          // Magnetize smoothly into player!
           const pull = Math.min(1, dt * 15);
           b.mesh.position.x += dx * pull;
           b.mesh.position.z += dz * pull;
-          b.mesh.position.y += (1.1 - b.mesh.position.y) * pull;
-          if (d < 0.9) {
+          b.mesh.position.y += (1.0 - b.mesh.position.y) * pull;
+          if (d < 0.92) {
             scene.remove(b.mesh);
             groundCash.splice(i, 1);
             state.cash += b.value;
@@ -1089,28 +1566,29 @@
         }
       }
 
-      // 5f. Spend cash smoothly on upgrade pads
+      // Spend cash on upgrade pads
       spendTimer -= dt;
       for (let i = 0; i < world.pads.length; i++) {
         const p = world.pads[i];
         if (!p.group.visible || p.completed) continue;
         const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-        if (d < 1.5 && state.cash > 0 && spendTimer <= 0) {
-          spendTimer = 0.032;
-          const chunk = Math.min(
-            state.cash,
-            p.remaining,
-            Math.max(4, Math.ceil(p.cost / 26))
-          );
+        if (d < 1.45 && state.cash > 0 && spendTimer <= 0) {
+          spendTimer = 0.03;
+          const chunk = Math.min(state.cash, p.remaining, Math.max(5, Math.ceil(p.cost / 24)));
           state.cash -= chunk;
           p.remaining -= chunk;
           SFX.playSpend();
 
-          // Visual bill flying from player to pad
           const billMesh = E.createCashMesh();
-          const start = new THREE.Vector3(player.pos.x, 1.5, player.pos.z);
-          const end = new THREE.Vector3(p.x, 0.18, p.z);
-          flyItem(billMesh, start, end, 1.35, 0.18, () => scene.remove(billMesh), 3.0);
+          flyItem(
+            billMesh,
+            new THREE.Vector3(player.pos.x, 1.3, player.pos.z),
+            new THREE.Vector3(p.x, 0.18, p.z),
+            1.3,
+            0.17,
+            () => scene.remove(billMesh),
+            3.0
+          );
 
           updateHUD();
           p.redraw(state.cash >= p.remaining);
@@ -1123,18 +1601,17 @@
       }
     }
 
-    // 6. Automation conveyor belts spawning items (constant arc-length speed)
-    const spawnGap = Math.max(0.28, 0.58 / beltSpd);
+    // Automation conveyor belts spawning items
+    const spawnGap = Math.max(0.24, 0.56 / beltSpd);
     if (state.beltDough1) {
       autoDough1Timer -= dt;
-      if (autoDough1Timer <= 0 && binPizzas.length > 0 && world.ovens[0].rawStack.length < 18) {
+      if (autoDough1Timer <= 0 && binPizzas.length > 0 && world.ovens[0].rawStack.length < 14) {
         autoDough1Timer = spawnGap;
-        const m = binPizzas.pop();
         autoBeltItems.push({
-          mesh: m,
+          mesh: binPizzas.pop(),
           route: routeDough1,
           dist: 0,
-          speed: 3.1 * beltSpd,
+          speed: 3.2 * beltSpd,
           kind: "dough_to_oven",
           ovenIdx: 0
         });
@@ -1142,39 +1619,112 @@
     }
     if (state.beltDough1 && state.oven2) {
       autoDough2Timer -= dt;
-      if (autoDough2Timer <= 0 && binPizzas.length > 0 && world.ovens[1].rawStack.length < 18) {
+      if (autoDough2Timer <= 0 && binPizzas.length > 0 && world.ovens[1].rawStack.length < 14) {
         autoDough2Timer = spawnGap;
-        const m = binPizzas.pop();
         autoBeltItems.push({
-          mesh: m,
+          mesh: binPizzas.pop(),
           route: routeDough2,
           dist: 0,
-          speed: 3.4 * beltSpd,
+          speed: 3.8 * beltSpd,
           kind: "dough_to_oven",
           ovenIdx: 1
         });
       }
     }
 
-    // Output pizza serving conveyors
     world.ovens.forEach((ov, idx) => {
       if (!ov.unlocked || !ov.hasOutBelt) return;
       ov.outBeltTimer -= dt;
       if (ov.outBeltTimer <= 0 && ov.bakedStack.length > 0) {
-        ov.outBeltTimer = Math.max(0.22, 0.42 / beltSpd);
-        const m = ov.bakedStack.pop();
+        ov.outBeltTimer = Math.max(0.2, 0.42 / beltSpd);
         autoBeltItems.push({
-          mesh: m,
+          mesh: ov.bakedStack.pop(),
           route: idx === 0 ? routePizza1 : routePizza2,
           dist: 0,
-          speed: 3.5 * beltSpd,
+          speed: 3.6 * beltSpd,
           kind: "pizza_to_crowd",
           ovenIdx: idx
         });
       }
     });
 
-    // Advance items along automation conveyor routes
+    // Heladería automatic production + Cinta Helado + Cinta Moto Delivery!
+    if (state.heladeria) {
+      const ic = world.iceCreamStand;
+      ic.roofProp.rotation.y += dt * 1.4;
+      const icCook = Math.max(0.32, 1.35 * Math.pow(0.78, state.turboLevel));
+      if (ic.stack.length < 16) {
+        ic.prodTimer += dt;
+        if (ic.prodTimer >= icCook) {
+          ic.prodTimer = 0;
+          const coneMesh = E.createIceCreamMesh();
+          const target = ic.outputPos.clone();
+          target.y += ic.stack.length * 0.4;
+          flyItem(coneMesh, ic.machineCenter.clone(), target, 1.1, 0.24, () => ic.stack.push(coneMesh));
+        }
+      }
+      stackMeshesOnPad(ic.stack, ic.outputPos, 6, 0.4);
+
+      // Cinta Delivery feeds Ignacio's Moto first when Ignacio is waiting!
+      if (state.beltDelivery && state.motoIgnacio && ignacioMoto.state === "waiting") {
+        world.deliveryStation.beltTimer -= dt;
+        if (
+          world.deliveryStation.beltTimer <= 0 &&
+          ignacioMoto.orderCount < ignacioMoto.orderTarget
+        ) {
+          let feedMesh = null;
+          if (ic.stack.length > 0) {
+            feedMesh = ic.stack.pop();
+          } else if (world.ovens[1].unlocked && world.ovens[1].bakedStack.length > 0) {
+            feedMesh = world.ovens[1].bakedStack.pop();
+          } else if (world.ovens[0].bakedStack.length > 0) {
+            feedMesh = world.ovens[0].bakedStack.pop();
+          }
+          if (feedMesh) {
+            world.deliveryStation.beltTimer = Math.max(0.24, 0.48 / beltSpd);
+            autoBeltItems.push({
+              mesh: feedMesh,
+              route: routeDelivery,
+              dist: 0,
+              speed: 3.6 * beltSpd,
+              kind: "item_to_moto"
+            });
+          }
+        }
+      }
+
+      if (ic.hasOutBelt) {
+        ic.outBeltTimer -= dt;
+        if (ic.outBeltTimer <= 0 && ic.stack.length > 0) {
+          ic.outBeltTimer = Math.max(0.26, 0.5 / beltSpd);
+          autoBeltItems.push({
+            mesh: ic.stack.pop(),
+            route: routeIceCream,
+            dist: 0,
+            speed: 3.5 * beltSpd,
+            kind: "ice_to_crowd"
+          });
+        }
+      }
+    } else if (state.beltDelivery && state.motoIgnacio && ignacioMoto.state === "waiting") {
+      // Cinta Moto works even if Heladería wasn't bought yet (pulls baked pizzas!)
+      world.deliveryStation.beltTimer -= dt;
+      if (world.deliveryStation.beltTimer <= 0 && ignacioMoto.orderCount < ignacioMoto.orderTarget) {
+        const srcOven =
+          world.ovens[1].unlocked && world.ovens[1].bakedStack.length > 0 ? world.ovens[1] : world.ovens[0];
+        if (srcOven.bakedStack.length > 0) {
+          world.deliveryStation.beltTimer = Math.max(0.25, 0.5 / beltSpd);
+          autoBeltItems.push({
+            mesh: srcOven.bakedStack.pop(),
+            route: routeDelivery,
+            dist: 0,
+            speed: 3.6 * beltSpd,
+            kind: "item_to_moto"
+          });
+        }
+      }
+    }
+
     for (let i = autoBeltItems.length - 1; i >= 0; i--) {
       const it = autoBeltItems[i];
       it.dist += dt * it.speed;
@@ -1184,12 +1734,21 @@
           world.ovens[it.ovenIdx].rawStack.push(it.mesh);
         } else if (it.kind === "pizza_to_crowd") {
           const ov = world.ovens[it.ovenIdx];
-          const cust = findHungryFrontCustomer(ov.x);
-          if (cust) {
-            serveCustomerWithPizza(it.mesh, it.mesh.position.clone(), cust);
+          const cust = findHungryFrontCustomer(ov.x, "pizza");
+          if (cust) serveCustomerWithItem(it.mesh, "pizza", it.mesh.position.clone(), cust);
+          else ov.bakedStack.push(it.mesh);
+        } else if (it.kind === "ice_to_crowd") {
+          const ic = world.iceCreamStand;
+          const cust = findHungryFrontCustomer(ic.x, "icecream");
+          if (cust) serveCustomerWithItem(it.mesh, "icecream", it.mesh.position.clone(), cust);
+          else ic.stack.push(it.mesh);
+        } else if (it.kind === "item_to_moto") {
+          if (ignacioMoto.state === "waiting" && ignacioMoto.orderCount < ignacioMoto.orderTarget) {
+            loadItemIntoIgnacioMoto(it.mesh, it.mesh.position.clone());
           } else {
-            // Drop back gently onto oven output stack if no one is in front row
-            ov.bakedStack.push(it.mesh);
+            const cust = findHungryFrontCustomer(10.0, "pizza");
+            if (cust) serveCustomerWithItem(it.mesh, "pizza", it.mesh.position.clone(), cust);
+            else scene.remove(it.mesh);
           }
         }
         continue;
@@ -1197,29 +1756,23 @@
       it.mesh.position.copy(sampleBeltRoute(it.route, it.dist));
     }
 
-    // 7. Brick ovens baking & chef animations
+    // Francisca & Daniela brick ovens
     steamTimer -= dt;
     const cookDuration = getCookDuration();
     world.ovens.forEach((ov) => {
       if (!ov.unlocked) return;
-
-      // Flickering cozy firelight
       const flick = 0.9 + Math.sin(elapsed * 16 + ov.id) * 0.14;
       ov.flame.scale.set(flick, 0.9 + Math.cos(elapsed * 22 + ov.id) * 0.22, flick);
       ov.fireLight.intensity = 1.0 + Math.sin(elapsed * 14 + ov.id) * 0.22;
 
-      // Organize neat visual stacks on pads
-      stackMeshesOnPad(ov.rawStack, ov.inputPos, 12);
-      stackMeshesOnPad(ov.bakedStack, ov.outputPos, 12);
+      stackMeshesOnPad(ov.rawStack, ov.inputPos, 12, 0.16);
+      stackMeshesOnPad(ov.bakedStack, ov.outputPos, 12, 0.16);
 
-      // Start cooking if idle & have raw pizza & space in output
       if (!ov.isCooking && ov.rawStack.length > 0 && ov.bakedStack.length < 24) {
         const rawMesh = ov.rawStack.pop();
         ov.isCooking = true;
         ov.cookTimer = 0;
-        flyItem(rawMesh, rawMesh.position.clone(), ov.ovenCenter, 0.9, 0.18, () => {
-          scene.remove(rawMesh);
-        });
+        flyItem(rawMesh, rawMesh.position.clone(), ov.ovenCenter, 0.9, 0.18, () => scene.remove(rawMesh));
       }
 
       if (ov.isCooking) {
@@ -1227,10 +1780,9 @@
         const pct = Math.min(1, ov.cookTimer / cookDuration);
         ov.progGroup.visible = true;
         ov.progFill.scale.x = Math.max(0.05, pct);
-        ov.progFill.position.x = -0.78 * (1 - pct);
+        ov.progFill.position.x = -0.76 * (1 - pct);
 
-        // Chef working animation
-        ov.chef.userData.armGroup.rotation.x = Math.sin(elapsed * (12 + state.turboLevel * 4)) * 0.3;
+        ov.chef.userData.armGroup.rotation.x = Math.sin(elapsed * (12 + state.turboLevel * 3)) * 0.3;
         ov.chef.position.y = Math.abs(Math.sin(elapsed * 9)) * 0.08;
         ov.chef.userData.bubble.visible = false;
 
@@ -1238,12 +1790,9 @@
           ov.isCooking = false;
           ov.progGroup.visible = false;
           const baked = E.createPizzaMesh(true);
-          const start = ov.ovenCenter.clone();
           const target = ov.outputPos.clone();
           target.y += ov.bakedStack.length * 0.16;
-          flyItem(baked, start, target, 1.5, 0.26, () => {
-            ov.bakedStack.push(baked);
-          });
+          flyItem(baked, ov.ovenCenter.clone(), target, 1.5, 0.25, () => ov.bakedStack.push(baked));
           SFX.playBaked();
           particles.spawnSteam(new THREE.Vector3(ov.x, 1.6, ov.z + 1.1));
         }
@@ -1251,29 +1800,26 @@
         ov.progGroup.visible = false;
         ov.chef.userData.armGroup.rotation.x *= 0.85;
         ov.chef.position.y *= 0.85;
-        // Show "need raw pizza" speech bubble cleanly above Francisca's / Sofía's name badge
         ov.chef.userData.bubble.visible = ov.rawStack.length === 0;
         if (ov.chef.userData.bubble.visible) {
           ov.chef.userData.bubble.position.y = 3.65 + Math.sin(elapsed * 5 + ov.id) * 0.12;
         }
       }
 
-      // Chimney steam puffs
       if (steamTimer <= 0 && Math.random() > 0.25) {
         particles.spawnSteam(ov.chimneyPos);
       }
     });
     if (steamTimer <= 0) steamTimer = 0.32;
 
-    // 8. VIP customer spawning (more frequent on harder levels!)
+    // VIP customers
     const levelCfg = getLevelConfig(state.level);
     vipCooldown -= dt;
     if (vipCooldown <= 0 && state.started && !state.paused) {
       vipCooldown = levelCfg.vipGap + Math.random() * 8;
-      const hasVip = customers.some((c) => c.isVip);
-      if (!hasVip) {
-        const vip = E.createCustomer(scene, true);
-        vip.targetX = (Math.random() - 0.5) * 14;
+      if (!customers.some((c) => c.isVip)) {
+        const vip = E.createCustomer(scene, true, "pizza");
+        vip.targetX = (Math.random() - 0.5) * 18;
         vip.targetZ = 6.4;
         vip.x = vip.targetX;
         vip.z = 11.8;
@@ -1282,16 +1828,14 @@
       }
     }
 
-    // 9. Hungry crowd simulation
+    // Hungry crowd behind front fence
     for (let i = customers.length - 1; i >= 0; i--) {
       const c = customers[i];
       if (c.state === "hungry") {
-        // Gently push toward the serving fence!
         c.targetZ = Math.max(6.35, c.targetZ - dt * 0.35);
         c.x += (c.targetX - c.x) * Math.min(1, dt * 1.8);
         c.z += (c.targetZ - c.z) * Math.min(1, dt * 1.8);
 
-        // Simple neighbor separation (keep crowd dense & lively)
         for (let j = i - 1; j >= 0; j--) {
           const o = customers[j];
           if (o.state !== "hungry") continue;
@@ -1301,40 +1845,34 @@
           if (d2 < 0.85 * 0.85 && d2 > 0.0001) {
             const d = Math.sqrt(d2);
             const push = (0.85 - d) * 0.5;
-            const nx = dx / d;
-            const nz = dz / d;
-            c.x += nx * push;
-            c.z += nz * push;
-            o.x -= nx * push;
-            o.z -= nz * push;
+            c.x += (dx / d) * push;
+            c.z += (dz / d) * push;
+            o.x -= (dx / d) * push;
+            o.z -= (dz / d) * push;
           }
         }
-        c.x = Math.max(-10.8, Math.min(10.8, c.x));
+        c.x = Math.max(-13.6, Math.min(13.6, c.x));
         c.z = Math.max(6.3, Math.min(12.2, c.z));
 
         c.bobPhase += dt * (c.isVip ? 7 : 5.5);
         c.group.position.set(c.x, Math.abs(Math.sin(c.bobPhase)) * 0.1, c.z);
-        c.group.rotation.y = Math.PI; // face the fence & plaza!
-        // Waving arms for pizza
+        c.group.rotation.y = Math.PI;
         const wave = Math.sin(c.bobPhase * 1.5) * 0.45;
         c.armL.rotation.x = -0.8 + wave;
         c.armR.rotation.x = -0.8 - wave;
-        // Keep bubbles crisp & spaced instead of a crowded solid wall
-        c.bubble.visible = c.isVip || (c.z < 7.25 && i % 3 === 0);
+
+        c.bubble.visible = c.isVip || (c.z < 7.3 && i % 3 === 0);
         if (c.bubble.visible) {
           c.bubble.position.y = 2.15 + Math.sin(c.bobPhase) * 0.08;
         }
-        // Progressive impatience from Level 2+ (front row customers shift amber -> red!)
+
         if (levelCfg.patience > 0 && state.started && !state.paused && c.z < 7.1 && !c.reserved) {
           c.waitTime = (c.waitTime || 0) + dt;
           const ratio = c.waitTime / levelCfg.patience;
-          if (ratio > 0.7) {
-            c.bubble.material.color.setHex(0xff9a8b);
-          } else if (ratio > 0.45) {
-            c.bubble.material.color.setHex(0xffe099);
-          } else {
-            c.bubble.material.color.setHex(0xffffff);
-          }
+          if (ratio > 0.7) c.bubble.material.color.setHex(0xff9a8b);
+          else if (ratio > 0.45) c.bubble.material.color.setHex(0xffe099);
+          else c.bubble.material.color.setHex(0xffffff);
+
           if (ratio >= 1 && !c.isVip) {
             c.waitTime = 0;
             c.bubble.material.color.setHex(0xffffff);
@@ -1343,7 +1881,6 @@
           }
         }
       } else {
-        // Happy bounce & cycle back to the rear of the crowd
         c.leaveTimer -= dt;
         c.group.position.y = Math.abs(Math.sin(elapsed * 18)) * 0.35;
         c.group.rotation.y += dt * 8;
@@ -1362,7 +1899,7 @@
       }
     }
 
-    // 10. Flying parabolic items
+    // Parabolic flying items
     for (let i = flyingItems.length - 1; i >= 0; i--) {
       const f = flyingItems[i];
       f.t += dt / f.duration;
@@ -1371,15 +1908,12 @@
         if (f.onArrive) f.onArrive();
         continue;
       }
-      const p = f.t;
-      f.mesh.position.lerpVectors(f.start, f.end, p);
-      f.mesh.position.y += Math.sin(p * Math.PI) * f.height;
-      if (f.spin) {
-        f.mesh.rotation.y += dt * f.spin;
-      }
+      f.mesh.position.lerpVectors(f.start, f.end, f.t);
+      f.mesh.position.y += Math.sin(f.t * Math.PI) * f.height;
+      if (f.spin) f.mesh.rotation.y += dt * f.spin;
     }
 
-    // 11. Pop-in unlock bounce animations
+    // Pop-in unlock animations
     for (let i = popAnims.length - 1; i >= 0; i--) {
       const pa = popAnims[i];
       pa.t += dt / pa.duration;
@@ -1388,43 +1922,39 @@
         popAnims.splice(i, 1);
         continue;
       }
-      // Back-out overshoot curve
       const t = pa.t - 1;
       const s = 1 + 2.2 * t * t * t + 1.2 * t * t;
       pa.obj.scale.setScalar(Math.max(0.05, s));
     }
 
-    // 12. Upgrade pad pulse rings & affordability updates
+    // Upgrade pads pulse
     world.pads.forEach((p) => {
       if (!p.group.visible) return;
       const afford = state.cash >= p.remaining;
       p.redraw(afford);
       const pulse = 1 + Math.sin(elapsed * (afford ? 7 : 3)) * 0.05;
       p.ring.scale.setScalar(pulse);
-      p.ring.material.color.setHex(afford ? 0x69ff8d : 0xffe066);
-      p.ring.material.opacity = afford ? 0.9 : 0.45;
+      p.ring.material.color.setHex(afford ? 0x69ff8d : p.goldTheme ? 0xfacc15 : 0xffe066);
+      p.ring.material.opacity = afford ? 0.92 : 0.48;
     });
 
-    // 13. Particles
     particles.update(dt);
+    updateGuide();
 
-    // 14. Guide arrow & HUD hint
-    updateGuide(dt);
-
-    // 15. Smooth overhead follow camera
-    const targetCamX = state.started ? player.pos.x * 0.28 : Math.sin(elapsed * 0.25) * 1.4;
+    // Smooth camera framing across the expanded 29-unit plaza
     const isPortrait = window.innerWidth < window.innerHeight;
-    const camHeight = isPortrait ? 25.5 : 21.0;
-    const camDistZ = isPortrait ? 21.5 : 19.2;
+    const followX = isPortrait ? 0.56 : 0.36;
+    const targetCamX = state.started ? player.pos.x * followX : Math.sin(elapsed * 0.25) * 1.8;
+    const camHeight = isPortrait ? 28.5 : 23.6;
+    const camDistZ = isPortrait ? 24.5 : 21.6;
     const targetCamZ = camDistZ + (state.started ? player.pos.z * 0.22 : 0);
 
     camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 4.5);
     camera.position.y += (camHeight - camera.position.y) * Math.min(1, dt * 4.5);
     camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 4.5);
-    camera.lookAt(camera.position.x * 0.72, 0.2, 0.9 + (state.started ? player.pos.z * 0.14 : 0));
+    camera.lookAt(camera.position.x * 0.82, 0.2, 0.85 + (state.started ? player.pos.z * 0.14 : 0));
 
-    // Periodic save
-    if (state.started) {
+    if (state.started && !state.paused) {
       saveTimer += dt;
       if (saveTimer > 4) {
         saveTimer = 0;
@@ -1444,9 +1974,10 @@
 
   // Boot!
   fitCamera();
-  seedBin(68);
+  seedBin(60);
   seedCrowd();
   loadProgress();
+  applyStatsAndVisuals();
   updateHUD();
   updatePadVisibility();
   requestAnimationFrame(loop);

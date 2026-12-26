@@ -137,6 +137,21 @@ body {
   background: #cfe6ff;
 }
 
+.branch-pill {
+  font-size: 14px;
+  min-width: 96px;
+  padding: 4px 12px 4px 6px;
+  background: linear-gradient(180deg, #fff6db, #fde68a);
+  color: #78350f;
+}
+
+.branch-pill .pill-icon {
+  width: 25px;
+  height: 25px;
+  font-size: 14px;
+  background: #fef3c7;
+}
+
 .hud-right {
   position: absolute;
   top: 16px;

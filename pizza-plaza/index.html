@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Pizza Plaza 3D</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261226b" />
 </head>
 <body>
   <div id="game-container"></div>
@@ -20,9 +20,13 @@
         <span class="pill-icon">🍕</span>
         <span id="served-value">0</span>
       </div>
-      <div class="pill auto-pill" id="auto-pill" title="Automatización">
+      <div class="pill auto-pill" id="auto-pill" title="Progreso del local">
         <span class="pill-icon">⚙️</span>
-        <span id="auto-value">0/4</span>
+        <span id="auto-value">0/10</span>
+      </div>
+      <div class="pill branch-pill" id="branch-pill" title="Sucursal actual">
+        <span class="pill-icon" id="branch-icon">🌳</span>
+        <span id="branch-value">Plaza ×1</span>
       </div>
     </div>
 
@@ -75,7 +79,7 @@
     <div class="start-card">
       <div class="logo-badge">🍕</div>
       <h1 class="game-title">Pizza Plaza <span>3D</span></h1>
-      <p class="game-subtitle">¡Ayudá a <b>Joaquín</b> y a <b>Francisca</b> a hornear pizzas, servir a la multitud y superar cada nivel!</p>
+      <p class="game-subtitle">¡Con <b>Joaquín</b>, las maestras pizzeras <b>Francisca</b> y <b>Daniela</b>, <b>Ignacio</b> en su moto y el <b>Pana Rabit</b>!</p>
       <button id="btn-play" class="play-btn">¡JUGAR!</button>
       <div class="controls-hint">
         <span><b>WASD</b> / <b>Flechas</b></span>
@@ -86,10 +90,10 @@
   </div>
 
   <script src="vendor/three.min.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/textures.js"></script>
-  <script src="js/world.js"></script>
-  <script src="js/entities.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/audio.js?v=20261226b"></script>
+  <script src="js/textures.js?v=20261226b"></script>
+  <script src="js/world.js?v=20261226b"></script>
+  <script src="js/entities.js?v=20261226b"></script>
+  <script src="js/game.js?v=20261226b"></script>
 </body>
 </html>

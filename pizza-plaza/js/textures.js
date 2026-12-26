@@ -15,46 +15,48 @@
     return tex;
   }
 
-  function createPlazaTileTexture() {
+  function createPlazaTileTexture(c1, c2, grout) {
     const c = makeCanvas(256, 256);
     const ctx = c.getContext("2d");
-    // Rich warm terracotta / sandstone plaza checker (pops against white chef, pizzas & green cash!)
-    ctx.fillStyle = "#c99660";
+    ctx.fillStyle = grout || "#c99660";
     ctx.fillRect(0, 0, 256, 256);
 
     const tile = 64;
     for (let y = 0; y < 4; y++) {
       for (let x = 0; x < 4; x++) {
         const alt = (x + y) % 2 === 0;
-        ctx.fillStyle = alt ? "#d9a973" : "#c7945e";
+        ctx.fillStyle = alt ? (c1 || "#d9a973") : (c2 || "#c7945e");
         ctx.fillRect(x * tile + 2, y * tile + 2, tile - 4, tile - 4);
 
-        // Subtle stone speckle
-        ctx.fillStyle = alt ? "rgba(255,245,225,0.2)" : "rgba(110,65,30,0.12)";
+        ctx.fillStyle = alt ? "rgba(255,245,225,0.18)" : "rgba(0,0,0,0.08)";
         ctx.fillRect(x * tile + 4, y * tile + 4, tile - 8, 7);
-        ctx.fillStyle = "rgba(95, 58, 28, 0.14)";
+        ctx.fillStyle = "rgba(0, 0, 0, 0.1)";
         ctx.fillRect(x * tile + 8, y * tile + tile - 9, tile - 16, 4);
       }
     }
     const tex = new THREE.CanvasTexture(c);
-    return configureRepeat(tex, 5, 4);
+    return configureRepeat(tex, 6, 4);
   }
 
-  function createGrassTexture() {
+  function createGroundTexture(base, dot1, dot2) {
     const c = makeCanvas(256, 256);
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#4fa839";
+    ctx.fillStyle = base;
     ctx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 64; i++) {
       const gx = (i * 47) % 256;
       const gy = (i * 93) % 256;
-      ctx.fillStyle = i % 2 === 0 ? "#5dbd42" : "#449630";
+      ctx.fillStyle = i % 2 === 0 ? dot1 : dot2;
       ctx.beginPath();
       ctx.arc(gx, gy, 10 + (i % 8), 0, Math.PI * 2);
       ctx.fill();
     }
     const tex = new THREE.CanvasTexture(c);
     return configureRepeat(tex, 8, 8);
+  }
+
+  function createGrassTexture() {
+    return createGroundTexture("#4fa839", "#5dbd42", "#449630");
   }
 
   function createPizzaTopTexture(isBaked) {
@@ -233,12 +235,12 @@
     return configureRepeat(tex, 2, 1.5);
   }
 
-  function createAwningTexture() {
+  function createAwningTexture(c1, c2) {
     const c = makeCanvas(256, 128);
     const ctx = c.getContext("2d");
     const stripe = 32;
     for (let x = 0; x < 256; x += stripe) {
-      ctx.fillStyle = (x / stripe) % 2 === 0 ? "#e8453c" : "#fff8ed";
+      ctx.fillStyle = (x / stripe) % 2 === 0 ? (c1 || "#e8453c") : (c2 || "#fff8ed");
       ctx.fillRect(x, 0, stripe, 128);
     }
     const tex = new THREE.CanvasTexture(c);
@@ -263,14 +265,18 @@
     return tex;
   }
 
-  function createPadCanvas(title, price, progress, affordable) {
+  function createPadCanvas(title, price, progress, affordable, goldTheme) {
     const c = makeCanvas(256, 256);
     const ctx = c.getContext("2d");
     ctx.clearRect(0, 0, 256, 256);
 
     // Background square pad
-    const bg = affordable ? "#1db954" : "#2b303a";
-    const bgInner = affordable ? "#27cf63" : "#3a404c";
+    let bg = affordable ? "#1db954" : "#2b303a";
+    let bgInner = affordable ? "#27cf63" : "#3a404c";
+    if (goldTheme) {
+      bg = affordable ? "#d97706" : "#4a3512";
+      bgInner = affordable ? "#f59e0b" : "#664918";
+    }
     ctx.fillStyle = bg;
     roundRect(ctx, 8, 8, 240, 240, 34);
     ctx.fill();
@@ -291,27 +297,30 @@
       ctx.restore();
     }
 
-    // Crisp white border
-    ctx.strokeStyle = affordable ? "#fff9c4" : "#ffffff";
+    // Crisp border
+    ctx.strokeStyle = goldTheme ? "#fde047" : affordable ? "#fff9c4" : "#ffffff";
     ctx.lineWidth = 10;
     roundRect(ctx, 14, 14, 228, 228, 30);
     ctx.stroke();
 
-    // Label title
+    // Label title (auto-shrink slightly if long)
     ctx.fillStyle = "#ffffff";
-    ctx.font = "900 28px 'Trebuchet MS', Arial, sans-serif";
+    const fontSize = title.length > 12 ? 23 : 27;
+    ctx.font = "900 " + fontSize + "px 'Trebuchet MS', Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(title, 128, 84);
+    ctx.fillText(title, 128, 82);
 
     // Cash pill inside pad
-    ctx.fillStyle = "rgba(0,0,0,0.28)";
-    roundRect(ctx, 34, 124, 188, 74, 20);
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
+    roundRect(ctx, 26, 124, 204, 74, 20);
     ctx.fill();
 
+    const priceNum = Math.max(0, Math.ceil(price));
+    const priceStr = priceNum >= 10000 ? "$" + (priceNum / 1000).toFixed(1) + "k" : "$" + priceNum;
     ctx.fillStyle = "#ffe66d";
-    ctx.font = "900 50px 'Trebuchet MS', Arial, sans-serif";
-    ctx.fillText("$" + Math.max(0, Math.ceil(price)), 128, 163);
+    ctx.font = "900 " + (priceStr.length > 5 ? 42 : 48) + "px 'Trebuchet MS', Arial, sans-serif";
+    ctx.fillText(priceStr, 128, 163);
 
     return c;
   }
@@ -369,6 +378,31 @@
       ctx.lineTo(76, 18);
       ctx.lineTo(82, 30);
       ctx.closePath();
+      ctx.fill();
+    } else if (type === "icecream") {
+      // Cute 2-scoop strawberry & cream ice cream cone icon
+      ctx.fillStyle = "#d98a36";
+      ctx.beginPath();
+      ctx.moveTo(64, 86);
+      ctx.lineTo(48, 52);
+      ctx.lineTo(80, 52);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#ff70a6";
+      ctx.beginPath();
+      ctx.arc(56, 46, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#70d6ff";
+      ctx.beginPath();
+      ctx.arc(72, 46, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff8ed";
+      ctx.beginPath();
+      ctx.arc(64, 33, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e8453c";
+      ctx.beginPath();
+      ctx.arc(64, 20, 4.5, 0, Math.PI * 2);
       ctx.fill();
     } else {
       // Baked pizza slice icon
@@ -474,25 +508,60 @@
     return new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   }
 
+  function createOrderCounterCanvas(current, total) {
+    const c = makeCanvas(192, 96);
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 192, 96);
+    ctx.fillStyle = "#1e293b";
+    roundRect(ctx, 10, 10, 172, 68, 26);
+    ctx.fill();
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 6;
+    roundRect(ctx, 12, 12, 168, 64, 24);
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 32px 'Trebuchet MS', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("📦 " + current + "/" + total, 96, 45);
+    return c;
+  }
+
   window.PizzaTextures = {
-    plazaTile: createPlazaTileTexture(),
+    plazaTile: createPlazaTileTexture("#d9a973", "#c7945e", "#c99660"),
+    beachTile: createPlazaTileTexture("#f6deb0", "#ebd09c", "#dec089"),
+    snowTile: createPlazaTileTexture("#c49a6c", "#b3885b", "#966f47"),
+    neonTile: createPlazaTileTexture("#334155", "#273449", "#1e293b"),
     grass: createGrassTexture(),
+    sand: createGroundTexture("#f4d58d", "#fae19f", "#e8c476"),
+    snow: createGroundTexture("#eef6ff", "#ffffff", "#d9e9fb"),
+    nightGrass: createGroundTexture("#172554", "#1e3a8a", "#0f172a"),
     rawPizzaTop: createPizzaTopTexture(false),
     bakedPizzaTop: createPizzaTopTexture(true),
     cash: createCashTexture(),
     conveyor: createConveyorTexture(),
     brick: createBrickTexture(),
-    awning: createAwningTexture(),
-    sign: createSignTexture("PIZZA PLAZA", "#e8453c", "#fff8ed"),
+    awning: createAwningTexture("#e8453c", "#fff8ed"),
+    awningIce: createAwningTexture("#ec4899", "#e0f2fe"),
+    signPlaza: createSignTexture("PIZZA PLAZA", "#e8453c", "#fff8ed"),
+    signPlaya: createSignTexture("PIZZA PLAYA", "#0284c7", "#fef08a"),
+    signNieve: createSignTexture("PIZZA NIEVE", "#1d4ed8", "#ffffff"),
+    signNeon: createSignTexture("PIZZA NEÓN", "#7c3aed", "#fde047"),
+    signHelado: createSignTexture("HELADERÍA", "#ec4899", "#ffffff"),
+    signDelivery: createSignTexture("MOTO DELIVERY", "#f59e0b", "#1e293b"),
     apronF: createInitialApronTexture("F", "#e8453c", "#e8453c"),
-    apronA: createInitialApronTexture("A", "#0ea5e9", "#0ea5e9"),
+    apronD: createInitialApronTexture("D", "#9333ea", "#9333ea"),
     apronJ: createInitialApronTexture("J", "#2563eb", "#e8453c"),
     nameFrancisca: createNameTagSprite("FRANCISCA", "#e8453c"),
-    nameAssistant: createNameTagSprite("SOFÍA", "#0ea5e9"),
+    nameDaniela: createNameTagSprite("DANIELA", "#9333ea"),
     nameJoaquin: createNameTagSprite("JOAQUÍN", "#2563eb"),
+    nameIgnacio: createNameTagSprite("IGNACIO", "#ea580c"),
+    namePanaRabit: createNameTagSprite("PANA RABIT", "#18181b"),
     createPadCanvas,
+    createOrderCounterCanvas,
     bubbleRaw: createBubbleSprite("raw"),
     bubblePizza: createBubbleSprite("pizza"),
+    bubbleIceCream: createBubbleSprite("icecream"),
     bubbleVip: createBubbleSprite("vip")
   };
 })();
