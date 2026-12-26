@@ -36,32 +36,49 @@
   const joystickBase = document.getElementById("joystick-base");
   const joystickKnob = document.getElementById("joystick-knob");
 
+  // Adaptive performance profile (smooth FPS on budget Android phones like Samsung Galaxy A04)
+  const ua = navigator.userAgent || "";
+  const isAndroid = /Android/i.test(ua);
+  const lowCores = !!(navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+  const lowMem = !!(navigator.deviceMemory && navigator.deviceMemory <= 4);
+  const isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 600;
+  let isLowPerf = isAndroid || lowCores || lowMem || isSmallScreen;
+  let shadowFrame = 0;
+  let slowFrames = 0;
+
   // Three.js scene setup
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8ed6ff);
-  scene.fog = new THREE.Fog(0x9ce0ff, 38, 82);
+  scene.fog = new THREE.Fog(0x9ce0ff, 34, 78);
 
-  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 135);
-  camera.position.set(0, 23.8, 21.8);
+  const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.5, 130);
+  camera.position.set(0, 18.0, 16.0);
   camera.lookAt(0, 0, 0.8);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !isLowPerf,
+    powerPreference: "high-performance",
+    precision: isLowPerf ? "mediump" : "highp"
+  });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(isLowPerf ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = isLowPerf ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = !isLowPerf;
+  renderer.shadowMap.needsUpdate = true;
   renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.86;
+  renderer.toneMapping = isLowPerf ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.88;
   container.appendChild(renderer.domElement);
 
-  const hemiLight = new THREE.HemisphereLight(0xfff7e6, 0x4b7a38, 0.56);
+  const hemiLight = new THREE.HemisphereLight(0xfff7e6, 0x4b7a38, isLowPerf ? 0.68 : 0.56);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfff2d2, 0.86);
+  const sunLight = new THREE.DirectionalLight(0xfff2d2, isLowPerf ? 0.96 : 0.86);
   sunLight.position.set(18, 28, 15);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  const shadowSize = isLowPerf ? 512 : 1024;
+  sunLight.shadow.mapSize.set(shadowSize, shadowSize);
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 78;
   sunLight.shadow.camera.left = -24;
@@ -1941,18 +1958,26 @@
     particles.update(dt);
     updateGuide();
 
-    // Smooth camera framing across the expanded 29-unit plaza
-    const isPortrait = window.innerWidth < window.innerHeight;
-    const followX = isPortrait ? 0.56 : 0.36;
-    const targetCamX = state.started ? player.pos.x * followX : Math.sin(elapsed * 0.25) * 1.8;
-    const camHeight = isPortrait ? 28.5 : 23.6;
-    const camDistZ = isPortrait ? 24.5 : 21.6;
-    const targetCamZ = camDistZ + (state.started ? player.pos.z * 0.22 : 0);
+    // Smooth close-up chase camera so characters and stations look big & clear on phones
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isPortrait = vw < vh;
+    const isShortLandscape = !isPortrait && vh < 500;
+    const followX = isPortrait ? 0.86 : isShortLandscape ? 0.76 : 0.42;
+    const followZ = isPortrait ? 0.68 : isShortLandscape ? 0.56 : 0.24;
+    const camHeight = isPortrait ? 15.6 : isShortLandscape ? 16.0 : 22.4;
+    const camDistZ = isPortrait ? 13.8 : isShortLandscape ? 14.6 : 20.4;
 
-    camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 4.5);
-    camera.position.y += (camHeight - camera.position.y) * Math.min(1, dt * 4.5);
-    camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 4.5);
-    camera.lookAt(camera.position.x * 0.82, 0.2, 0.85 + (state.started ? player.pos.z * 0.14 : 0));
+    const idlePanX = Math.sin(elapsed * 0.25) * 1.4;
+    const targetCamX = state.started ? player.pos.x * followX : idlePanX;
+    const targetCamZ = camDistZ + (state.started ? player.pos.z * followZ : 0);
+
+    camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 5.2);
+    camera.position.y += (camHeight - camera.position.y) * Math.min(1, dt * 4.8);
+    camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 5.2);
+    const lookX = state.started ? (camera.position.x * 0.94) : (camera.position.x * 0.75);
+    const lookZ = 0.6 + (state.started ? player.pos.z * (followZ * 0.92) : 0);
+    camera.lookAt(lookX, 0.35, lookZ);
 
     if (state.started && !state.paused) {
       saveTimer += dt;
@@ -1966,9 +1991,32 @@
   let lastTime = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    const rawDt = (now - lastTime) / 1000;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
     lastTime = now;
+
+    // Auto-downgrade dynamically if a device struggles under 28 FPS
+    if (!isLowPerf && state.started) {
+      if (rawDt > 0.036) {
+        slowFrames++;
+        if (slowFrames >= 35) {
+          isLowPerf = true;
+          renderer.setPixelRatio(1);
+          renderer.shadowMap.type = THREE.BasicShadowMap;
+          renderer.shadowMap.autoUpdate = false;
+          renderer.toneMapping = THREE.NoToneMapping;
+          fitCamera();
+        }
+      } else {
+        slowFrames = 0;
+      }
+    }
+
     update(dt);
+    if (isLowPerf) {
+      shadowFrame = (shadowFrame + 1) % 3;
+      if (shadowFrame === 0) renderer.shadowMap.needsUpdate = true;
+    }
     renderer.render(scene, camera);
   }
 
