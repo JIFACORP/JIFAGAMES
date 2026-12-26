@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cardHills = document.getElementById('card-hills');
     const cardLanes = document.getElementById('card-lanes');
     const cardFarm = document.getElementById('card-farm');
+    const cardPizza = document.getElementById('card-pizza');
 
     const btnSetupBack = document.getElementById('btn-setup-back');
     const btnStartRace = document.getElementById('btn-start-race');
@@ -305,6 +306,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.soundController.stopBgMusic();
             }
             window.location.href = './granja/';
+        });
+    }
+    if (cardPizza) {
+        cardPizza.addEventListener('click', () => {
+            if (window.soundController) {
+                window.soundController.stopBgMusic();
+            }
+            window.location.href = './pizza-plaza/';
         });
     }
 

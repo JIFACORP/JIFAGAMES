@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pizza Plaza 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Minimal HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="pill cash-pill" id="cash-pill">
+        <span class="pill-icon cash-icon">$</span>
+        <span id="cash-value">0</span>
+      </div>
+      <div class="pill pizza-pill" id="pizza-pill">
+        <span class="pill-icon">🍕</span>
+        <span id="served-value">0</span>
+      </div>
+      <div class="pill auto-pill" id="auto-pill" title="Automatización">
+        <span class="pill-icon">⚙️</span>
+        <span id="auto-value">0/4</span>
+      </div>
+    </div>
+
+    <!-- Level & Timer bar (top-center) -->
+    <div class="level-panel" id="level-panel">
+      <div class="level-row">
+        <span class="level-badge" id="level-badge">NIVEL 1</span>
+        <span class="level-goal" id="level-goal">0 / 15 🍕</span>
+        <span class="level-timer" id="level-timer">1:15</span>
+      </div>
+      <div class="level-progress-bg">
+        <div class="level-progress-fill" id="level-progress-fill"></div>
+      </div>
+      <div class="level-title" id="level-title">Apertura en la Plaza</div>
+    </div>
+
+    <div class="hud-right">
+      <a id="btn-hub" href="../" class="icon-btn" title="Volver al Menú" aria-label="Volver al Menú">🏠</a>
+      <button id="btn-mute" class="icon-btn" title="Sonido" aria-label="Activar o desactivar sonido">🔊</button>
+      <button id="btn-reset" class="icon-btn" title="Reiniciar partida" aria-label="Reiniciar partida">↺</button>
+    </div>
+
+    <!-- Brief contextual objective chip -->
+    <div id="hint-chip" class="hint-chip"></div>
+  </div>
+
+  <!-- Virtual joystick for mouse drag / touch -->
+  <div id="joystick-zone" class="joystick-zone hidden">
+    <div id="joystick-base" class="joystick-base">
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+  </div>
+
+  <!-- Celebratory toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Level Complete / Time Up modal -->
+  <div id="level-modal" class="start-overlay hidden">
+    <div class="start-card level-card">
+      <div class="logo-badge" id="modal-emoji">🎉</div>
+      <h2 class="game-title" id="modal-title">¡Nivel 1 Superado!</h2>
+      <p class="game-subtitle" id="modal-subtitle">¡Francisca y Joaquín son un equipazo!</p>
+      <div class="modal-bonus" id="modal-bonus">+$80 bono</div>
+      <button id="btn-modal-action" class="play-btn">¡SIGUIENTE NIVEL!</button>
+    </div>
+  </div>
+
+  <!-- Start overlay (clean, lets the live 3D plaza shine behind) -->
+  <div id="start-overlay" class="start-overlay">
+    <div class="start-card">
+      <div class="logo-badge">🍕</div>
+      <h1 class="game-title">Pizza Plaza <span>3D</span></h1>
+      <p class="game-subtitle">¡Ayudá a <b>Joaquín</b> y a <b>Francisca</b> a hornear pizzas, servir a la multitud y superar cada nivel!</p>
+      <button id="btn-play" class="play-btn">¡JUGAR!</button>
+      <div class="controls-hint">
+        <span><b>WASD</b> / <b>Flechas</b></span>
+        <span class="dot">•</span>
+        <span>Arrastrar con mouse o dedo</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
