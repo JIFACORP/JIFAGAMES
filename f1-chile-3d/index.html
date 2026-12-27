@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Gran Premio de Chile 3D · F1 Nocturno</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,900;1,800;1,900&family=Nunito:wght@700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=20261227a" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD Broadcast F1 -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-left">
+        <a href="../" class="icon-btn" id="btn-home" title="Volver al Menú" aria-label="Volver al Menú">🏠</a>
+        <div class="f1-pill pos-pill">
+          <span class="pill-lbl">POS</span>
+          <span class="pill-val" id="hud-pos">P8<small>/8</small></span>
+        </div>
+        <div class="f1-pill lap-pill">
+          <span class="pill-lbl">VUELTA</span>
+          <span class="pill-val" id="hud-lap">1<small>/3</small></span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="circuit-banner">
+          <span class="circuit-flag">🇨🇱</span>
+          <div class="circuit-info">
+            <b id="hud-track-name">CIRCUITO TEMUCO REAL</b>
+            <small id="hud-sector">NOCHE · LLUVIA NEÓN</small>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="hud-progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="fps-chip" id="hud-fps" title="Rendimiento y calidad">60 FPS</div>
+        <button class="icon-btn" id="btn-sound" type="button" title="Sonido" aria-label="Sonido">🔊</button>
+        <button class="icon-btn" id="btn-pause" type="button" title="Pausa" aria-label="Pausa">⏸️</button>
+      </div>
+    </div>
+
+    <!-- Semáforo de Largada F1 -->
+    <div id="start-lights" class="start-lights hidden">
+      <div class="lights-box">
+        <div class="light-dot" id="light-1"></div>
+        <div class="light-dot" id="light-2"></div>
+        <div class="light-dot" id="light-3"></div>
+        <div class="light-dot" id="light-4"></div>
+        <div class="light-dot" id="light-5"></div>
+      </div>
+      <div class="lights-label" id="lights-label">¡PREPÁRATE!</div>
+    </div>
+
+    <!-- Toast de evento (Vuelta rápida, Drift Mini-Turbo, Rebufo, Última vuelta) -->
+    <div id="race-toast" class="race-toast hidden">⚡ ¡DRIFT MINI-TURBO!</div>
+
+    <!-- Velocímetro + Marcha + Nitro (esquina superior-media inferior, fuera de los botones táctiles) -->
+    <div class="speed-cluster">
+      <div class="speed-card">
+        <div class="gear-badge" id="hud-gear">N</div>
+        <div class="speed-num-wrap">
+          <span class="speed-num" id="hud-speed">0</span>
+          <span class="speed-unit">KM/H</span>
+        </div>
+        <div class="rpm-bar"><div class="rpm-fill" id="hud-rpm"></div></div>
+      </div>
+      <div class="nitro-strip">
+        <span class="nitro-ico">⚡</span>
+        <div class="nitro-dots" id="hud-nitro-dots"></div>
+      </div>
+    </div>
+
+    <!-- Controles Táctiles F1 (Volante deslizable + Pedales manuales) -->
+    <div class="touch-controls" id="touch-controls">
+      <div class="steer-pad" id="steer-pad">
+        <button id="btn-left" class="big-btn btn-dir" type="button" aria-label="Doblar Izquierda">⬅️</button>
+        <button id="btn-right" class="big-btn btn-dir" type="button" aria-label="Doblar Derecha">➡️</button>
+      </div>
+      <div class="pedals-pad">
+        <button id="btn-brake" class="big-btn btn-brake" type="button" aria-label="Frenar">
+          🛑<span>Frenar</span>
+        </button>
+        <button id="btn-nitro" class="big-btn btn-nitro" type="button" aria-label="Nitro">
+          ⚡<span>NITRO <b id="nitro-count">4</b></span>
+        </button>
+        <button id="btn-gas" class="big-btn btn-gas" type="button" aria-label="Acelerar">
+          🟢<span>Acelerar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Pausa / Fin de Carrera -->
+  <div id="race-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-trophy" id="modal-icon">🏆</div>
+      <h2 id="modal-title">¡FINAL DE CARRERA!</h2>
+      <p class="modal-sub" id="modal-sub">Circuito Temuco Real · Noche</p>
+      <div class="modal-stats">
+        <div class="stat-box"><span>Posición</span><b id="stat-pos">1°</b></div>
+        <div class="stat-box"><span>Tiempo</span><b id="stat-time">1:02.4</b></div>
+        <div class="stat-box"><span>Vel. Máx</span><b id="stat-topspeed">348 km/h</b></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-resume" class="primary-btn hidden" type="button">▶️ Seguir</button>
+        <button id="btn-restart" class="primary-btn" type="button">🔄 Correr de Nuevo</button>
+        <button id="btn-next-track" class="secondary-btn" type="button">🏁 Siguiente Circuito</button>
+        <a href="../" class="ghost-btn">🏠 Volver al Menú</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js r147 (compartido en el repo) -->
+  <script src="../pizza-plaza/vendor/three.min.js"></script>
+  <script src="js/audio.js?v=20261227a"></script>
+  <script src="js/textures.js?v=20261227a"></script>
+  <script src="js/cars.js?v=20261227a"></script>
+  <script src="js/world.js?v=20261227a"></script>
+  <script src="js/postprocess.js?v=20261227a"></script>
+  <script src="js/game.js?v=20261227a"></script>
+</body>
+</html>

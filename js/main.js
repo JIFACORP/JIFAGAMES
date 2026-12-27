@@ -346,6 +346,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (btnStartRace) {
         btnStartRace.addEventListener('click', () => {
+            if (pendingRaceGame === 'lanes') {
+                saveRacePrefs();
+                if (window.soundController) {
+                    window.soundController.stopBgMusic();
+                }
+                const trackIdx = GAME_CONFIG.selectedTrackIndex || 0;
+                const team = encodeURIComponent(GAME_CONFIG.selectedTeam || 'ferrari');
+                const rider = encodeURIComponent(GAME_CONFIG.selectedRider || 'joaquin');
+                window.location.href = `./f1-chile-3d/?track=${trackIdx}&team=${team}&rider=${rider}`;
+                return;
+            }
             if (pendingRaceGame) {
                 showScreen(pendingRaceGame);
             }
