@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Pizza Plaza 3D</title>
-  <link rel="stylesheet" href="css/style.css?v=20261226c" />
+  <link rel="stylesheet" href="css/style.css?v=20261226e" />
 </head>
 <body>
   <div id="game-container"></div>
@@ -14,7 +14,11 @@
     <div class="hud-left">
       <div class="pill cash-pill" id="cash-pill">
         <span class="pill-icon cash-icon">$</span>
-        <span id="cash-value">0</span>
+        <span id="cash-value">80</span>
+      </div>
+      <div class="pill expense-pill" id="expense-pill" title="Gastos fijos al cierre del día (arriendo + sueldos)">
+        <span class="pill-icon">🧾</span>
+        <span id="expense-value">-$40</span>
       </div>
       <div class="pill pizza-pill" id="pizza-pill">
         <span class="pill-icon">🍕</span>
@@ -33,14 +37,15 @@
     <!-- Level & Timer bar (top-center) -->
     <div class="level-panel" id="level-panel">
       <div class="level-row">
-        <span class="level-badge" id="level-badge">NIVEL 1</span>
-        <span class="level-goal" id="level-goal">0 / 15 🍕</span>
-        <span class="level-timer" id="level-timer">1:15</span>
+        <span class="level-badge" id="level-badge">DÍA 1</span>
+        <span class="level-hearts" id="level-hearts" title="Reputación del local">❤️❤️❤️</span>
+        <span class="level-goal" id="level-goal">0 / 10 🍕</span>
+        <span class="level-timer" id="level-timer">1:50</span>
       </div>
       <div class="level-progress-bg">
         <div class="level-progress-fill" id="level-progress-fill"></div>
       </div>
-      <div class="level-title" id="level-title">Apertura en la Plaza</div>
+      <div class="level-title" id="level-title">Apertura Tranquila</div>
     </div>
 
     <div class="hud-right">
@@ -63,14 +68,15 @@
   <!-- Celebratory toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <!-- Level Complete / Time Up modal -->
+  <!-- Level Complete / Time Up / Bankruptcy modal -->
   <div id="level-modal" class="start-overlay hidden">
     <div class="start-card level-card">
       <div class="logo-badge" id="modal-emoji">🎉</div>
-      <h2 class="game-title" id="modal-title">¡Nivel 1 Superado!</h2>
+      <h2 class="game-title" id="modal-title">¡Día 1 Cerrado!</h2>
       <p class="game-subtitle" id="modal-subtitle">¡Francisca y Joaquín son un equipazo!</p>
       <div class="modal-bonus" id="modal-bonus">+$80 bono</div>
-      <button id="btn-modal-action" class="play-btn">¡SIGUIENTE NIVEL!</button>
+      <div class="modal-breakdown hidden" id="modal-breakdown"></div>
+      <button id="btn-modal-action" class="play-btn">¡SIGUIENTE DÍA!</button>
     </div>
   </div>
 
@@ -79,7 +85,7 @@
     <div class="start-card">
       <div class="logo-badge">🍕</div>
       <h1 class="game-title">Pizza Plaza <span>3D</span></h1>
-      <p class="game-subtitle">¡Con <b>Joaquín</b>, las maestras pizzeras <b>Francisca</b> y <b>Daniela</b>, <b>Ignacio</b> en su moto y el <b>Pana Rabit</b>!</p>
+      <p class="game-subtitle">¡Ritmo tranquilo con <b>Joaquín</b>, <b>Francisca</b>, <b>Daniela</b>, <b>Ignacio</b> y <b>Pana Rabit</b>! Cuida la caja, paga los insumos y mantén tus 3 ❤️.</p>
       <button id="btn-play" class="play-btn">¡JUGAR!</button>
       <div class="controls-hint">
         <span><b>WASD</b> / <b>Flechas</b></span>
@@ -90,10 +96,10 @@
   </div>
 
   <script src="vendor/three.min.js"></script>
-  <script src="js/audio.js?v=20261226b"></script>
+  <script src="js/audio.js?v=20261226e"></script>
   <script src="js/textures.js?v=20261226b"></script>
   <script src="js/world.js?v=20261226b"></script>
   <script src="js/entities.js?v=20261226b"></script>
-  <script src="js/game.js?v=20261226d"></script>
+  <script src="js/game.js?v=20261226f"></script>
 </body>
 </html>

@@ -4,18 +4,23 @@
   const W = window.PizzaWorld;
   const SFX = window.SoundFX;
 
-  const SAVE_KEY = "pizza_plaza_3d_save_v3";
+  const SAVE_KEY = "pizza_plaza_3d_save_v4";
+  const STARTING_CASH = 80;
+  const MAX_HEARTS = 3;
 
   // DOM refs
   const container = document.getElementById("game-container");
   const hud = document.getElementById("hud");
   const cashValueEl = document.getElementById("cash-value");
   const cashPillEl = document.getElementById("cash-pill");
+  const expensePillEl = document.getElementById("expense-pill");
+  const expenseValueEl = document.getElementById("expense-value");
   const servedValueEl = document.getElementById("served-value");
   const autoValueEl = document.getElementById("auto-value");
   const branchIconEl = document.getElementById("branch-icon");
   const branchValueEl = document.getElementById("branch-value");
   const levelBadgeEl = document.getElementById("level-badge");
+  const levelHeartsEl = document.getElementById("level-hearts");
   const levelGoalEl = document.getElementById("level-goal");
   const levelTimerEl = document.getElementById("level-timer");
   const levelProgressFillEl = document.getElementById("level-progress-fill");
@@ -25,6 +30,7 @@
   const modalTitleEl = document.getElementById("modal-title");
   const modalSubtitleEl = document.getElementById("modal-subtitle");
   const modalBonusEl = document.getElementById("modal-bonus");
+  const modalBreakdownEl = document.getElementById("modal-breakdown");
   const btnModalAction = document.getElementById("btn-modal-action");
   const hintChipEl = document.getElementById("hint-chip");
   const toastEl = document.getElementById("toast");
@@ -118,26 +124,26 @@
     };
   }
 
-  // Level definitions (escalating challenge)
+  // Level definitions (calmer, relaxed pace focused on cozy money management)
   const LEVEL_PRESETS = [
-    { target: 15, time: 75, cookMult: 1.0, bonus: 80, vipGap: 20, patience: 0, title: "Apertura en la Plaza" },
-    { target: 35, time: 85, cookMult: 1.07, bonus: 150, vipGap: 18, patience: 22, title: "Hora Pico" },
-    { target: 60, time: 90, cookMult: 1.14, bonus: 250, vipGap: 15, patience: 19, title: "Lluvia de Pedidos" },
-    { target: 95, time: 95, cookMult: 1.22, bonus: 380, vipGap: 13, patience: 16, title: "Festival Gourmet" },
-    { target: 140, time: 100, cookMult: 1.3, bonus: 550, vipGap: 11, patience: 14, title: "Gran Franquicia" }
+    { target: 10, time: 110, cookMult: 1.0, bonus: 80, vipGap: 26, patience: 0, title: "Apertura Tranquila" },
+    { target: 18, time: 115, cookMult: 1.0, bonus: 130, vipGap: 24, patience: 38, title: "Mañana en la Plaza" },
+    { target: 28, time: 120, cookMult: 1.02, bonus: 190, vipGap: 22, patience: 34, title: "Tarde de Pizzas" },
+    { target: 40, time: 125, cookMult: 1.04, bonus: 260, vipGap: 20, patience: 30, title: "Festival Gourmet" },
+    { target: 55, time: 130, cookMult: 1.06, bonus: 350, vipGap: 18, patience: 27, title: "Gran Franquicia" }
   ];
 
   function getLevelConfig(lvl) {
     if (lvl <= LEVEL_PRESETS.length) return LEVEL_PRESETS[lvl - 1];
     const extra = lvl - LEVEL_PRESETS.length;
     return {
-      target: Math.round(140 * Math.pow(1.32, extra)),
-      time: Math.max(78, 102 - extra * 2),
-      cookMult: Math.min(1.75, 1.3 + extra * 0.06),
-      bonus: Math.round((550 + extra * 180) * getBranchInfo(state.branch).mult),
-      vipGap: Math.max(8, 11 - extra),
-      patience: Math.max(10, 14 - extra * 0.6),
-      title: "Fiebre Mundial " + lvl
+      target: Math.round(55 * Math.pow(1.22, extra)),
+      time: 130,
+      cookMult: Math.min(1.18, 1.06 + extra * 0.02),
+      bonus: Math.round((350 + extra * 110) * getBranchInfo(state.branch).mult),
+      vipGap: Math.max(14, 18 - extra),
+      patience: Math.max(20, 27 - extra * 1.2),
+      title: "Día " + lvl + " en la Plaza"
     };
   }
 
@@ -149,7 +155,8 @@
     level: 1,
     levelServed: 0,
     levelTimeLeft: LEVEL_PRESETS[0].time,
-    cash: 0,
+    cash: STARTING_CASH,
+    hearts: MAX_HEARTS,
     served: 0,
     turboLevel: 0,
     gourmetLevel: 0,
@@ -288,6 +295,8 @@
     dwellTex.needsUpdate = true;
   }
 
+  let noSupplyTimer = 0;
+  let noSupplyToastCooldown = 0;
   let autoDough1Timer = 0;
   let autoDough2Timer = 0;
   let steamTimer = 0;
@@ -304,6 +313,50 @@
     const bMult = getBranchInfo(state.branch).mult;
     const gMult = Math.pow(1.34, state.gourmetLevel);
     return Math.max(10, Math.round(10 * bMult * gMult));
+  }
+
+  function getDoughCost() {
+    const bMult = getBranchInfo(state.branch).mult;
+    return Math.max(3, Math.round(3 * bMult));
+  }
+
+  function getDailyExpenses() {
+    const bMult = getBranchInfo(state.branch).mult;
+    const rent = Math.round((25 + Math.min(6, state.level - 1) * 12) * bMult);
+    const staff =
+      Math.round(15 * bMult) + // Francisca
+      (state.oven2 ? Math.round(18 * bMult) : 0) +
+      (state.panaRabit ? Math.round(12 * bMult) : 0) +
+      (state.heladeria ? Math.round(20 * bMult) : 0) +
+      (state.motoIgnacio ? Math.round(22 * bMult) : 0);
+    const beltCount =
+      (state.beltDough1 ? 1 : 0) +
+      (state.beltPizza1 ? 1 : 0) +
+      (state.beltPizza2 ? 1 : 0) +
+      (state.beltHelado ? 1 : 0) +
+      (state.beltDelivery ? 1 : 0);
+    const upkeep = beltCount * Math.round(6 * bMult);
+    return {
+      rent,
+      staff,
+      upkeep,
+      total: rent + staff + upkeep
+    };
+  }
+
+  function hasActiveSupplyInFlight() {
+    if (player.foodItems.length > 0) return true;
+    if (groundCash.length > 0) return true;
+    if (autoBeltItems.length > 0) return true;
+    if (flyingItems.some((f) => !f.isBinRefill)) return true;
+    for (let i = 0; i < world.ovens.length; i++) {
+      const ov = world.ovens[i];
+      if (!ov.unlocked) continue;
+      if (ov.isCooking || ov.rawStack.length > 0 || ov.bakedStack.length > 0) return true;
+    }
+    if (state.heladeria && world.iceCreamStand.stack.length > 0) return true;
+    if (state.motoIgnacio && (ignacioMoto.state === "delivering" || ignacioMoto.orderCount > 0)) return true;
+    return false;
   }
 
   function formatCash(n) {
@@ -364,6 +417,7 @@
         t: 0,
         duration: 0.3,
         spin: 2.2,
+        isBinRefill: true,
         onArrive() {
           mesh.rotation.set(0, Math.random() * Math.PI * 2, 0);
           mesh.position.copy(end);
@@ -428,24 +482,87 @@
     setTimeout(() => cashPillEl.classList.remove("bump"), 140);
   }
 
-  let modalMode = null; // 'win' | 'fail' | 'branch'
+  let modalMode = null; // 'win' | 'fail' | 'branch' | 'bankrupt'
+
+  function openBankruptcyModal(reason) {
+    state.paused = true;
+    modalMode = "bankrupt";
+    if (SFX.playBankrupt) SFX.playBankrupt();
+    else SFX.playSpend();
+    modalEmojiEl.textContent = reason === "reputation" ? "💔" : "💸";
+    modalTitleEl.textContent = reason === "reputation" ? "¡Local Cerrado!" : "¡Quiebra!";
+    if (reason === "reputation") {
+      modalSubtitleEl.textContent = "Se fueron demasiados clientes sin atender y perdiste tus 3 corazones.";
+      modalBonusEl.textContent = "Reputación 0/3 ❤️";
+    } else if (reason === "supplies") {
+      modalSubtitleEl.textContent = "Te quedaste sin efectivo para comprar masa ($" + getDoughCost() + ") y sin pedidos en curso.";
+      modalBonusEl.textContent = "Sin insumos • Día " + state.level;
+    } else {
+      const exp = getDailyExpenses();
+      modalSubtitleEl.textContent = "La caja no alcanzó para pagar arriendo y sueldos al cierre del Día " + state.level + ".";
+      modalBonusEl.textContent = "Faltó caja • Gastos -$" + formatCash(exp.total);
+    }
+    modalBonusEl.classList.remove("fail");
+    modalBonusEl.classList.add("bankrupt");
+    modalBreakdownEl.classList.add("hidden");
+    btnModalAction.textContent = "REINICIAR LOCAL";
+    levelModal.classList.remove("hidden");
+    updateHUD();
+  }
 
   function openLevelWinModal() {
     const cfg = getLevelConfig(state.level);
     const bonus = Math.round(cfg.bonus * getBranchInfo(state.branch).mult);
+    const exp = getDailyExpenses();
+    const cashBefore = Math.floor(state.cash);
+    const cashAfter = cashBefore + bonus - exp.total;
+
     state.paused = true;
+    state.cash = Math.max(0, cashAfter);
+
+    const breakdownHtml =
+      '<div class="bd-row"><span>Caja del día</span><span>$' + formatCash(cashBefore) + "</span></div>" +
+      '<div class="bd-row"><span>Bono Día ' + state.level + '</span><span class="bd-pos">+$' + formatCash(bonus) + "</span></div>" +
+      '<div class="bd-row"><span>Arriendo plaza</span><span class="bd-neg">-$' + formatCash(exp.rent) + "</span></div>" +
+      '<div class="bd-row"><span>Sueldos equipo</span><span class="bd-neg">-$' + formatCash(exp.staff) + "</span></div>" +
+      (exp.upkeep > 0
+        ? '<div class="bd-row"><span>Mantención cintas</span><span class="bd-neg">-$' + formatCash(exp.upkeep) + "</span></div>"
+        : "") +
+      '<div class="bd-row bd-total"><span>Saldo final</span><span class="' +
+      (cashAfter < 0 ? "bd-neg" : "bd-pos") +
+      '">' +
+      (cashAfter < 0 ? "-$" + formatCash(Math.abs(cashAfter)) : "$" + formatCash(cashAfter)) +
+      "</span></div>";
+
+    modalBreakdownEl.innerHTML = breakdownHtml;
+    modalBreakdownEl.classList.remove("hidden");
+
+    if (cashAfter < 0) {
+      modalMode = "bankrupt";
+      if (SFX.playBankrupt) SFX.playBankrupt();
+      modalEmojiEl.textContent = "💸";
+      modalTitleEl.textContent = "¡Quiebra en Día " + state.level + "!";
+      modalSubtitleEl.textContent = "La caja no alcanzó para cubrir el arriendo y sueldos al cierre.";
+      modalBonusEl.textContent = "Déficit -$" + formatCash(Math.abs(cashAfter));
+      modalBonusEl.classList.remove("fail");
+      modalBonusEl.classList.add("bankrupt");
+      btnModalAction.textContent = "REINICIAR LOCAL";
+      levelModal.classList.remove("hidden");
+      updateHUD();
+      return;
+    }
+
     modalMode = "win";
-    state.cash += bonus;
+    state.hearts = Math.min(MAX_HEARTS, (state.hearts || MAX_HEARTS) + 1);
     SFX.playUpgrade();
-    particles.spawnConfetti(new THREE.Vector3(0, 3.2, 1.2), 55);
-    particles.spawnConfetti(new THREE.Vector3(-5, 2.8, 0.5), 30);
-    particles.spawnConfetti(new THREE.Vector3(5, 2.8, 0.5), 30);
+    particles.spawnConfetti(new THREE.Vector3(0, 3.2, 1.2), 45);
     modalEmojiEl.textContent = "🎉";
-    modalTitleEl.textContent = "¡Nivel " + state.level + " Superado!";
-    modalSubtitleEl.textContent = "¡Equipazo con Joaquín, Francisca, Daniela, Ignacio y el Pana Rabit!";
-    modalBonusEl.textContent = "+$" + formatCash(bonus) + " bono";
-    modalBonusEl.classList.remove("fail");
-    btnModalAction.textContent = "¡SIGUIENTE NIVEL!";
+    modalTitleEl.textContent = "¡Día " + state.level + " Cerrado!";
+    modalSubtitleEl.textContent = "Pagaste todos los gastos y recuperaste +1 ❤️ si faltaba.";
+    const net = bonus - exp.total;
+    modalBonusEl.textContent = (net >= 0 ? "+$" : "-$") + formatCash(Math.abs(net)) + " balance cierre";
+    modalBonusEl.classList.remove("fail", "bankrupt");
+    btnModalAction.textContent = "¡SIGUIENTE DÍA!";
     levelModal.classList.remove("hidden");
     updateHUD();
     saveProgress();
@@ -456,12 +573,14 @@
     state.paused = true;
     modalMode = "fail";
     modalEmojiEl.textContent = "⏰";
-    modalTitleEl.textContent = "¡Se acabó el tiempo!";
+    modalTitleEl.textContent = "¡Cerró el día!";
     modalSubtitleEl.textContent =
-      "Llegaron a " + state.levelServed + " / " + cfg.target + " pedidos. ¡Conservás todas tus mejoras!";
-    modalBonusEl.textContent = "Nivel " + state.level + " • " + cfg.title;
+      "Atendieron " + state.levelServed + " / " + cfg.target + " pedidos. ¡Intenta nuevamente con calma!";
+    modalBonusEl.textContent = "Día " + state.level + " • " + cfg.title;
+    modalBonusEl.classList.remove("bankrupt");
     modalBonusEl.classList.add("fail");
-    btnModalAction.textContent = "REINTENTAR NIVEL";
+    modalBreakdownEl.classList.add("hidden");
+    btnModalAction.textContent = "REINTENTAR DÍA";
     levelModal.classList.remove("hidden");
   }
 
@@ -470,19 +589,27 @@
     state.paused = true;
     modalMode = "branch";
     SFX.playBranchUnlock();
-    particles.spawnConfetti(new THREE.Vector3(0, 3.5, 1.0), 75);
+    particles.spawnConfetti(new THREE.Vector3(0, 3.5, 1.0), 65);
     modalEmojiEl.textContent = bInfo.icon;
     modalTitleEl.textContent = "¡Nueva Sucursal!";
     modalSubtitleEl.textContent =
       "Abrieron \"" + bInfo.fullName + "\". ¡Todas las ventas ahora valen ×" + bInfo.mult + "!";
     modalBonusEl.textContent = "Ganancias ×" + bInfo.mult;
-    modalBonusEl.classList.remove("fail");
+    modalBonusEl.classList.remove("fail", "bankrupt");
+    modalBreakdownEl.classList.add("hidden");
     btnModalAction.textContent = "¡INAUGURAR SUCURSAL!";
     levelModal.classList.remove("hidden");
   }
 
   btnModalAction.addEventListener("click", () => {
     SFX.unlock();
+    if (modalMode === "bankrupt") {
+      try {
+        localStorage.removeItem(SAVE_KEY);
+      } catch (_) {}
+      location.reload();
+      return;
+    }
     if (modalMode === "win") {
       state.level += 1;
     }
@@ -493,6 +620,8 @@
     }
     state.paused = false;
     modalMode = null;
+    noSupplyTimer = 0;
+    modalBreakdownEl.classList.add("hidden");
     levelModal.classList.add("hidden");
     customers.forEach((c) => {
       c.waitTime = 0;
@@ -500,7 +629,7 @@
     });
     updateHUD();
     saveProgress();
-    showToast("Nivel " + state.level + ": " + nextCfg.title, 2.4);
+    showToast("Día " + state.level + ": " + nextCfg.title, 2.4);
   });
 
   function updateHUD() {
@@ -508,12 +637,20 @@
     servedValueEl.textContent = state.served;
     autoValueEl.textContent = countUnlockedMajor() + "/10";
 
+    const exp = getDailyExpenses();
+    if (expenseValueEl) expenseValueEl.textContent = "-$" + formatCash(exp.total);
+    if (expensePillEl) expensePillEl.classList.toggle("warn", state.started && state.cash < exp.total);
+
     const bInfo = getBranchInfo(state.branch);
     branchIconEl.textContent = bInfo.icon;
     branchValueEl.textContent = bInfo.short + " ×" + bInfo.mult;
 
     const cfg = getLevelConfig(state.level);
-    levelBadgeEl.textContent = "NIVEL " + state.level;
+    levelBadgeEl.textContent = "DÍA " + state.level;
+    if (levelHeartsEl) {
+      const h = Math.max(0, Math.min(MAX_HEARTS, state.hearts));
+      levelHeartsEl.textContent = "❤️".repeat(h) + "🖤".repeat(MAX_HEARTS - h);
+    }
     levelGoalEl.textContent = Math.min(state.levelServed, cfg.target) + " / " + cfg.target + " 🍕";
     levelTimerEl.textContent = formatTime(state.levelTimeLeft);
     levelTimerEl.classList.toggle("urgent", state.levelTimeLeft <= 15 && state.started && !state.paused);
@@ -523,7 +660,7 @@
 
     // Visual cash tower on Joaquín's back (scaled smoothly to current bill value)
     const unit = Math.max(10, getBillValue());
-    const targetBills = Math.min(34, Math.floor(state.cash / unit));
+    const targetBills = Math.min(20, Math.floor(state.cash / unit));
     while (player.cashVisuals.length < targetBills) {
       const m = E.createCashMesh();
       m.position.set(player.pos.x, 1.0 + player.cashVisuals.length * 0.145, player.pos.z);
@@ -558,19 +695,21 @@
   }
 
   function getCookDuration() {
-    const base = Math.max(0.18, 1.02 * Math.pow(0.76, state.turboLevel));
+    // Ritmo más tranquilo y predecible (nunca se vuelve frenético)
+    const base = Math.max(0.78, 1.55 * Math.pow(0.88, state.turboLevel));
     const cfg = getLevelConfig(state.level);
-    return base * Math.min(1.45, cfg.cookMult);
+    return base * Math.min(1.2, cfg.cookMult);
   }
 
   function getBeltSpeed() {
-    return 1.0 + state.turboLevel * 0.34;
+    return Math.min(1.65, 0.72 + state.turboLevel * 0.16);
   }
 
   function applyStatsAndVisuals() {
     player.setSkateboard(state.patineta);
-    player.speed = 7.5 + (state.patineta ? 2.7 : 0) + Math.min(3.2, state.turboLevel * 0.45);
-    player.maxFood = 16 + (state.patineta ? 8 : 0) + state.turboLevel * 3;
+    // Velocidad controlada para jugar sin estrés en celular o PC
+    player.speed = 5.6 + (state.patineta ? 1.3 : 0) + Math.min(1.4, state.turboLevel * 0.25);
+    player.maxFood = 10 + (state.patineta ? 4 : 0) + Math.min(6, state.turboLevel * 2);
     world.ovens.forEach((ov) => {
       ov.turboRing.visible = state.turboLevel > 0;
     });
@@ -1101,6 +1240,7 @@
           levelServed: state.levelServed,
           levelTimeLeft: state.levelTimeLeft,
           cash: Math.floor(state.cash),
+          hearts: state.hearts,
           served: state.served,
           turboLevel: state.turboLevel,
           gourmetLevel: state.gourmetLevel,
@@ -1140,6 +1280,9 @@
           ? d.levelTimeLeft
           : getLevelConfig(state.level).time;
       if (typeof d.cash === "number") state.cash = d.cash;
+      if (typeof d.hearts === "number") {
+        state.hearts = Math.max(1, Math.min(MAX_HEARTS, Math.floor(d.hearts)));
+      }
       if (typeof d.served === "number") state.served = d.served;
       if (typeof d.turboLevel === "number") state.turboLevel = d.turboLevel;
       if (typeof d.gourmetLevel === "number") state.gourmetLevel = d.gourmetLevel;
@@ -1275,11 +1418,15 @@
     const h = window.innerHeight;
     const aspect = w / h;
     camera.aspect = aspect;
-    camera.fov = aspect < 0.85 ? 55 : aspect < 1.25 ? 47 : 43;
+    camera.fov = aspect < 0.72 ? 48 : aspect < 1.0 ? 45 : h < 500 ? 41 : 43;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(isLowPerf ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(w, h);
   }
   window.addEventListener("resize", fitCamera);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", fitCamera);
+  }
 
   // Main simulation loop
   function update(dt) {
@@ -1505,8 +1652,10 @@
     if (state.started && !state.paused) {
       const carryingType = player.getFoodType();
 
-      // Scoop raw dough from bin
+      // Scoop raw dough from bin (costs real ingredient money!)
       pickupTimer -= dt;
+      if (noSupplyToastCooldown > 0) noSupplyToastCooldown -= dt;
+      const doughCost = getDoughCost();
       const nearBin = player.pos.x <= -8.4 && player.pos.z >= -4.7 && player.pos.z <= 1.0;
       if (
         nearBin &&
@@ -1515,10 +1664,17 @@
         player.foodItems.length < player.maxFood &&
         binPizzas.length > 0
       ) {
-        pickupTimer = 0.062;
-        const m = binPizzas.pop();
-        player.foodItems.push({ mesh: m, type: "raw" });
-        SFX.playPickup(player.foodItems.length);
+        if (state.cash >= doughCost) {
+          pickupTimer = 0.13;
+          state.cash -= doughCost;
+          const m = binPizzas.pop();
+          player.foodItems.push({ mesh: m, type: "raw" });
+          SFX.playPickup(player.foodItems.length);
+          updateHUD();
+        } else if (noSupplyToastCooldown <= 0) {
+          noSupplyToastCooldown = 2.6;
+          showToast("🌾 ¡Sin dinero para masa ($" + doughCost + ")!", 2.2);
+        }
       }
 
       // Deposit raw dough at Francisca / Daniela ovens
@@ -1528,13 +1684,13 @@
           const ov = world.ovens[i];
           if (!ov.unlocked) continue;
           const dist = Math.hypot(player.pos.x - ov.inputPos.x, player.pos.z - ov.inputPos.z);
-          if (dist < 2.35 && ov.rawStack.length < 26) {
-            depositTimer = 0.06;
+          if (dist < 2.35 && ov.rawStack.length < 22) {
+            depositTimer = 0.12;
             const item = player.foodItems.pop();
             const start = item.mesh.position.clone();
             const target = ov.inputPos.clone();
             target.y += ov.rawStack.length * 0.16;
-            flyItem(item.mesh, start, target, 1.35, 0.2, () => ov.rawStack.push(item.mesh));
+            flyItem(item.mesh, start, target, 1.35, 0.24, () => ov.rawStack.push(item.mesh));
             SFX.playDeposit(ov.rawStack.length);
             break;
           }
@@ -1549,7 +1705,7 @@
           if (!ov.unlocked || ov.bakedStack.length === 0) continue;
           const dist = Math.hypot(player.pos.x - ov.outputPos.x, player.pos.z - ov.outputPos.z);
           if (dist < 2.15 && player.foodItems.length < player.maxFood) {
-            outputPickupTimer = 0.062;
+            outputPickupTimer = 0.13;
             const m = ov.bakedStack.pop();
             player.foodItems.push({ mesh: m, type: "baked" });
             SFX.playPickup(player.foodItems.length);
@@ -1567,8 +1723,8 @@
       ) {
         const ic = world.iceCreamStand;
         const dist = Math.hypot(player.pos.x - ic.outputPos.x, player.pos.z - ic.outputPos.z);
-        if (dist < 2.15 && player.foodItems.length < Math.min(12, player.maxFood)) {
-          outputPickupTimer = 0.075;
+        if (dist < 2.15 && player.foodItems.length < Math.min(10, player.maxFood)) {
+          outputPickupTimer = 0.15;
           const m = ic.stack.pop();
           player.foodItems.push({ mesh: m, type: "icecream" });
           SFX.playPickup(player.foodItems.length);
@@ -1586,7 +1742,7 @@
         const dp = world.deliveryStation.loadPos;
         const dist = Math.hypot(player.pos.x - dp.x, player.pos.z - dp.z);
         if (dist < 2.35 && ignacioMoto.orderCount < ignacioMoto.orderTarget) {
-          deliveryLoadTimer = 0.085;
+          deliveryLoadTimer = 0.16;
           const item = player.foodItems.pop();
           loadItemIntoIgnacioMoto(item.mesh, item.mesh.position.clone());
         }
@@ -1598,7 +1754,7 @@
         const want = carryingType === "icecream" ? "icecream" : "pizza";
         const cust = findHungryFrontCustomer(player.pos.x, want);
         if (cust) {
-          serveTimer = 0.088;
+          serveTimer = 0.16;
           const item = player.foodItems.pop();
           serveCustomerWithItem(item.mesh, want, item.mesh.position.clone(), cust);
         }
@@ -1719,17 +1875,39 @@
       dwellRingMesh.visible = false;
     }
 
-    // Automation conveyor belts spawning items
-    const spawnGap = Math.max(0.24, 0.56 / beltSpd);
+    // Soft-lock bankruptcy check: out of cash for dough and nothing in flight
+    if (state.started && !state.paused) {
+      const dCostCheck = getDoughCost();
+      if (state.cash < dCostCheck && !hasActiveSupplyInFlight()) {
+        noSupplyTimer += dt;
+        if (noSupplyTimer >= 2.2) {
+          openBankruptcyModal("supplies");
+          return;
+        }
+      } else {
+        noSupplyTimer = 0;
+      }
+    }
+
+    // Automation conveyor belts spawning items (calmer pace + real dough cost)
+    const spawnGap = Math.max(0.62, 1.15 / beltSpd);
+    const beltDoughCost = getDoughCost();
     if (state.beltDough1) {
       autoDough1Timer -= dt;
-      if (autoDough1Timer <= 0 && binPizzas.length > 0 && world.ovens[0].rawStack.length < 14) {
+      if (
+        autoDough1Timer <= 0 &&
+        binPizzas.length > 0 &&
+        world.ovens[0].rawStack.length < 10 &&
+        state.cash >= beltDoughCost
+      ) {
         autoDough1Timer = spawnGap;
+        state.cash -= beltDoughCost;
+        updateHUD();
         autoBeltItems.push({
           mesh: binPizzas.pop(),
           route: routeDough1,
           dist: 0,
-          speed: 3.2 * beltSpd,
+          speed: 2.5 * beltSpd,
           kind: "dough_to_oven",
           ovenIdx: 0
         });
@@ -1737,13 +1915,20 @@
     }
     if (state.beltDough1 && state.oven2) {
       autoDough2Timer -= dt;
-      if (autoDough2Timer <= 0 && binPizzas.length > 0 && world.ovens[1].rawStack.length < 14) {
+      if (
+        autoDough2Timer <= 0 &&
+        binPizzas.length > 0 &&
+        world.ovens[1].rawStack.length < 10 &&
+        state.cash >= beltDoughCost
+      ) {
         autoDough2Timer = spawnGap;
+        state.cash -= beltDoughCost;
+        updateHUD();
         autoBeltItems.push({
           mesh: binPizzas.pop(),
           route: routeDough2,
           dist: 0,
-          speed: 3.8 * beltSpd,
+          speed: 2.8 * beltSpd,
           kind: "dough_to_oven",
           ovenIdx: 1
         });
@@ -1754,12 +1939,12 @@
       if (!ov.unlocked || !ov.hasOutBelt) return;
       ov.outBeltTimer -= dt;
       if (ov.outBeltTimer <= 0 && ov.bakedStack.length > 0) {
-        ov.outBeltTimer = Math.max(0.2, 0.42 / beltSpd);
+        ov.outBeltTimer = Math.max(0.55, 0.95 / beltSpd);
         autoBeltItems.push({
           mesh: ov.bakedStack.pop(),
           route: idx === 0 ? routePizza1 : routePizza2,
           dist: 0,
-          speed: 3.6 * beltSpd,
+          speed: 2.8 * beltSpd,
           kind: "pizza_to_crowd",
           ovenIdx: idx
         });
@@ -1769,16 +1954,16 @@
     // Heladería automatic production + Cinta Helado + Cinta Moto Delivery!
     if (state.heladeria) {
       const ic = world.iceCreamStand;
-      ic.roofProp.rotation.y += dt * 1.4;
-      const icCook = Math.max(0.32, 1.35 * Math.pow(0.78, state.turboLevel));
-      if (ic.stack.length < 16) {
+      ic.roofProp.rotation.y += dt * 1.1;
+      const icCook = Math.max(0.95, 2.0 * Math.pow(0.88, state.turboLevel));
+      if (ic.stack.length < 12) {
         ic.prodTimer += dt;
         if (ic.prodTimer >= icCook) {
           ic.prodTimer = 0;
           const coneMesh = E.createIceCreamMesh();
           const target = ic.outputPos.clone();
           target.y += ic.stack.length * 0.4;
-          flyItem(coneMesh, ic.machineCenter.clone(), target, 1.1, 0.24, () => ic.stack.push(coneMesh));
+          flyItem(coneMesh, ic.machineCenter.clone(), target, 1.1, 0.28, () => ic.stack.push(coneMesh));
         }
       }
       stackMeshesOnPad(ic.stack, ic.outputPos, 6, 0.4);
@@ -1947,12 +2132,13 @@
     }
 
     // Hungry crowd behind front fence
+    if (window._ppHeartCd > 0) window._ppHeartCd -= dt;
     for (let i = customers.length - 1; i >= 0; i--) {
       const c = customers[i];
       if (c.state === "hungry") {
-        c.targetZ = Math.max(6.35, c.targetZ - dt * 0.35);
-        c.x += (c.targetX - c.x) * Math.min(1, dt * 1.8);
-        c.z += (c.targetZ - c.z) * Math.min(1, dt * 1.8);
+        c.targetZ = Math.max(6.35, c.targetZ - dt * 0.22);
+        c.x += (c.targetX - c.x) * Math.min(1, dt * 1.5);
+        c.z += (c.targetZ - c.z) * Math.min(1, dt * 1.5);
 
         for (let j = i - 1; j >= 0; j--) {
           const o = customers[j];
@@ -1972,12 +2158,12 @@
         c.x = Math.max(-13.6, Math.min(13.6, c.x));
         c.z = Math.max(6.3, Math.min(12.2, c.z));
 
-        c.bobPhase += dt * (c.isVip ? 7 : 5.5);
-        c.group.position.set(c.x, Math.abs(Math.sin(c.bobPhase)) * 0.1, c.z);
+        c.bobPhase += dt * (c.isVip ? 6 : 4.5);
+        c.group.position.set(c.x, Math.abs(Math.sin(c.bobPhase)) * 0.08, c.z);
         c.group.rotation.y = Math.PI;
-        const wave = Math.sin(c.bobPhase * 1.5) * 0.45;
-        c.armL.rotation.x = -0.8 + wave;
-        c.armR.rotation.x = -0.8 - wave;
+        const wave = Math.sin(c.bobPhase * 1.4) * 0.38;
+        c.armL.rotation.x = -0.75 + wave;
+        c.armR.rotation.x = -0.75 - wave;
 
         c.bubble.visible = c.isVip || (c.z < 7.3 && i % 3 === 0);
         if (c.bubble.visible) {
@@ -1987,8 +2173,8 @@
         if (levelCfg.patience > 0 && state.started && !state.paused && c.z < 7.1 && !c.reserved) {
           c.waitTime = (c.waitTime || 0) + dt;
           const ratio = c.waitTime / levelCfg.patience;
-          if (ratio > 0.7) c.bubble.material.color.setHex(0xff9a8b);
-          else if (ratio > 0.45) c.bubble.material.color.setHex(0xffe099);
+          if (ratio > 0.72) c.bubble.material.color.setHex(0xff9a8b);
+          else if (ratio > 0.48) c.bubble.material.color.setHex(0xffe099);
           else c.bubble.material.color.setHex(0xffffff);
 
           if (ratio >= 1 && !c.isVip) {
@@ -1996,6 +2182,19 @@
             c.bubble.material.color.setHex(0xffffff);
             c.z = 11.4 + Math.random() * 1.2;
             assignCustomerSlot(c);
+
+            // Reputación: si un cliente se va enojado pierdes 1 corazón (con breve enfriamiento)
+            if (!(window._ppHeartCd > 0)) {
+              window._ppHeartCd = 2.5;
+              state.hearts = Math.max(0, state.hearts - 1);
+              if (SFX.playHeartLost) SFX.playHeartLost();
+              updateHUD();
+              if (state.hearts <= 0) {
+                openBankruptcyModal("reputation");
+                return;
+              }
+              showToast("💔 ¡Un cliente se fue! (" + state.hearts + "/" + MAX_HEARTS + " ❤️)", 2.2);
+            }
           }
         }
       } else {

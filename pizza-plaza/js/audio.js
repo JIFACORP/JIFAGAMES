@@ -125,6 +125,20 @@
         this.tone(n, n * 1.01, 0.28, "triangle", 0.15, i * 0.08);
       });
     }
+
+    playHeartLost() {
+      if (!this.canPlay("heartLost", 300)) return;
+      this.tone(330, 220, 0.18, "triangle", 0.11, 0);
+      this.tone(240, 155, 0.24, "sine", 0.1, 0.12);
+    }
+
+    playBankrupt() {
+      if (!this.canPlay("bankrupt", 500)) return;
+      const notes = [392, 349.23, 311.13, 261.63];
+      notes.forEach((n, i) => {
+        this.tone(n, n * 0.94, 0.28, "triangle", 0.12, i * 0.13);
+      });
+    }
   }
 
   window.SoundFX = new SoundFX();

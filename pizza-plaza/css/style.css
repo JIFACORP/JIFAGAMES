@@ -267,6 +267,48 @@ body {
   color: #92400e;
 }
 
+.modal-bonus.bankrupt {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
+.modal-breakdown {
+  width: 100%;
+  margin: -8px 0 18px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 2px solid rgba(44, 33, 26, 0.12);
+  font-size: 13px;
+  line-height: 1.55;
+  color: #4a372b;
+  font-weight: 700;
+  text-align: left;
+}
+
+.modal-breakdown .bd-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-breakdown .bd-neg {
+  color: #b91c1c;
+}
+
+.modal-breakdown .bd-pos {
+  color: #15803d;
+}
+
+.modal-breakdown .bd-total {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 2px dashed rgba(44, 33, 26, 0.16);
+  font-weight: 900;
+  font-size: 14px;
+}
+
 .icon-btn {
   width: 44px;
   height: 44px;
@@ -526,14 +568,16 @@ body {
   }
   .pizza-pill,
   .auto-pill,
-  .branch-pill {
+  .branch-pill,
+  .expense-pill {
     font-size: 12px;
     min-width: 0;
     padding: 3px 8px 3px 4px;
   }
   .pizza-pill .pill-icon,
   .auto-pill .pill-icon,
-  .branch-pill .pill-icon {
+  .branch-pill .pill-icon,
+  .expense-pill .pill-icon {
     width: 20px;
     height: 20px;
     font-size: 11px;
@@ -555,24 +599,32 @@ body {
     transform: none;
     top: 10px;
     min-width: 0;
-    padding: 5px 10px 4px;
+    padding: 5px 8px 4px;
     border-radius: 16px;
     border-width: 2px;
     gap: 4px;
   }
   .level-row {
-    gap: 6px;
+    gap: 4px;
   }
   .level-badge {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+  .level-hearts {
     font-size: 10px;
-    padding: 1px 6px;
+    letter-spacing: 0;
+    white-space: nowrap;
   }
   .level-goal {
-    font-size: 12px;
+    font-size: 11px;
+    white-space: nowrap;
   }
   .level-timer {
-    font-size: 11px;
-    padding: 1px 6px;
+    font-size: 10.5px;
+    padding: 1px 5px;
+    white-space: nowrap;
   }
   .level-progress-bg {
     height: 6px;
