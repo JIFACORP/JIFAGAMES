@@ -42,15 +42,35 @@
   const joystickBase = document.getElementById("joystick-base");
   const joystickKnob = document.getElementById("joystick-knob");
 
-  // Adaptive performance profile (smooth FPS on budget Android phones like Samsung Galaxy A04)
+  // Smart 3-tier device detection:
+  // - "high": iPhone/iPad (incl. iPhone 17 Pro Max), Mac/PC, flagship Android -> crisp Retina DPR + 2048 soft shadows
+  // - "mid": mid-range Android tablets/phones -> balanced DPR 1.5 + 1024 soft shadows
+  // - "low": budget Android (Galaxy A04, A20, etc.) & Smart TVs -> fast DPR 1 + 512 basic shadows
   const ua = navigator.userAgent || "";
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
   const isAndroid = /Android/i.test(ua);
-  const lowCores = !!(navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-  const lowMem = !!(navigator.deviceMemory && navigator.deviceMemory <= 4);
-  const isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 600;
-  let isLowPerf = isAndroid || lowCores || lowMem || isSmallScreen;
+  const isSmartTV = /Web0S|webOS|NetCast|SMART-TV|Tizen|BRAVIA|AppleTV|Roku/i.test(ua);
+  const cores = navigator.hardwareConcurrency || 0;
+  const mem = navigator.deviceMemory || 0;
+  const rawDpr = window.devicePixelRatio || 1;
+  const isBudgetAndroidModel = /SM-A0[1-6]|SM-A1[0-5]|SM-A20|SM-A21|SM-M0|SM-J|Moto E|Redmi [789A]|Redmi Go|C[123]0/i.test(ua);
+  const isBudgetAndroid =
+    isAndroid &&
+    (isBudgetAndroidModel ||
+      (mem > 0 && mem <= 3) ||
+      (mem > 0 && mem <= 4 && cores > 0 && cores <= 4) ||
+      (mem === 0 && cores > 0 && cores <= 4 && rawDpr <= 2));
+  const isMidAndroid = isAndroid && !isBudgetAndroid && ((mem > 0 && mem <= 6) || (cores > 0 && cores <= 6));
+
+  let perfTier = (isSmartTV || isBudgetAndroid) ? "low" : (isMidAndroid ? "mid" : "high");
   let shadowFrame = 0;
   let slowFrames = 0;
+
+  function getTargetPixelRatio() {
+    if (perfTier === "low") return 1;
+    if (perfTier === "mid") return Math.min(rawDpr, 1.5);
+    return Math.min(rawDpr, isIOS ? 3 : 2);
+  }
 
   // Three.js scene setup
   const scene = new THREE.Scene();
@@ -62,29 +82,81 @@
   camera.lookAt(0, 0, 0.8);
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: !isLowPerf,
+    antialias: perfTier !== "low",
     powerPreference: "high-performance",
-    precision: isLowPerf ? "mediump" : "highp"
+    precision: perfTier === "low" ? "mediump" : "highp"
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(isLowPerf ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(getTargetPixelRatio());
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = isLowPerf ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = !isLowPerf;
+  renderer.shadowMap.type = perfTier === "low" ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = perfTier !== "low";
   renderer.shadowMap.needsUpdate = true;
   renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.toneMapping = isLowPerf ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = perfTier === "low" ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.88;
   container.appendChild(renderer.domElement);
 
-  const hemiLight = new THREE.HemisphereLight(0xfff7e6, 0x4b7a38, isLowPerf ? 0.68 : 0.56);
+  const hemiLight = new THREE.HemisphereLight(0xfff7e6, 0x4b7a38, perfTier === "low" ? 0.68 : 0.56);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfff2d2, isLowPerf ? 0.96 : 0.86);
+  const sunLight = new THREE.DirectionalLight(0xfff2d2, perfTier === "low" ? 0.96 : 0.86);
   sunLight.position.set(18, 28, 15);
   sunLight.castShadow = true;
-  const shadowSize = isLowPerf ? 512 : 1024;
-  sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+  const initShadowSize = perfTier === "low" ? 512 : (perfTier === "mid" ? 1024 : 2048);
+  sunLight.shadow.mapSize.set(initShadowSize, initShadowSize);
+
+  // Refine tier using actual WebGL GPU string when exposed (only downgrades known weak mobile GPUs)
+  try {
+    const gl = renderer.getContext();
+    const dbg = gl && gl.getExtension("WEBGL_debug_renderer_info");
+    if (dbg && !isIOS) {
+      const gpuName = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "");
+      if (/PowerVR GE8320|PowerVR GE8322|Mali-G31|Mali-T|Adreno \(TM\) 3|Adreno \(TM\) 4|Adreno \(TM\) 50\d/i.test(gpuName)) {
+        perfTier = "low";
+        renderer.setPixelRatio(1);
+        renderer.shadowMap.type = THREE.BasicShadowMap;
+        renderer.shadowMap.autoUpdate = false;
+        renderer.toneMapping = THREE.NoToneMapping;
+        hemiLight.intensity = 0.68;
+        sunLight.intensity = 0.96;
+        sunLight.shadow.mapSize.set(512, 512);
+      }
+    }
+  } catch (_) {}
+
+  function applyPerfTier(newTier) {
+    perfTier = newTier;
+    renderer.setPixelRatio(getTargetPixelRatio());
+    const isLow = perfTier === "low";
+    renderer.shadowMap.type = isLow ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = !isLow;
+    renderer.toneMapping = isLow ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    hemiLight.intensity = isLow ? 0.68 : 0.56;
+    sunLight.intensity = isLow ? 0.96 : 0.86;
+    const targetShadow = isLow ? 512 : (perfTier === "mid" ? 1024 : 2048);
+    if (sunLight.shadow.mapSize.x !== targetShadow) {
+      sunLight.shadow.mapSize.set(targetShadow, targetShadow);
+      if (sunLight.shadow.map) {
+        sunLight.shadow.map.dispose();
+        sunLight.shadow.map = null;
+      }
+    }
+    renderer.shadowMap.needsUpdate = true;
+    fitCamera();
+  }
+
+  window.__PIZZA_PLAZA_PERF__ = () => ({
+    tier: perfTier,
+    isIOS,
+    isAndroid,
+    isSmartTV,
+    pixelRatio: renderer.getPixelRatio(),
+    canvasW: renderer.domElement.width,
+    canvasH: renderer.domElement.height,
+    shadowSize: sunLight.shadow.mapSize.x,
+    antialias: renderer.getContext().getContextAttributes().antialias
+  });
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 78;
   sunLight.shadow.camera.left = -24;
@@ -1420,7 +1492,7 @@
     camera.aspect = aspect;
     camera.fov = aspect < 0.72 ? 48 : aspect < 1.0 ? 45 : h < 500 ? 41 : 43;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(isLowPerf ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(getTargetPixelRatio());
     renderer.setSize(w, h);
   }
   window.addEventListener("resize", fitCamera);
@@ -2295,17 +2367,13 @@
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
     lastTime = now;
 
-    // Auto-downgrade dynamically if a device struggles under 28 FPS
-    if (!isLowPerf && state.started) {
-      if (rawDt > 0.036) {
+    // Graduated dynamic fallback only if device genuinely sustains < 24 FPS
+    if (perfTier !== "low" && state.started) {
+      if (rawDt > 0.042) {
         slowFrames++;
-        if (slowFrames >= 35) {
-          isLowPerf = true;
-          renderer.setPixelRatio(1);
-          renderer.shadowMap.type = THREE.BasicShadowMap;
-          renderer.shadowMap.autoUpdate = false;
-          renderer.toneMapping = THREE.NoToneMapping;
-          fitCamera();
+        if (slowFrames >= 45) {
+          slowFrames = 0;
+          applyPerfTier(perfTier === "high" ? "mid" : "low");
         }
       } else {
         slowFrames = 0;
@@ -2313,7 +2381,7 @@
     }
 
     update(dt);
-    if (isLowPerf) {
+    if (perfTier === "low") {
       shadowFrame = (shadowFrame + 1) % 3;
       if (shadowFrame === 0) renderer.shadowMap.needsUpdate = true;
     }

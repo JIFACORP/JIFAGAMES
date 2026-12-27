@@ -58,15 +58,30 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastTime = performance.now();
     let perfSlowFrames = 0;
 
-    // Detección de dispositivos Android / Gama baja para mantener 60 FPS fluidos
-    const isAndroid = /Android/i.test(navigator.userAgent || '');
-    const lowCores = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-    window.GAME_PERF_LOW = isAndroid || lowCores || (window.innerWidth < 640);
+    // Detección inteligente de equipo:
+    // - iPhone/iPad (incl. iPhone 17 Pro Max), Mac/PC y Android gama alta: calidad HD/Retina completa
+    // - Android gama baja (Galaxy A04, A20, etc.) y Smart TV: modo liviano 60 FPS (DPR=1)
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+    const isAndroid = /Android/i.test(ua);
+    const isSmartTV = /Web0S|webOS|NetCast|SMART-TV|Tizen|BRAVIA|AppleTV|Roku/i.test(ua);
+    const cores = navigator.hardwareConcurrency || 0;
+    const mem = navigator.deviceMemory || 0;
+    const rawDpr = window.devicePixelRatio || 1;
+    const isBudgetAndroidModel = /SM-A0[1-6]|SM-A1[0-5]|SM-A20|SM-A21|SM-M0|SM-J|Moto E|Redmi [789A]|Redmi Go|C[123]0/i.test(ua);
+    const isBudgetAndroid = isAndroid && (
+        isBudgetAndroidModel ||
+        (mem > 0 && mem <= 3) ||
+        (mem > 0 && mem <= 4 && cores > 0 && cores <= 4) ||
+        (mem === 0 && cores > 0 && cores <= 4 && rawDpr <= 2)
+    );
+    window.GAME_PERF_LOW = isSmartTV || isBudgetAndroid;
 
-    // 1. Ajuste Dinámico del Canvas (Con soporte Retina HD y modo ligero automático en móviles básicos)
+    // 1. Ajuste Dinámico del Canvas (Retina 3x nítido en iPhone Pro Max, DPR=1 liviano en gama baja)
     function resizeCanvas() {
         const rect = canvas.getBoundingClientRect();
-        const dpr = window.GAME_PERF_LOW ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+        const maxDpr = isIOS ? 3 : 2;
+        const dpr = window.GAME_PERF_LOW ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr);
         const logicalW = rect.width || window.innerWidth;
         const logicalH = rect.height || window.innerHeight;
         canvas.logicalWidth = logicalW;
