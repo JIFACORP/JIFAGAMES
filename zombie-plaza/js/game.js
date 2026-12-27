@@ -386,8 +386,9 @@
     state.coins = isChill ? 15 : 10;
     state.kills = 0;
     state.xp = 0;
-    state.xpToNext = 10;
+    state.xpToNext = 32;
     state.level = 1;
+    state.levelUpCooldown = 0;
     state.nextAllyIndex = 0;
     state.sawCount = 1;
     state.sawAngle = 0;
@@ -1242,6 +1243,9 @@
     }
 
     // 11. Magnetize & Collect Gold Coins + XP Level-Up
+    if (state.levelUpCooldown > 0) {
+      state.levelUpCooldown = Math.max(0, state.levelUpCooldown - dt);
+    }
     if (state.coinComboTimer > 0) {
       state.coinComboTimer -= dt;
       if (state.coinComboTimer <= 0) state.coinCombo = 0;
@@ -1267,10 +1271,11 @@
           state.coinComboTimer = 0.7;
           SFX.playCoin(state.coinCombo);
           bumpCoins();
-          if (state.xp >= state.xpToNext) {
-            state.xp -= state.xpToNext;
+          if (state.xp >= state.xpToNext && state.levelUpCooldown <= 0) {
+            state.xp = Math.max(0, state.xp - state.xpToNext);
             state.level++;
-            state.xpToNext = Math.round(state.xpToNext * 1.42 + 6);
+            state.xpToNext = Math.round(state.xpToNext * 1.55 + 18);
+            state.levelUpCooldown = 12;
             updateHUD();
             openUpgradePicker();
             return;
