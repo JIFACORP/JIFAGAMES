@@ -380,31 +380,31 @@
     state.paused = false;
     state.gameOver = false;
     state.wave = 1;
-    state.waveTimeLeft = isChill ? 32 : 36;
-    state.maxHp = isChill ? 160 : 100;
+    state.waveTimeLeft = isChill ? 34 : 36;
+    state.maxHp = isChill ? 120 : 100;
     state.hp = state.maxHp;
-    state.coins = isChill ? 20 : 10;
+    state.coins = isChill ? 15 : 10;
     state.kills = 0;
     state.xp = 0;
     state.xpToNext = 10;
     state.level = 1;
     state.nextAllyIndex = 0;
-    state.sawCount = isChill ? 2 : 1;
+    state.sawCount = 1;
     state.sawAngle = 0;
-    state.fireRateMult = isChill ? 1.15 : 1.0;
-    state.damageMult = isChill ? 1.15 : 1.0;
-    state.magnetRadius = isChill ? 4.8 : 3.8;
-    state.grenadeLevel = isChill ? 1 : 0;
+    state.fireRateMult = 1.0;
+    state.damageMult = 1.0;
+    state.magnetRadius = isChill ? 4.3 : 3.8;
+    state.grenadeLevel = 0;
     state.grenadeTimer = 2.2;
     state.playerX = 0;
     state.playerZ = 0;
     state.playerVx = 0;
     state.playerVz = 0;
-    state.playerSpeed = isChill ? 6.6 : 6.2;
+    state.playerSpeed = isChill ? 6.3 : 6.2;
     state.shootTimer = 0;
     state.hurtCooldown = 0;
-    state.spawnTimer = 0.6;
-    state.capsuleCooldown = 6;
+    state.spawnTimer = 0.5;
+    state.capsuleCooldown = 7;
     state.dwellSlot = null;
     state.dwellTimer = 0;
     dwellRing.visible = false;
@@ -419,8 +419,8 @@
     hud.classList.remove("hidden");
 
     // Oleada inicial inmediata para acción desde el segundo 1
-    for (let i = 0; i < 5; i++) {
-      spawnZombie("normal", 10.5 + Math.random() * 3.0);
+    for (let i = 0; i < 6; i++) {
+      spawnZombie(i === 0 ? "fast" : "normal", 10.5 + Math.random() * 3.0);
     }
 
     updateHUD();
@@ -483,13 +483,13 @@
     const x = Math.cos(ang) * dist;
     const z = Math.sin(ang) * dist;
     const isChill = state.mode === "chill";
-    const waveScale = 1 + (state.wave - 1) * (isChill ? 0.16 : 0.28);
+    const waveScale = 1 + (state.wave - 1) * (isChill ? 0.22 : 0.28);
 
     const cfg = {
-      normal: { hp: 22 * waveScale, spd: isChill ? 2.15 : 2.75, dmg: isChill ? 6 : 11, coins: 2, radius: 0.65 },
-      fast: { hp: 16 * waveScale, spd: isChill ? 3.1 : 3.9, dmg: isChill ? 5 : 9, coins: 2, radius: 0.55 },
-      tank: { hp: 62 * waveScale, spd: isChill ? 1.65 : 2.1, dmg: isChill ? 10 : 17, coins: 5, radius: 0.95 },
-      boss: { hp: (isChill ? 360 : 540) * waveScale, spd: isChill ? 1.85 : 2.35, dmg: isChill ? 16 : 26, coins: 22, radius: 1.65 }
+      normal: { hp: (isChill ? 25 : 28) * waveScale, spd: isChill ? 2.55 : 2.9, dmg: isChill ? 9 : 13, coins: 2, radius: 0.65 },
+      fast: { hp: (isChill ? 18 : 21) * waveScale, spd: isChill ? 3.55 : 4.05, dmg: isChill ? 8 : 11, coins: 2, radius: 0.55 },
+      tank: { hp: (isChill ? 68 : 80) * waveScale, spd: isChill ? 1.9 : 2.15, dmg: isChill ? 14 : 19, coins: 5, radius: 0.95 },
+      boss: { hp: (isChill ? 440 : 580) * waveScale, spd: isChill ? 2.15 : 2.45, dmg: isChill ? 22 : 28, coins: 22, radius: 1.65 }
     }[type];
 
     const mesh = E.createZombieMesh(type);
@@ -525,7 +525,7 @@
     if (activeCapsule || state.nextAllyIndex >= ALLY_ROSTER.length) return;
     const info = ALLY_ROSTER[state.nextAllyIndex];
     const isChill = state.mode === "chill";
-    const hp = Math.round((isChill ? 90 : 140) * (1 + state.nextAllyIndex * 0.65));
+    const hp = Math.round((isChill ? 115 : 140) * (1 + state.nextAllyIndex * 0.65));
     const ang = Math.random() * Math.PI * 2;
     const dist = 5.5 + Math.random() * 5.5;
     const cx = Math.max(-13, Math.min(13, Math.cos(ang) * dist));
@@ -932,7 +932,7 @@
       state.wave++;
       state.waveTimeLeft = (isChill ? 34 : 38) + Math.min(18, state.wave * 2);
       if (isChill) {
-        state.hp = Math.min(state.maxHp, state.hp + 35);
+        state.hp = Math.min(state.maxHp, state.hp + 20);
       } else {
         state.hp = Math.min(state.maxHp, state.hp + 15);
       }
@@ -947,12 +947,12 @@
     // 2. Spawn zombies
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
-      const baseGap = isChill ? Math.max(0.48, 1.35 - state.wave * 0.08) : Math.max(0.28, 0.98 - state.wave * 0.07);
+      const baseGap = isChill ? Math.max(0.36, 1.05 - state.wave * 0.08) : Math.max(0.28, 0.94 - state.wave * 0.07);
       state.spawnTimer = baseGap;
-      const batch = isChill ? 1 + (state.wave >= 4 ? 1 : 0) : 1 + Math.min(3, Math.floor(state.wave / 2));
+      const batch = isChill ? 1 + Math.min(2, Math.floor(state.wave / 2)) : 1 + Math.min(3, Math.floor((state.wave + 1) / 2));
       for (let k = 0; k < batch; k++) {
         const r = Math.random();
-        const type = state.wave >= 3 && r < 0.14 ? "tank" : state.wave >= 2 && r < 0.36 ? "fast" : "normal";
+        const type = state.wave >= 2 && r < 0.14 ? "tank" : state.wave >= 1 && r < 0.34 ? "fast" : "normal";
         spawnZombie(type);
       }
     }
