@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Joaquín vs Zombies 3D</title>
+  <link rel="stylesheet" href="css/style.css?v=20261227a" />
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="pill coin-pill" id="coin-pill">
+        <span class="pill-icon coin-icon">🪙</span>
+        <span id="coin-value">0</span>
+      </div>
+      <div class="pill kill-pill">
+        <span class="pill-icon">🧟</span>
+        <span id="kill-value">0</span>
+      </div>
+      <div class="pill squad-pill" title="Escuadrón familiar">
+        <span class="pill-icon">👥</span>
+        <span id="squad-value">1/5</span>
+      </div>
+    </div>
+
+    <div class="wave-panel" id="wave-panel">
+      <div class="wave-row">
+        <span class="wave-badge" id="wave-badge">OLEADA 1</span>
+        <span class="hp-badge" id="hp-text">❤️ 150/150</span>
+        <span class="wave-timer" id="wave-timer">0:35</span>
+      </div>
+      <div class="bar-bg hp-bar-bg">
+        <div class="bar-fill hp-bar-fill" id="hp-bar-fill"></div>
+      </div>
+      <div class="bar-bg xp-bar-bg">
+        <div class="bar-fill xp-bar-fill" id="xp-bar-fill"></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <a id="btn-hub" href="../" class="icon-btn" title="Volver al Menú" aria-label="Volver al Menú">🏠</a>
+      <button id="btn-mute" class="icon-btn" title="Sonido" aria-label="Sonido">🔊</button>
+      <button id="btn-pause" class="icon-btn" title="Pausa" aria-label="Pausa">⏸️</button>
+    </div>
+
+    <!-- Boss HP banner -->
+    <div id="boss-banner" class="boss-banner hidden">
+      <span class="boss-label" id="boss-label">🦍 JEFE ZOMBIE</span>
+      <div class="boss-bar-bg">
+        <div class="boss-bar-fill" id="boss-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Contextual hint -->
+    <div id="hint-chip" class="hint-chip"></div>
+  </div>
+
+  <!-- Virtual joystick -->
+  <div id="joystick-zone" class="joystick-zone hidden">
+    <div id="joystick-base" class="joystick-base">
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Level-up upgrade picker (3 visual cards) -->
+  <div id="upgrade-modal" class="overlay hidden">
+    <div class="modal-card upgrade-card">
+      <div class="upgrade-header">
+        <span class="upgrade-star">⭐</span>
+        <h2>¡SUBISTE DE NIVEL!</h2>
+        <p>Elige 1 poder para Joaquín</p>
+      </div>
+      <div id="upgrade-choices" class="upgrade-choices"></div>
+    </div>
+  </div>
+
+  <!-- Game Over / Pause Modal -->
+  <div id="end-modal" class="overlay hidden">
+    <div class="modal-card">
+      <div class="logo-badge" id="end-emoji">🏆</div>
+      <h2 class="game-title" id="end-title">¡Gran Defensa!</h2>
+      <p class="game-subtitle" id="end-subtitle">Joaquín y su equipo resistieron la horda.</p>
+      <div class="stats-grid" id="end-stats"></div>
+      <button id="btn-retry" class="play-btn">¡JUGAR DE NUEVO!</button>
+      <button id="btn-change-mode" class="secondary-btn">Cambiar modo</button>
+    </div>
+  </div>
+
+  <!-- Start Overlay with 2 Modes -->
+  <div id="start-overlay" class="overlay">
+    <div class="modal-card start-card">
+      <div class="logo-badge">🛡️</div>
+      <h1 class="game-title">Joaquín vs Zombies <span>3D</span></h1>
+      <p class="game-subtitle">
+        Defiende la arena con <b>Joaquín</b>, rescata a <b>Pana Rabit</b>, <b>Ignacio</b>, <b>Francisca</b> y <b>Daniela</b>, junta monedas y construye <b>torretas</b>.
+      </p>
+      <div class="mode-buttons">
+        <button id="btn-mode-chill" class="mode-btn chill-btn" type="button">
+          <span class="mode-ico">😌</span>
+          <span class="mode-text">
+            <b>Modo Tranquilo</b>
+            <small>Ideal para Joaquín · Más vida y ritmo suave</small>
+          </span>
+        </button>
+        <button id="btn-mode-challenge" class="mode-btn challenge-btn" type="button">
+          <span class="mode-ico">🔥</span>
+          <span class="mode-text">
+            <b>Modo Desafío</b>
+            <small>Hordas intensas · Jefes gigantes</small>
+          </span>
+        </button>
+      </div>
+      <div class="best-record" id="best-record"></div>
+      <div class="controls-hint">
+        <span><b>Arrastrar</b> con dedo o mouse</span>
+        <span class="dot">•</span>
+        <span><b>WASD / Flechas</b></span>
+        <span class="dot">•</span>
+        <span>Disparo automático</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="../pizza-plaza/vendor/three.min.js"></script>
+  <script src="js/audio.js?v=20261227a"></script>
+  <script src="js/entities.js?v=20261227a"></script>
+  <script src="js/game.js?v=20261227a"></script>
+</body>
+</html>
