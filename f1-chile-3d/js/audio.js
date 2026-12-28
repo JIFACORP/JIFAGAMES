@@ -74,7 +74,7 @@
     rainSrc.start();
   }
 
-  function updateEngine(speedKmh, maxSpeed, isNitro, isPaused) {
+  function updateEngine(speedKmh, maxSpeed, isNitro, isPaused, weather) {
     if (!ctx || !engineOsc || !engineGain) return;
     const now = ctx.currentTime;
     if (muted || isPaused) {
@@ -82,7 +82,13 @@
       if (rainGain) rainGain.gain.setTargetAtTime(0.0001, now, 0.1);
       return;
     }
-    if (rainGain) rainGain.gain.setTargetAtTime(0.024, now, 0.15);
+    if (rainGain) {
+      const ambVol = weather === "dry" ? 0.0001
+        : weather === "storm" ? 0.032
+        : weather === "rain" ? 0.022
+        : 0.008; // brisa suave en nieve/hielo
+      rainGain.gain.setTargetAtTime(ambVol, now, 0.15);
+    }
 
     const norm = Math.max(0, Math.min(1.25, speedKmh / Math.max(1, maxSpeed)));
     // Simular cambios de marcha en el tono del motor

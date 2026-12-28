@@ -16,21 +16,31 @@
   const CIRCUIT_THEMES = [
     {
       name: "Desierto de Atacama",
-      subtitle: "NOCHE ESTRELLADA · NEÓN ÁMBAR",
+      subtitle: "DESIERTO SECO · NOCHE ESTRELLADA",
+      weather: "dry",
+      wetness: 0.08,
+      rippleStrength: 0.0,
+      frostTint: 0.0,
+      dustTint: 0.42,
       seed: 1011,
-      fogColor: 0x160f18,
-      skyTop: 0x090814,
-      skyHorizon: 0x2a1822,
+      fogColor: 0x160f16,
+      skyTop: 0x070612,
+      skyHorizon: 0x2a1820,
       lampColor: 0xffb347,
       neonPalette: [0xff6b35, 0xfacc15, 0x38bdf8, 0xff2e93, 0x34d399],
       buildingTint: [0x594542, 0x4b3b3d, 0x634d44, 0x3b323b],
       curveFreq: 0.0045,
       curveAmp: 0.72,
-      rainDensity: 0.65
+      rainDensity: 0.0
     },
     {
       name: "Circuito Temuco Real",
       subtitle: "AV. ALEMANIA · LLUVIA NEÓN",
+      weather: "rain",
+      wetness: 0.95,
+      rippleStrength: 1.0,
+      frostTint: 0.0,
+      dustTint: 0.0,
       seed: 2026,
       fogColor: 0x0b121c,
       skyTop: 0x050912,
@@ -44,9 +54,14 @@
     },
     {
       name: "Cordillera de los Andes",
-      subtitle: "FARELLONES NOCTURNO · NEBLINA AZUL",
+      subtitle: "FARELLONES · NIEVE NOCTURNA",
+      weather: "snow",
+      wetness: 0.55,
+      rippleStrength: 0.0,
+      frostTint: 0.42,
+      dustTint: 0.0,
       seed: 3037,
-      fogColor: 0x0c1626,
+      fogColor: 0x0d1829,
       skyTop: 0x050a18,
       skyHorizon: 0x1a304d,
       lampColor: 0xffd28a,
@@ -54,11 +69,16 @@
       buildingTint: [0x3b4a62, 0x46546b, 0x2f3c52, 0x525e73],
       curveFreq: 0.0062,
       curveAmp: 1.05,
-      rainDensity: 0.9
+      rainDensity: 0.0
     },
     {
       name: "Lagos y Araucarias",
       subtitle: "SUR DE CHILE · TORMENTA NEÓN",
+      weather: "storm",
+      wetness: 1.0,
+      rippleStrength: 1.3,
+      frostTint: 0.0,
+      dustTint: 0.0,
       seed: 4049,
       fogColor: 0x08171a,
       skyTop: 0x040d11,
@@ -68,11 +88,16 @@
       buildingTint: [0x334b4a, 0x3b4d52, 0x2d4240, 0x465259],
       curveFreq: 0.0068,
       curveAmp: 1.15,
-      rainDensity: 1.15
+      rainDensity: 1.25
     },
     {
       name: "Glaciares de la Patagonia",
-      subtitle: "TORRES DEL PAINE · AURORA CIBER",
+      subtitle: "TORRES DEL PAINE · HIELO Y NIEVE",
+      weather: "ice",
+      wetness: 0.84,
+      rippleStrength: 0.0,
+      frostTint: 0.62,
+      dustTint: 0.0,
       seed: 5051,
       fogColor: 0x091322,
       skyTop: 0x040814,
@@ -82,7 +107,7 @@
       buildingTint: [0x35465e, 0x2d3f57, 0x3f4e66, 0x29364a],
       curveFreq: 0.0074,
       curveAmp: 1.25,
-      rainDensity: 1.05
+      rainDensity: 0.0
     }
   ];
 
@@ -90,7 +115,7 @@
   const CHUNK_LEN = 240.0;
   const LAMP_STEP = 24.0;
 
-  // Shader Prompt 3 (Reflejo planar + charcos con ruido + Fresnel) + Prompt 7 (Ondas de lluvia) + Prompt 2 (Grietas asfalto)
+  // Shader Prompt 3 (Reflejo planar + charcos con ruido + Fresnel) + Prompt 7 (Ondas solo donde llueve) + Clima real chileno
   function createWetRoadMaterial(theme, reflectionRT, perfTier) {
     const isLow = perfTier === "low";
     return new THREE.ShaderMaterial({
@@ -103,7 +128,10 @@
         uLampColor: { value: new THREE.Color(theme.lampColor) },
         uFogColor: { value: new THREE.Color(theme.fogColor) },
         uCurvature: { value: 0 },
-        uRainStrength: { value: isLow ? 0.45 : theme.rainDensity },
+        uWetness: { value: theme.wetness },
+        uRainStrength: { value: isLow ? theme.rippleStrength * 0.5 : theme.rippleStrength },
+        uFrostTint: { value: theme.frostTint },
+        uDustTint: { value: theme.dustTint },
         uCarPos: { value: new THREE.Vector3(0, 0, 0) }
       },
       vertexShader: /* glsl */ `
@@ -138,7 +166,10 @@
         uniform float uRoadWidth;
         uniform vec3 uLampColor;
         uniform vec3 uFogColor;
+        uniform float uWetness;
         uniform float uRainStrength;
+        uniform float uFrostTint;
+        uniform float uDustTint;
         uniform vec3 uCarPos;
 
         float hash21(vec2 p) {
@@ -169,9 +200,9 @@
           return v;
         }
 
-        // Prompt 7: Ondas circulares donde cae cada gota de lluvia (fuertes cerca, casi nada lejos)
+        // Prompt 7: Ondas circulares donde cae cada gota de lluvia (0.0 en desierto seco y nieve!)
         vec2 rainRipples(vec2 p, float distFade) {
-          if (distFade <= 0.01) return vec2(0.0);
+          if (distFade <= 0.01 || uRainStrength <= 0.01) return vec2(0.0);
           vec2 offset = vec2(0.0);
           for (int layer = 0; layer < 2; layer++) {
             float scale = layer == 0 ? 1.45 : 2.35;
@@ -199,23 +230,39 @@
           float crackNoise = abs(fbm(asphaltCoord * 0.42) - 0.5);
           float crack = 1.0 - smoothstep(0.008, 0.024, crackNoise);
 
-          vec3 baseAsphalt = vec3(0.016, 0.020, 0.028) * (0.85 + grain * 0.3);
+          // Asfalto más mate y cálido en Atacama seco, más oscuro y brillante en lluvia/hielo
+          vec3 dryTone = vec3(0.042, 0.036, 0.032);
+          vec3 wetTone = vec3(0.016, 0.020, 0.028);
+          vec3 baseAsphalt = mix(dryTone, wetTone, uWetness) * (0.85 + grain * 0.3);
           baseAsphalt *= (1.0 - crack * 0.65);
 
-          // Líneas de pista F1: bordes amarillos dobles, pianos rojo/blanco, carriles blancos discontinuos
           float halfW = uRoadWidth * 0.5;
           float absX = abs(roadX);
+
+          // Polvo seco del desierto en las bermas de Atacama
+          if (uDustTint > 0.01) {
+            float dustBand = smoothstep(halfW - 3.6, halfW - 0.4, absX) * (0.55 + 0.45 * fbm(asphaltCoord * 0.25));
+            baseAsphalt = mix(baseAsphalt, vec3(0.16, 0.10, 0.06), dustBand * uDustTint);
+          }
+
+          // Escarcha y hielo azulado en Andes y Patagonia
+          if (uFrostTint > 0.01) {
+            float frostNoise = fbm(asphaltCoord * 0.22);
+            float frostEdge = smoothstep(halfW - 4.2, halfW - 0.6, absX);
+            float frostMask = clamp((frostEdge * 0.7 + smoothstep(0.56, 0.78, frostNoise) * 0.45) * uFrostTint, 0.0, 0.65);
+            baseAsphalt = mix(baseAsphalt, vec3(0.24, 0.34, 0.46), frostMask);
+          }
 
           // Pianos (kerbs) en los bordes exteriores
           float kerbZone = smoothstep(halfW - 1.15, halfW - 1.05, absX) * (1.0 - smoothstep(halfW - 0.05, halfW + 0.05, absX));
           float kerbStripe = step(0.5, fract(worldZ * 0.22));
           vec3 kerbCol = mix(vec3(0.72, 0.06, 0.06), vec3(0.75, 0.78, 0.82), kerbStripe);
-          baseAsphalt = mix(baseAsphalt, kerbCol * 0.45, kerbZone);
+          baseAsphalt = mix(baseAsphalt, kerbCol * 0.48, kerbZone);
 
           // Doble línea amarilla junto al piano
           float yLine1 = smoothstep(0.11, 0.04, abs(absX - (halfW - 1.45)));
           float yLine2 = smoothstep(0.11, 0.04, abs(absX - (halfW - 1.72)));
-          baseAsphalt = mix(baseAsphalt, vec3(0.85, 0.62, 0.10), max(yLine1, yLine2) * 0.55);
+          baseAsphalt = mix(baseAsphalt, vec3(0.85, 0.62, 0.10), max(yLine1, yLine2) * 0.58);
 
           // Líneas discontinuas de 3 carriles
           float dash = step(0.42, fract(worldZ * 0.11));
@@ -223,31 +270,31 @@
             smoothstep(0.11, 0.04, abs(roadX - 2.65)),
             smoothstep(0.11, 0.04, abs(roadX + 2.65))
           ) * dash;
-          baseAsphalt = mix(baseAsphalt, vec3(0.72, 0.76, 0.84), laneLine * 0.55);
+          baseAsphalt = mix(baseAsphalt, vec3(0.72, 0.76, 0.84), laneLine * 0.58);
 
           // Prompt 9: Oclusión ambiental en las juntas laterales (vereda / barandas)
           float curbAO = smoothstep(halfW - 2.2, halfW + 0.3, absX);
           baseAsphalt *= (1.0 - curbAO * 0.55);
 
-          // Prompt 3: Mapa de charcos con ruido FBM (en el charco reflejo nítido, fuera borroso y débil)
+          // Prompt 3: Mapa de charcos/hielo con ruido FBM escalado por uWetness (0.08 en Atacama seco!)
           float puddleRaw = fbm(asphaltCoord * vec2(0.14, 0.085));
-          float puddleMask = smoothstep(0.42, 0.62, puddleRaw);
+          float puddleMask = smoothstep(0.42, 0.62, puddleRaw) * uWetness;
 
-          // Prompt 7: Ondas de lluvia fuertes cerca de la cámara, casi nada a lo lejos
+          // Prompt 7: Ondas de lluvia fuertes cerca de la cámara (desactivadas en seco/nieve)
           float rippleFade = 1.0 - smoothstep(10.0, 58.0, vDist);
           vec2 rippleUV = rainRipples(asphaltCoord * 0.55, rippleFade) * (0.35 + puddleMask * 0.95);
 
-          // Prompt 4: Iluminación real de los faroles en el asfalto (piscinas cálidas sutiles)
+          // Prompt 4: Iluminación real de los faroles en el asfalto
           float lampPhase = mod(worldZ, 24.0) - 12.0;
           float lampDistL = length(vec2(roadX + halfW - 0.5, lampPhase));
           float lampDistR = length(vec2(roadX - halfW + 0.5, lampPhase));
           float lampPool = exp(-lampDistL * lampDistL * 0.022) + exp(-lampDistR * lampDistR * 0.022);
-          vec3 streetLight = uLampColor * lampPool * (0.14 + puddleMask * 0.22);
+          vec3 streetLight = uLampColor * lampPool * (0.16 + puddleMask * 0.22);
 
           // Luz de los faros del auto del jugador delante de él
           vec2 toHead = vec2(roadX - uCarPos.x, vWorldPos.z - (uCarPos.z - 8.5));
           float headPool = exp(-dot(toHead, toHead) * 0.032) * smoothstep(3.0, -3.0, vWorldPos.z - uCarPos.z);
-          vec3 carLight = vec3(0.65, 0.78, 0.95) * headPool * 0.16;
+          vec3 carLight = vec3(0.65, 0.78, 0.95) * headPool * 0.18;
 
           // Prompt 3: Reflejo planar + Fresnel al mirar de lado / ángulo rasante
           vec3 V = normalize(cameraPosition - vWorldPos);
@@ -256,11 +303,11 @@
           fresnel = clamp(0.22 + fresnel * 0.78, 0.0, 1.0);
 
           vec3 reflColor = vec3(0.0);
-          if (uHasReflection > 0.5) {
+          if (uHasReflection > 0.5 && uWetness > 0.05) {
             vec2 ndc = (vClipPos.xy / max(0.0001, vClipPos.w)) * 0.5 + 0.5;
             vec2 reflUv = vec2(ndc.x, 1.0 - ndc.y) + rippleUV;
             // Fuera del charco muestreo más borroso/rugoso
-            float blurAmt = mix(0.012, 0.0012, puddleMask);
+            float blurAmt = mix(0.014, 0.0012, puddleMask);
             vec3 r0 = texture2D(tReflection, clamp(reflUv, 0.002, 0.998)).rgb;
             vec3 r1 = texture2D(tReflection, clamp(reflUv + vec2(blurAmt, 0.0), 0.002, 0.998)).rgb;
             vec3 r2 = texture2D(tReflection, clamp(reflUv - vec2(blurAmt, 0.0), 0.002, 0.998)).rgb;
@@ -268,11 +315,11 @@
             reflColor = (r0 * 0.4 + (r1 + r2 + r3) * 0.2);
           }
 
-          float reflStrength = mix(0.22, 0.88, puddleMask) * fresnel;
+          float reflStrength = mix(0.04, 0.88, puddleMask) * fresnel * uWetness;
           vec3 col = baseAsphalt + streetLight + carLight;
           col = mix(col, col * 0.35 + reflColor * 0.95, reflStrength);
 
-          // Brillo especular de lluvia sobre charcos bajo los faroles
+          // Brillo especular sobre charcos/hielo bajo los faroles
           col += uLampColor * puddleMask * lampPool * fresnel * 0.16;
 
           // Niebla nocturna de profundidad
@@ -502,19 +549,144 @@
     return { group, volConeMat, totalPieces };
   }
 
-  // Prompt 7: Lluvia en trazos finos inclinados que brillan cerca de los faroles
-  function createRainSystem(theme, perfTier) {
-    const count = perfTier === "low" ? 420 : (perfTier === "mid" ? 850 : 1400);
+  // Clima real por localidad: polvo dorado en Atacama seco, copos de nieve en Andes/Patagonia, lluvia inclinada en Temuco/Lagos
+  function createWeatherSystem(theme, perfTier) {
+    const rng = mulberry32(9981);
+
+    // 1. DESIERTO DE ATACAMA (SECO): motas finas de polvo dorado brillando bajo los faroles, CERO lluvia
+    if (theme.weather === "dry") {
+      const count = perfTier === "low" ? 160 : (perfTier === "mid" ? 320 : 520);
+      const pos = new Float32Array(count * 3);
+      const seeds = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = (rng() - 0.5) * 28;
+        pos[i * 3 + 1] = 0.5 + rng() * 13;
+        pos[i * 3 + 2] = -rng() * 82 + 8;
+        seeds[i] = rng();
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 },
+          uSpeed: { value: 0 },
+          uLampColor: { value: new THREE.Color(theme.lampColor) }
+        },
+        vertexShader: /* glsl */ `
+          attribute float aSeed;
+          uniform float uTime;
+          uniform float uSpeed;
+          varying float vAlpha;
+          void main() {
+            vec3 p = position;
+            p.x += sin(uTime * 0.7 + aSeed * 12.0) * 1.1;
+            p.y += cos(uTime * 0.5 + aSeed * 9.0) * 0.35;
+            p.z = mod(p.z + uTime * (4.0 + uSpeed * 22.0) + 82.0, 90.0) - 82.0;
+            float nearLamp = smoothstep(3.5, 9.0, abs(p.x)) * smoothstep(14.0, 8.5, abs(p.x));
+            vAlpha = (1.0 - smoothstep(18.0, 72.0, -p.z)) * (0.14 + nearLamp * 0.34);
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            gl_PointSize = clamp((24.0 + aSeed * 18.0) / max(1.0, -mv.z), 1.5, 5.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          precision mediump float;
+          uniform vec3 uLampColor;
+          varying float vAlpha;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+            float soft = smoothstep(0.5, 0.08, d);
+            gl_FragColor = vec4(uLampColor * 1.25, soft * vAlpha);
+          }
+        `
+      });
+      const pts = new THREE.Points(geo, mat);
+      pts.frustumCulled = false;
+      return { lines: pts, mat };
+    }
+
+    // 2. CORDILLERA DE LOS ANDES & PATAGONIA: copos de nieve cayendo con deriva de viento
+    if (theme.weather === "snow" || theme.weather === "ice") {
+      const count = perfTier === "low" ? 320 : (perfTier === "mid" ? 680 : 1100);
+      const pos = new Float32Array(count * 3);
+      const seeds = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = (rng() - 0.5) * 32;
+        pos[i * 3 + 1] = rng() * 18;
+        pos[i * 3 + 2] = -rng() * 86 + 10;
+        seeds[i] = rng();
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
+      const windX = theme.weather === "ice" ? 4.2 : 1.4;
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 },
+          uSpeed: { value: 0 },
+          uWindX: { value: windX },
+          uLampColor: { value: new THREE.Color(theme.lampColor) }
+        },
+        vertexShader: /* glsl */ `
+          attribute float aSeed;
+          uniform float uTime;
+          uniform float uSpeed;
+          uniform float uWindX;
+          varying float vGlow;
+          varying float vAlpha;
+          void main() {
+            vec3 p = position;
+            float fall = mod(uTime * (2.6 + aSeed * 2.2), 18.0);
+            p.y = mod(p.y - fall + 18.0, 18.0);
+            p.x = mod(p.x + uTime * uWindX + sin(uTime * 1.6 + aSeed * 15.0) * 1.2 + 16.0, 32.0) - 16.0;
+            p.z = mod(p.z + uTime * (6.0 + uSpeed * 26.0) + 86.0, 96.0) - 86.0;
+            float nearLamp = smoothstep(4.0, 9.5, abs(p.x)) * smoothstep(14.0, 8.5, abs(p.x));
+            vGlow = nearLamp;
+            vAlpha = (1.0 - smoothstep(22.0, 78.0, -p.z)) * (0.42 + nearLamp * 0.35);
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            gl_PointSize = clamp((36.0 + aSeed * 28.0) / max(1.0, -mv.z), 2.0, 7.5);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          precision mediump float;
+          uniform vec3 uLampColor;
+          varying float vGlow;
+          varying float vAlpha;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+            float soft = smoothstep(0.5, 0.1, d);
+            vec3 col = mix(vec3(0.86, 0.94, 1.0), uLampColor * 1.35, vGlow * 0.5);
+            gl_FragColor = vec4(col, soft * vAlpha);
+          }
+        `
+      });
+      const pts = new THREE.Points(geo, mat);
+      pts.frustumCulled = false;
+      return { lines: pts, mat };
+    }
+
+    // 3. TEMUCO & LAGOS (LLUVIA / TORMENTA): trazos finos inclinados que brillan cerca de los faroles
+    const mult = theme.weather === "storm" ? 1.25 : 1.0;
+    const count = Math.round((perfTier === "low" ? 400 : (perfTier === "mid" ? 800 : 1300)) * mult);
     const positions = new Float32Array(count * 6);
     const seeds = new Float32Array(count * 2);
-    const rng = mulberry32(9981);
 
     for (let i = 0; i < count; i++) {
       const x = (rng() - 0.5) * 32;
       const y = rng() * 18;
       const z = -rng() * 88 + 10;
       const len = 0.65 + rng() * 0.75;
-      const slant = 0.14;
+      const slant = theme.weather === "storm" ? 0.24 : 0.14;
       const idx = i * 6;
       positions[idx] = x;
       positions[idx + 1] = y;
@@ -579,7 +751,7 @@
     const T = window.F1Textures;
 
     scene.background = new THREE.Color(theme.skyTop);
-    scene.fog = new THREE.FogExp2(theme.fogColor, 0.0068);
+    scene.fog = new THREE.FogExp2(theme.fogColor, theme.weather === "dry" ? 0.0046 : 0.0068);
 
     // Materiales PBR compartidos (Prompt 2 & 4)
     const facadePBR = T.createFacadePBR();
@@ -620,7 +792,7 @@
     chunkB.group.position.z = 20 - CHUNK_LEN;
     scene.add(chunkA.group, chunkB.group);
 
-    // Asfalto mojado con reflejos planares, charcos, Fresnel y ondas de lluvia (Prompts 3 & 7)
+    // Asfalto adaptado al clima (seco en Atacama, mojado espejo en Temuco/Lagos, escarcha/hielo en Andes/Patagonia)
     const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH + 2.2, 260, 24, 60);
     roadGeo.rotateX(-Math.PI / 2);
     const roadMat = createWetRoadMaterial(theme, reflectionRT, perfTier);
@@ -635,8 +807,8 @@
     movingLampR.position.set(ROAD_WIDTH * 0.5, 9.8, -6);
     scene.add(movingLampL, movingLampR);
 
-    // Lluvia inclinada (Prompt 7)
-    const rain = createRainSystem(theme, perfTier);
+    // Partículas climáticas por localidad (polvo / nieve / lluvia)
+    const rain = createWeatherSystem(theme, perfTier);
     scene.add(rain.lines);
 
     const totalInstancedPieces = chunkA.totalPieces + chunkB.totalPieces;

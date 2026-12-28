@@ -404,6 +404,7 @@
     hdrHalfFloat: post.supportsHalfFloat,
     instancedPieces: world.totalInstancedPieces,
     track: world.theme.name,
+    weather: world.theme.weather,
     team: prefs.selectedTeam,
     pilot: pilot.name,
     phase: state.phase,
@@ -636,8 +637,8 @@
     // Actualizar mundo procedural, asfalto, faroles y lluvia
     world.update(dt, state.elapsed, state.dist, speedNorm, state.curvature, playerCar.group.position);
 
-    // Actualizar audio motor F1
-    window.F1Audio.updateEngine(state.speed, pilot.topSpeed, isBoosting, state.phase !== "racing");
+    // Actualizar audio motor F1 y clima de la localidad
+    window.F1Audio.updateEngine(state.speed, pilot.topSpeed, isBoosting, state.phase !== "racing", world.theme.weather);
 
     // Actualizar HUD
     const kmh = Math.round(state.speed);
