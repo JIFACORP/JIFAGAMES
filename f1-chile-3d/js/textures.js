@@ -345,12 +345,108 @@
     return t;
   }
 
+  // 7. PBR Roca / Corteza / Montaña Natural (sin ladrillos urbanos: estratos geológicos + grietas + rugosidad)
+  function createNaturalRockPBR() {
+    const size = 256;
+    const colC = makeCanvas(size, size);
+    const col = colC.getContext("2d");
+    const hC = makeCanvas(size, size);
+    const hc = hC.getContext("2d");
+    const rC = makeCanvas(size, size);
+    const rc = rC.getContext("2d");
+    const rng = seeded(8123);
+
+    col.fillStyle = "#b8bcc4";
+    col.fillRect(0, 0, size, size);
+    hc.fillStyle = "#808080";
+    hc.fillRect(0, 0, size, size);
+    rc.fillStyle = "#dcdcdc";
+    rc.fillRect(0, 0, size, size);
+
+    // Estratos naturales ondulados (mesetas de Atacama / roca cordillerana / corteza)
+    for (let y = 0; y < size; y += 5) {
+      const shade = 148 + Math.floor(rng() * 68);
+      col.fillStyle = `rgba(${shade},${shade - 4},${shade - 8},0.55)`;
+      col.fillRect(0, y, size, 4 + rng() * 5);
+
+      const hv = 105 + Math.floor(rng() * 90);
+      hc.fillStyle = `rgb(${hv},${hv},${hv})`;
+      hc.fillRect(0, y, size, 3 + rng() * 4);
+    }
+
+    // Grietas e irregularidades minerales
+    for (let i = 0; i < 95; i++) {
+      const x = rng() * size;
+      const y = rng() * size;
+      const rad = 5 + rng() * 22;
+      const dark = rng() < 0.55;
+      col.fillStyle = dark ? "rgba(38,36,34,0.22)" : "rgba(245,245,245,0.18)";
+      col.beginPath();
+      col.ellipse(x, y, rad, rad * (0.4 + rng() * 0.5), rng() * Math.PI, 0, Math.PI * 2);
+      col.fill();
+
+      hc.fillStyle = dark ? "rgba(55,55,55,0.45)" : "rgba(215,215,215,0.4)";
+      hc.beginPath();
+      hc.ellipse(x, y, rad * 0.85, rad * 0.4, rng() * Math.PI, 0, Math.PI * 2);
+      hc.fill();
+
+      rc.fillStyle = dark ? "rgba(245,245,245,0.5)" : "rgba(150,150,150,0.35)";
+      rc.beginPath();
+      rc.arc(x, y, rad * 0.7, 0, Math.PI * 2);
+      rc.fill();
+    }
+
+    // Oclusión suave en la base
+    const ao = col.createLinearGradient(0, size * 0.75, 0, size);
+    ao.addColorStop(0, "rgba(0,0,0,0)");
+    ao.addColorStop(1, "rgba(0,0,0,0.42)");
+    col.fillStyle = ao;
+    col.fillRect(0, size * 0.75, size, size * 0.25);
+
+    return {
+      map: wrapTex(colC, true, 1, 1),
+      normalMap: heightToNormalMap(hC, 2.5),
+      roughnessMap: wrapTex(rC, false, 1, 1)
+    };
+  }
+
+  // 8. Cartel luminoso de curva F1 (Chevron amarillo/negro '>>>' o '<<<')
+  function createChevronTexture(dir) {
+    const c = makeCanvas(128, 64);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#11161f";
+    ctx.fillRect(0, 0, 128, 64);
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(3, 3, 122, 58);
+
+    ctx.fillStyle = "#facc15";
+    for (let i = 0; i < 3; i++) {
+      const cx = dir > 0 ? (24 + i * 34) : (104 - i * 34);
+      const s = dir > 0 ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10 * s, 12);
+      ctx.lineTo(cx + 4 * s, 12);
+      ctx.lineTo(cx + 18 * s, 32);
+      ctx.lineTo(cx + 4 * s, 52);
+      ctx.lineTo(cx - 10 * s, 52);
+      ctx.lineTo(cx + 4 * s, 32);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
   window.F1Textures = {
     createFacadePBR,
     createRustMetalPBR,
     createCarPaintPBR,
     createWindowTexture,
     createNeonSignTexture,
-    createSoftRadialTexture
+    createSoftRadialTexture,
+    createNaturalRockPBR,
+    createChevronTexture
   };
 })();

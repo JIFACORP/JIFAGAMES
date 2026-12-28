@@ -147,24 +147,28 @@
     rwDrs.position.set(0, 1.04, 2.02);
     group.add(rwPillarL, rwPillarR, rwMain, rwDrs);
 
-    // 4 Neumáticos anchos F1 con llantas metálicas
+    // 4 Neumáticos anchos F1 con pivote de dirección delantero + giro de rodado independiente
     const wheels = [];
+    const frontSteerPivots = [];
     const wheelCoords = [
-      { x: -1.10, z: -1.62, r: 0.38, w: 0.42 },
-      { x:  1.10, z: -1.62, r: 0.38, w: 0.42 },
-      { x: -1.14, z:  1.52, r: 0.44, w: 0.52 },
-      { x:  1.14, z:  1.52, r: 0.44, w: 0.52 }
+      { x: -1.10, z: -1.62, r: 0.38, w: 0.42, front: true },
+      { x:  1.10, z: -1.62, r: 0.38, w: 0.42, front: true },
+      { x: -1.14, z:  1.52, r: 0.44, w: 0.52, front: false },
+      { x:  1.14, z:  1.52, r: 0.44, w: 0.52, front: false }
     ];
     wheelCoords.forEach((wc) => {
-      const wGroup = new THREE.Group();
-      wGroup.position.set(wc.x, wc.r, wc.z);
+      const steerPivot = new THREE.Group();
+      steerPivot.position.set(wc.x, wc.r, wc.z);
+      const spinGroup = new THREE.Group();
       const tire = new THREE.Mesh(new THREE.CylinderGeometry(wc.r, wc.r, wc.w, 16), sharedTireMat);
       tire.rotation.z = Math.PI / 2;
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(wc.r * 0.58, wc.r * 0.58, wc.w + 0.02, 10), sharedRimMat);
       rim.rotation.z = Math.PI / 2;
-      wGroup.add(tire, rim);
-      group.add(wGroup);
-      wheels.push(wGroup);
+      spinGroup.add(tire, rim);
+      steerPivot.add(spinGroup);
+      group.add(steerPivot);
+      wheels.push(spinGroup);
+      if (wc.front) frontSteerPivots.push(steerPivot);
     });
 
     // Luces traseras LED HDR (barra roja brillante + par de barras laterales estilo PDF)
@@ -202,6 +206,24 @@
     flameR.visible = false;
     group.add(flameL, flameR);
 
+    // Chispas en ruedas traseras al cargar Drift Mini-Turbo en curvas
+    const sparkMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(3.4, 1.8, 0.35),
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const sparkGeo = new THREE.ConeGeometry(0.16, 0.95, 8);
+    sparkGeo.rotateX(Math.PI / 2);
+    const sparkL = new THREE.Mesh(sparkGeo, sparkMat);
+    sparkL.position.set(-1.12, 0.14, 2.10);
+    const sparkR = new THREE.Mesh(sparkGeo, sparkMat);
+    sparkR.position.set(1.12, 0.14, 2.10);
+    sparkL.visible = false;
+    sparkR.visible = false;
+    group.add(sparkL, sparkR);
+
     // Faros delanteros emisivos
     const headL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.08), headLightMat);
     headL.position.set(-0.65, 0.44, -2.02);
@@ -225,8 +247,12 @@
     return {
       group,
       wheels,
+      frontSteerPivots,
       flameL,
       flameR,
+      sparkL,
+      sparkR,
+      sparkMat,
       tailLedMat,
       exhaustRingMat,
       headSpot,
