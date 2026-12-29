@@ -724,15 +724,27 @@
     // Actualizar mundo procedural, curvas 3D, carteles chevron, faroles y clima
     world.update(dt, state.elapsed, state.dist, speedNorm, state.curveNear, state.curveFar, state.playerX);
 
-    // Actualizar audio motor F1 y clima de la localidad
-    window.F1Audio.updateEngine(state.speed, pilot.topSpeed, isBoosting, state.phase !== "racing", world.theme.weather);
+    // Actualizar audio motor F1 V10 (~19.200 RPM, aceleración en grilla, cortes de marcha y rebajes)
+    const activeGas = !!(keys.gas || (gp && gp.gas) || isBoosting);
+    const activeBrake = !!(keys.brake || (gp && gp.brake));
+    const isSilent = state.phase === "paused" || state.phase === "finished";
+    const engState = window.F1Audio.updateEngine(
+      state.speed,
+      pilot.topSpeed,
+      isBoosting,
+      isSilent,
+      world.theme.weather,
+      activeGas,
+      activeBrake,
+      state.phase
+    );
 
-    // Actualizar HUD
+    // Actualizar HUD sincronizado con las RPM y las 7 marchas reales del V10
     const kmh = Math.round(state.speed);
     speedEl.textContent = String(kmh);
-    const gear = kmh < 5 ? "N" : String(Math.min(8, Math.max(1, Math.floor((kmh / pilot.topSpeed) * 7.4) + 1)));
+    const gear = (!engState || engState.gear === 0) ? "N" : String(engState.gear);
     gearEl.textContent = gear;
-    rpmEl.style.width = Math.min(100, Math.round((kmh / pilot.turboSpeed) * 100)) + "%";
+    rpmEl.style.width = (engState ? engState.rpmPct : Math.min(100, Math.round((kmh / pilot.turboSpeed) * 100))) + "%";
     posEl.innerHTML = `P${state.position}<small>/8</small>`;
     lapEl.innerHTML = `${state.lap}<small>/${TOTAL_LAPS}</small>`;
     progressFillEl.style.width = Math.min(100, (state.dist / TOTAL_DIST) * 100).toFixed(1) + "%";
