@@ -439,6 +439,81 @@
     return t;
   }
 
+  // 9. Banner Gigante Luminoso del Pórtico de Largada y Meta F1
+  function createFinishBannerTexture() {
+    const c = makeCanvas(1024, 160);
+    const ctx = c.getContext("2d");
+
+    // Fondo carbono oscuro FIA
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(0, 0, 1024, 160);
+
+    // Bandera a cuadros en ambos extremos (160 px a cada lado)
+    const sq = 26;
+    for (let y = 12; y < 148; y += sq) {
+      for (let x = 12; x < 168; x += sq) {
+        const white = ((Math.floor(x / sq) + Math.floor(y / sq)) % 2) === 0;
+        ctx.fillStyle = white ? "#f8fafc" : "#0f172a";
+        ctx.fillRect(x, y, sq, Math.min(sq, 148 - y));
+        ctx.fillRect(1024 - 12 - (x - 12) - sq, y, sq, Math.min(sq, 148 - y));
+      }
+    }
+
+    // Franja superior roja F1 e inferior azul/blanca chilena
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(0, 0, 1024, 12);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(0, 148, 512, 12);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(512, 148, 512, 12);
+
+    // Marco interior dorado luminoso
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(180, 18, 664, 124);
+
+    // Texto principal estilo F1 Broadcast
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 44px Orbitron, sans-serif";
+    ctx.fillText("GRAN PREMIO DE CHILE", 512, 62);
+
+    ctx.shadowColor = "#facc15";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#facc15";
+    ctx.font = "900 32px Orbitron, sans-serif";
+    ctx.fillText("★  LARGADA  ·  META  ★", 512, 112);
+
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  // 10. Textura vertical a cuadros blanco/negro para las torres del pórtico de Meta
+  function createCheckeredPylonTexture() {
+    const c = makeCanvas(128, 256);
+    const ctx = c.getContext("2d");
+    const sq = 32;
+    for (let y = 0; y < 256; y += sq) {
+      for (let x = 0; x < 128; x += sq) {
+        const white = ((x / sq + y / sq) % 2) === 0;
+        ctx.fillStyle = white ? "#f1f5f9" : "#0f172a";
+        ctx.fillRect(x, y, sq, sq);
+      }
+    }
+    // Borde rojo vertical F1
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(0, 0, 10, 256);
+    ctx.fillRect(118, 0, 10, 256);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
   window.F1Textures = {
     createFacadePBR,
     createRustMetalPBR,
@@ -447,6 +522,8 @@
     createNeonSignTexture,
     createSoftRadialTexture,
     createNaturalRockPBR,
-    createChevronTexture
+    createChevronTexture,
+    createFinishBannerTexture,
+    createCheckeredPylonTexture
   };
 })();

@@ -10,10 +10,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,900;1,800;1,900&family=Nunito:wght@700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261227a" />
+  <link rel="stylesheet" href="css/style.css?v=20261229c" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
+  <div id="finish-flash" class="finish-flash"></div>
 
   <!-- HUD Broadcast F1 -->
   <div id="hud">
@@ -50,6 +51,26 @@
       </div>
     </div>
 
+    <!-- Torre Lateral de Posiciones e Intervalos Estilo F1 TV -->
+    <aside id="f1-tower" class="f1-tower" aria-label="Tabla de posiciones F1">
+      <div class="tower-head">
+        <span class="tower-f1-tag">F1</span>
+        <span class="tower-title">INTERVALO</span>
+      </div>
+      <div id="f1-tower-rows" class="tower-rows"></div>
+    </aside>
+
+    <!-- Banner Grande Broadcast al Cruzar Vuelta o Meta -->
+    <div id="lap-banner" class="lap-banner hidden">
+      <div class="checker-strip"></div>
+      <div class="lap-banner-body">
+        <span class="lap-banner-tag" id="lap-banner-tag">PASO POR META</span>
+        <strong class="lap-banner-main" id="lap-banner-main">🏁 VUELTA 2 / 3</strong>
+        <span class="lap-banner-sub" id="lap-banner-sub">TIEMPO DE VUELTA 0:35.8 · P2</span>
+      </div>
+      <div class="checker-strip"></div>
+    </div>
+
     <!-- Semáforo de Largada F1 -->
     <div id="start-lights" class="start-lights hidden">
       <div class="lights-box">
@@ -62,10 +83,10 @@
       <div class="lights-label" id="lights-label">¡PREPÁRATE!</div>
     </div>
 
-    <!-- Toast de evento (Vuelta rápida, Drift Mini-Turbo, Rebufo, Última vuelta) -->
+    <!-- Toast de evento (Drift Mini-Turbo, Nitro) -->
     <div id="race-toast" class="race-toast hidden">⚡ ¡DRIFT MINI-TURBO!</div>
 
-    <!-- Velocímetro + Marcha + Nitro (esquina superior-media inferior, fuera de los botones táctiles) -->
+    <!-- Telemetría F1 Derecha: Velocímetro + Marcha + RPM V10 + Nitro -->
     <div class="speed-cluster">
       <div class="speed-card">
         <div class="gear-badge" id="hud-gear">N</div>
@@ -73,6 +94,7 @@
           <span class="speed-num" id="hud-speed">0</span>
           <span class="speed-unit">KM/H</span>
         </div>
+        <div class="rpm-readout" id="hud-rpm-num">5.200 RPM · V10</div>
         <div class="rpm-bar"><div class="rpm-fill" id="hud-rpm"></div></div>
       </div>
       <div class="nitro-strip">
@@ -123,11 +145,11 @@
 
   <!-- Three.js r147 (compartido en el repo) -->
   <script src="../pizza-plaza/vendor/three.min.js"></script>
-  <script src="js/audio.js?v=20261229a"></script>
-  <script src="js/textures.js?v=20261228b"></script>
+  <script src="js/audio.js?v=20261229b"></script>
+  <script src="js/textures.js?v=20261229b"></script>
   <script src="js/cars.js?v=20261228b"></script>
-  <script src="js/world.js?v=20261228c"></script>
+  <script src="js/world.js?v=20261229b"></script>
   <script src="js/postprocess.js?v=20261227a"></script>
-  <script src="js/game.js?v=20261229a"></script>
+  <script src="js/game.js?v=20261229b"></script>
 </body>
 </html>

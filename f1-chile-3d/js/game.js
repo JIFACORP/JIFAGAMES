@@ -58,8 +58,15 @@
   const gearEl = document.getElementById("hud-gear");
   const speedEl = document.getElementById("hud-speed");
   const rpmEl = document.getElementById("hud-rpm");
+  const rpmNumEl = document.getElementById("hud-rpm-num");
   const nitroDotsEl = document.getElementById("hud-nitro-dots");
   const nitroCountEl = document.getElementById("nitro-count");
+  const towerRowsEl = document.getElementById("f1-tower-rows");
+  const lapBannerEl = document.getElementById("lap-banner");
+  const lapBannerTagEl = document.getElementById("lap-banner-tag");
+  const lapBannerMainEl = document.getElementById("lap-banner-main");
+  const lapBannerSubEl = document.getElementById("lap-banner-sub");
+  const finishFlashEl = document.getElementById("finish-flash");
   const startLightsEl = document.getElementById("start-lights");
   const lightsLabelEl = document.getElementById("lights-label");
   const toastEl = document.getElementById("race-toast");
@@ -101,14 +108,28 @@
   // Post-proceso (Prompts 3, 4, 6, 8, 10)
   const post = window.F1PostProcess.createPostProcess(renderer, perfTier);
 
-  // Mundo procedural InstancedMesh + Asfalto mojado + Lluvia (Prompts 1, 2, 3, 5, 7)
+  // Mundo procedural InstancedMesh + Asfalto + Clima real + Pórtico de Meta
   let currentTrackIndex = Math.max(0, Math.min(window.F1World.CIRCUIT_THEMES.length - 1, prefs.selectedTrackIndex));
   let world = window.F1World.createWorld(scene, currentTrackIndex, post.reflRT, perfTier);
 
+  // Metadatos oficiales estilo F1 TV para la Torre de Posiciones
+  const F1_TEAM_META = {
+    ferrari:  { code: "LEC", color: "#ef4444" },
+    mercedes: { code: "RUS", color: "#00d2be" },
+    redbull:  { code: "VER", color: "#3671c6" },
+    mclaren:  { code: "NOR", color: "#ff8000" },
+    aston:    { code: "ALO", color: "#229971" },
+    alpine:   { code: "GAS", color: "#0090ff" },
+    williams: { code: "ALB", color: "#64c4ff" },
+    haas:     { code: "OCO", color: "#cbd5e1" }
+  };
+
   // Estadísticas del piloto
   const pilot = prefs.selectedRider === "ignacio"
-    ? { name: "IGNACIO", startNitro: 3, maxNitro: 4, topSpeed: 310, turboSpeed: 378, accel: 1.04, steer: 1.06 }
-    : { name: "JOAQUÍN", startNitro: 4, maxNitro: 5, topSpeed: 298, turboSpeed: 368, accel: 1.08, steer: 1.14 };
+    ? { name: "IGNACIO", code: "IGN", startNitro: 3, maxNitro: 4, topSpeed: 310, turboSpeed: 378, accel: 1.04, steer: 1.06 }
+    : { name: "JOAQUÍN", code: "JOA", startNitro: 4, maxNitro: 5, topSpeed: 298, turboSpeed: 368, accel: 1.08, steer: 1.14 };
+
+  const playerTeamColor = (F1_TEAM_META[prefs.selectedTeam] || F1_TEAM_META.ferrari).color;
 
   // Monoplaza F1 del jugador
   const playerCar = window.F1Cars.createF1Car(prefs.selectedTeam, true, 777);
@@ -122,37 +143,64 @@
   rivalTeams.forEach((teamKey, idx) => {
     const car = window.F1Cars.createF1Car(teamKey, false, 900 + idx * 37);
     scene.add(car.group);
+    const meta = F1_TEAM_META[teamKey] || { code: "RIV", color: "#94a3b8" };
     rivals.push({
       teamKey,
+      code: meta.code,
+      teamColor: meta.color,
       car,
-      x: (idx % 2 === 0 ? -3.0 : 3.0),
-      targetX: (idx % 2 === 0 ? -3.0 : 3.0),
-      dist: 35 + idx * 32,
-      speed: 220 + idx * 8,
-      baseSpeed: 238 + idx * 7.5,
+      x: (idx % 2 === 0 ? -2.9 : 2.9),
+      targetX: (idx % 2 === 0 ? -2.9 : 2.9),
+      dist: -4 - idx * 3.0,
+      speed: 0,
+      baseSpeed: 232 + idx * 7.2,
       laneTimer: 1.5 + idx * 0.6
     });
   });
+
+  // Crear las 8 filas persistentes de la Torre Lateral F1 TV (cero recreación de DOM por frame)
+  const towerRowEls = [];
+  if (towerRowsEl) {
+    towerRowsEl.innerHTML = "";
+    for (let i = 0; i < 8; i++) {
+      const row = document.createElement("div");
+      row.className = "tower-row";
+      row.innerHTML = `<span class="t-pos">${i + 1}</span><span class="t-team"></span><span class="t-code">---</span><span class="t-gap">+0.0s</span>`;
+      towerRowsEl.appendChild(row);
+      towerRowEls.push({
+        row,
+        pos: row.querySelector(".t-pos"),
+        team: row.querySelector(".t-team"),
+        code: row.querySelector(".t-code"),
+        gap: row.querySelector(".t-gap")
+      });
+    }
+  }
 
   // Estado de carrera
   const TOTAL_LAPS = 3;
   const LAP_DIST = 3600;
   const TOTAL_DIST = TOTAL_LAPS * LAP_DIST;
-  const ROAD_HALF = window.F1World.ROAD_WIDTH * 0.5 - 1.15; // 7.35: permite pisar los pianos rojo/blanco en el ápice
-  const KERB_START = window.F1World.ROAD_WIDTH * 0.5 - 2.25; // 6.25: inicio de vibración sobre el piano
+  const ROAD_HALF = window.F1World.ROAD_WIDTH * 0.5 - 1.15;
+  const KERB_START = window.F1World.ROAD_WIDTH * 0.5 - 2.25;
 
   const state = {
-    phase: "countdown", // 'countdown' | 'racing' | 'paused' | 'finished'
+    phase: "countdown", // 'countdown' | 'racing' | 'finishing' | 'paused' | 'finished'
     countdownTimer: 3.4,
     lastBeepStep: 6,
     raceTime: 0,
+    lapStartTime: 0,
+    finishingTimer: 0,
+    lapBannerTimer: 0,
+    towerTimer: 0,
     elapsed: 0,
     playerX: 0,
-    dist: 0,
+    dist: -25,
     lap: 1,
     speed: 0, // km/h
     prevSpeed: 0,
     topSpeedReached: 0,
+    cornerLoad: 0,
     nitroCount: pilot.startNitro,
     turboTimer: 0,
     miniTurboTimer: 0,
@@ -206,40 +254,106 @@
     return `${m}:${String(s).padStart(2, "0")}.${d}`;
   }
 
+  function showLapBanner(tag, mainText, subText, dur) {
+    if (!lapBannerEl) return;
+    lapBannerTagEl.textContent = tag;
+    lapBannerMainEl.textContent = mainText;
+    lapBannerSubEl.textContent = subText;
+    lapBannerEl.classList.remove("hidden");
+    state.lapBannerTimer = dur || 3.2;
+
+    if (finishFlashEl) {
+      finishFlashEl.classList.add("active");
+      setTimeout(() => finishFlashEl.classList.remove("active"), 90);
+    }
+  }
+
+  function updateTimingTower() {
+    if (!towerRowEls.length) return;
+    const entries = [
+      { isPlayer: true, code: pilot.code, color: playerTeamColor, dist: state.dist }
+    ];
+    for (let i = 0; i < rivals.length; i++) {
+      const r = rivals[i];
+      entries.push({ isPlayer: false, code: r.code, color: r.teamColor, dist: r.dist });
+    }
+    entries.sort((a, b) => b.dist - a.dist);
+
+    // Escala de conversión distancia -> segundos de diferencia (~95 unidades/seg a ritmo de carrera F1)
+    const refUnitsPerSec = Math.max(68, (state.speed > 110 ? state.speed * 0.7 + 80 : 255) * 0.36);
+
+    for (let i = 0; i < towerRowEls.length; i++) {
+      const el = towerRowEls[i];
+      const item = entries[i];
+      if (!item) continue;
+      el.row.className = "tower-row" + (item.isPlayer ? " is-player" : "") + (i === 0 ? " is-p1" : "");
+      el.pos.textContent = String(i + 1);
+      el.team.style.background = item.color;
+      el.code.textContent = item.code;
+
+      if (item.isPlayer) {
+        state.position = i + 1;
+        el.gap.textContent = i === 0 ? "LÍDER" : "TÚ";
+        el.gap.className = "t-gap gap-self";
+      } else {
+        const deltaSec = (state.dist - item.dist) / refUnitsPerSec;
+        if (deltaSec < 0) {
+          // Competidor adelante tuyo: diferencia negativa en rojo suave (-0.45s)
+          el.gap.textContent = deltaSec.toFixed(2) + "s";
+          el.gap.className = "t-gap gap-ahead";
+        } else {
+          // Competidor detrás tuyo: ventaja positiva en verde (+0.62s)
+          el.gap.textContent = "+" + deltaSec.toFixed(2) + "s";
+          el.gap.className = "t-gap gap-behind";
+        }
+      }
+    }
+  }
+
   function resetRace() {
     state.phase = "countdown";
     state.countdownTimer = 3.2;
     state.lastBeepStep = 6;
     state.raceTime = 0;
-    state.playerX = 0;
-    state.dist = 0;
+    state.lapStartTime = 0;
+    state.finishingTimer = 0;
+    state.lapBannerTimer = 0;
+    state.towerTimer = 0;
+    state.playerX = -2.8; // Cajón P8 en la grilla oficial FIA
+    state.dist = -30;     // 30 m detrás del Pórtico Monumental de Largada y Meta (s = 0)
     state.lap = 1;
     state.speed = 0;
     state.prevSpeed = 0;
     state.topSpeedReached = 0;
+    state.cornerLoad = 0;
     state.nitroCount = pilot.startNitro;
     state.turboTimer = 0;
     state.miniTurboTimer = 0;
     state.driftTimer = 0;
     state.driftDir = 0;
     state.steerAxis = 0;
-    state.curveNear = world.sampleCurve(8);
-    state.curveFar = world.sampleCurve(95) - state.curveNear;
+    state.curveNear = world.sampleCurve(0);
+    state.curveFar = world.sampleCurve(85) - state.curveNear;
     state.camRoll = 0;
     state.onKerb = false;
     state.position = 8;
 
+    // Alinear los 7 rivales en los cajones P1..P7 delante tuyo y justo detrás de la línea de largada (s = 0)
     rivals.forEach((r, idx) => {
-      r.x = (idx % 2 === 0 ? -2.9 : 2.9);
+      // idx=6 es Pole Position (s = -4.5), idx=0 es P7 (s = -25.5)
+      const gridRank = 7 - idx; // 7..1
+      r.x = (gridRank % 2 === 1 ? 2.8 : -2.8);
       r.targetX = r.x;
-      r.dist = 26 + idx * 24;
+      r.dist = -3.5 - (gridRank - 1) * 3.6;
       r.speed = 0;
-      r.laneTimer = 1.4 + idx * 0.5;
+      r.laneTimer = 1.4 + idx * 0.45;
     });
 
     trackNameEl.textContent = world.theme.name.toUpperCase();
     sectorEl.textContent = world.theme.subtitle;
     renderNitroDots();
+    updateTimingTower();
+    if (lapBannerEl) lapBannerEl.classList.add("hidden");
     raceModal.classList.add("hidden");
     startLightsEl.classList.remove("hidden");
     for (let i = 1; i <= 5; i++) {
@@ -468,6 +582,10 @@
       state.toastTimer -= dt;
       if (state.toastTimer <= 0) toastEl.classList.add("hidden");
     }
+    if (state.lapBannerTimer > 0) {
+      state.lapBannerTimer -= dt;
+      if (state.lapBannerTimer <= 0 && lapBannerEl) lapBannerEl.classList.add("hidden");
+    }
 
     const gp = pollGamepad();
     if (gp && gp.nitro) triggerNitro();
@@ -486,6 +604,7 @@
       }
       if (state.countdownTimer <= 0) {
         state.phase = "racing";
+        state.lapStartTime = 0;
         window.F1Audio.playBeep(true);
         for (let i = 1; i <= 5; i++) {
           const dot = document.getElementById("light-" + i);
@@ -499,45 +618,63 @@
       }
     }
 
-    // Fase Carrera Activa
-    if (state.phase === "racing") {
-      state.raceTime += dt;
+    // Fase Carrera Activa o Cruce triunfal bajo el Pórtico de Meta
+    if (state.phase === "racing" || state.phase === "finishing") {
+      if (state.phase === "racing") state.raceTime += dt;
       state.prevSpeed = state.speed;
 
-      const gasPressed = keys.gas || (gp && gp.gas);
-      const brakePressed = keys.brake || (gp && gp.brake);
-      let rawSteer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      if (gp && gp.axisX !== 0) rawSteer = gp.axisX;
+      const isFinishing = state.phase === "finishing";
+      const gasPressed = isFinishing ? true : (keys.gas || (gp && gp.gas));
+      const brakePressed = isFinishing ? false : (keys.brake || (gp && gp.brake));
+      let rawSteer = isFinishing ? 0 : ((keys.right ? 1 : 0) - (keys.left ? 1 : 0));
+      if (!isFinishing && gp && gp.axisX !== 0) rawSteer = gp.axisX;
 
-      // Dirección directa sin doble retardo: respuesta rápida al doblar y centrado instantáneo al soltar
+      // Dirección directa sin doble retardo
       const steerFollowRate = rawSteer === 0 ? 26.0 : 15.0;
       state.steerAxis += (rawSteer - state.steerAxis) * Math.min(1, dt * steerFollowRate);
       if (rawSteer === 0 && Math.abs(state.steerAxis) < 0.01) state.steerAxis = 0;
 
-      // Curvatura espacial real por sectores: miras la próxima curva a 95m antes de entrar en ella
+      // Curvatura espacial real por sectores
       const targetNear = world.sampleCurve(state.dist + 8);
       const targetAhead = world.sampleCurve(state.dist + 95);
       state.curveNear += (targetNear - state.curveNear) * Math.min(1, dt * 5.2);
       state.curveFar += ((targetAhead - state.curveNear) - state.curveFar) * Math.min(1, dt * 4.5);
 
-      // Aceleración, frenado, nitro y drift mini-turbo
+      // Carga lateral real de neumáticos en curva: hace caer velocidad, marchas y RPM del V10 al doblar
+      const absCurve = Math.abs(state.curveNear);
+      const absSteer = Math.abs(state.steerAxis);
+      const rawCornerLoad = (state.speed > 75)
+        ? Math.min(1.25, absCurve * 0.56 + absSteer * (0.30 + absCurve * 0.46))
+        : 0;
+      state.cornerLoad += (rawCornerLoad - state.cornerLoad) * Math.min(1, dt * 6.5);
+
+      // Aceleración, frenado, nitro y arrastre inducido en curvas (cornering scrub)
       const boosting = state.turboTimer > 0 || state.miniTurboTimer > 0;
       if (state.turboTimer > 0) state.turboTimer = Math.max(0, state.turboTimer - dt);
       if (state.miniTurboTimer > 0) state.miniTurboTimer = Math.max(0, state.miniTurboTimer - dt);
 
-      const maxV = boosting ? pilot.turboSpeed : pilot.topSpeed;
+      const straightMaxV = boosting ? pilot.turboSpeed : pilot.topSpeed;
+      const cornerSpeedFactor = boosting ? (1.0 - Math.min(0.14, state.cornerLoad * 0.11)) : (1.0 - Math.min(0.30, state.cornerLoad * 0.25));
+      const effectiveMaxV = straightMaxV * cornerSpeedFactor;
+
       if (gasPressed || boosting) {
-        const accelRate = (boosting ? 265 : 152) * pilot.accel;
-        state.speed = Math.min(maxV, state.speed + accelRate * dt);
+        if (state.speed > effectiveMaxV) {
+          // El arrastre lateral de neumáticos en la curva reduce la velocidad y obliga al V10 a bajar vueltas y marchas
+          state.speed -= (state.speed - effectiveMaxV) * Math.min(1, dt * 3.5);
+        } else {
+          const cornerAccelPenalty = 1.0 - Math.min(0.45, state.cornerLoad * 0.36);
+          const accelRate = (boosting ? 265 : 154 * cornerAccelPenalty) * pilot.accel;
+          state.speed = Math.min(effectiveMaxV, state.speed + accelRate * dt);
+        }
       } else if (brakePressed) {
-        state.speed = Math.max(0, state.speed - 265 * dt);
+        state.speed = Math.max(0, state.speed - 268 * dt);
       } else {
-        state.speed = Math.max(0, state.speed - 56 * dt);
+        state.speed = Math.max(0, state.speed - (58 + state.cornerLoad * 42) * dt);
       }
 
       if (state.speed > state.topSpeedReached) state.topSpeedReached = state.speed;
 
-      // Agarre F1 estilo Mario Kart / Horizon Chase: precisión en toques cortos + empuje centrífugo real en curvas
+      // Agarre F1 estilo Mario Kart / Horizon Chase
       const shapedSteer = Math.sign(state.steerAxis) * Math.pow(Math.abs(state.steerAxis), 1.15);
       const speedTurnAuthority = Math.min(1, 0.22 + state.speed / 105);
       const turnLatSpeed = shapedSteer * 12.6 * pilot.steer * speedTurnAuthority;
@@ -545,19 +682,19 @@
 
       state.playerX += (turnLatSpeed + centrifugalPull) * dt;
 
-      // Sensación de pianos (kerbs) y borde exterior sin rebote brusco
+      // Pianos (kerbs) y borde exterior
       state.onKerb = Math.abs(state.playerX) > KERB_START && state.speed > 40;
       if (Math.abs(state.playerX) > ROAD_HALF) {
         state.playerX = Math.sign(state.playerX) * ROAD_HALF;
-        if (!boosting) state.speed *= (1 - 0.32 * dt);
+        if (!boosting) state.speed *= (1 - 0.34 * dt);
       } else if (state.onKerb && !boosting) {
-        state.speed *= (1 - 0.08 * dt);
+        state.speed *= (1 - 0.10 * dt);
       }
 
-      // Acumular Drift Mini-Turbo al trazar curvas a alta velocidad
-      const inRealCorner = Math.abs(state.curveNear) > 0.35;
-      const steeringIntoTurn = Math.abs(state.steerAxis) > 0.65 && (inRealCorner || Math.abs(state.steerAxis) > 0.85);
-      if (steeringIntoTurn && state.speed > 175) {
+      // Acumular Drift Mini-Turbo al trazar curvas
+      const inRealCorner = absCurve > 0.35;
+      const steeringIntoTurn = absSteer > 0.65 && (inRealCorner || absSteer > 0.85);
+      if (!isFinishing && steeringIntoTurn && state.speed > 170) {
         state.driftDir = Math.sign(state.steerAxis);
         state.driftTimer += dt * (inRealCorner ? 1.25 : 0.85);
         if (state.driftTimer >= 1.05) {
@@ -570,41 +707,64 @@
         state.driftTimer = Math.max(0, state.driftTimer - dt * 1.8);
       }
 
-      // Avanzar distancia en pista (km/h -> unidades 3D/s)
+      // Avanzar distancia en pista
       const worldUnitsPerSec = state.speed * 0.36;
       state.dist += worldUnitsPerSec * dt;
 
-      // Verificar vuelta y meta
-      const newLap = Math.min(TOTAL_LAPS, Math.floor(state.dist / LAP_DIST) + 1);
-      if (newLap > state.lap) {
-        state.lap = newLap;
-        window.F1Audio.playLap();
-        if (state.nitroCount < pilot.maxNitro) {
-          state.nitroCount++;
-          renderNitroDots();
+      // Cruce notorio por el Pórtico de Meta en cada vuelta y en la Bandera a Cuadros final
+      if (state.phase === "racing") {
+        const currentLapCalc = Math.min(TOTAL_LAPS, Math.floor(Math.max(0, state.dist) / LAP_DIST) + 1);
+        if (currentLapCalc > state.lap && state.dist < TOTAL_DIST) {
+          const lapDuration = state.raceTime - state.lapStartTime;
+          state.lapStartTime = state.raceTime;
+          state.lap = currentLapCalc;
+          window.F1Audio.playLap();
+          if (state.nitroCount < pilot.maxNitro) {
+            state.nitroCount++;
+            renderNitroDots();
+          }
+          const isFinalLap = state.lap === TOTAL_LAPS;
+          showLapBanner(
+            isFinalLap ? "★ ÚLTIMA VUELTA · +1 NITRO ★" : "★ PASO POR META · +1 NITRO ★",
+            isFinalLap ? `🏁 ¡VUELTA FINAL ${state.lap}/${TOTAL_LAPS}!` : `🏁 VUELTA ${state.lap} / ${TOTAL_LAPS}`,
+            `TIEMPO VUELTA ${formatRaceTime(lapDuration)}  ·  POSICIÓN P${state.position}`,
+            3.3
+          );
         }
-        showToast(state.lap === TOTAL_LAPS ? "🏁 ¡ÚLTIMA VUELTA! +1 NITRO" : `🏁 ¡VUELTA ${state.lap}/${TOTAL_LAPS}! +1 NITRO`, 2.0);
+
+        if (state.dist >= TOTAL_DIST) {
+          state.phase = "finishing";
+          state.finishingTimer = 1.25;
+          window.F1Audio.playFinish();
+          showLapBanner(
+            "★ GRAN PREMIO DE CHILE ★",
+            state.position === 1 ? "🏆 ¡BANDERA A CUADROS · P1!" : `🏁 ¡META · POSICIÓN P${state.position}!`,
+            `TIEMPO FINAL ${formatRaceTime(state.raceTime)}  ·  MÁX ${Math.round(state.topSpeedReached)} KM/H`,
+            3.5
+          );
+        }
+      } else if (state.phase === "finishing") {
+        state.finishingTimer -= dt;
+        if (state.finishingTimer <= 0) {
+          state.phase = "finished";
+          if (lapBannerEl) lapBannerEl.classList.add("hidden");
+          modalIcon.textContent = state.position === 1 ? "🏆" : state.position <= 3 ? "🥈" : "🏁";
+          modalTitle.textContent = state.position === 1 ? "¡VICTORIA EN CHILE!" : "¡CARRERA COMPLETADA!";
+          modalSub.textContent = `${world.theme.name} · ${pilot.name}`;
+          statPos.textContent = state.position + "°";
+          statTime.textContent = formatRaceTime(state.raceTime);
+          statTopSpeed.textContent = Math.round(state.topSpeedReached) + " km/h";
+          btnResume.classList.add("hidden");
+          raceModal.classList.remove("hidden");
+        }
       }
 
-      if (state.dist >= TOTAL_DIST) {
-        state.phase = "finished";
-        window.F1Audio.playFinish();
-        modalIcon.textContent = state.position === 1 ? "🏆" : state.position <= 3 ? "🥈" : "🏁";
-        modalTitle.textContent = state.position === 1 ? "¡VICTORIA EN CHILE!" : "¡CARRERA COMPLETADA!";
-        modalSub.textContent = `${world.theme.name} · ${pilot.name}`;
-        statPos.textContent = state.position + "°";
-        statTime.textContent = formatRaceTime(state.raceTime);
-        statTopSpeed.textContent = Math.round(state.topSpeedReached) + " km/h";
-        btnResume.classList.add("hidden");
-        raceModal.classList.remove("hidden");
-      }
-
-      // Actualizar 7 Rivales IA siguiendo las curvas 3D del circuito
+      // Actualizar 7 Rivales IA (también desaceleran de forma realista en curvas)
       let aheadCount = 0;
       rivals.forEach((r) => {
         const gap = r.dist - state.dist;
-        const rCurve = Math.abs(world.sampleCurve(r.dist + 25));
-        const cornerSlow = rCurve * 16;
+        const rCurve = Math.abs(world.sampleCurve(r.dist + 22));
+        const cornerSlow = rCurve * 46;
         const desiredSpd = r.baseSpeed - cornerSlow + (gap < -120 ? 30 : gap > 140 ? -24 : 0);
         r.speed += (desiredSpd - r.speed) * Math.min(1, dt * 2.4);
         r.dist += r.speed * 0.36 * dt;
@@ -612,7 +772,6 @@
         r.laneTimer -= dt;
         if (r.laneTimer <= 0) {
           r.laneTimer = 1.8 + Math.random() * 2.2;
-          // Los rivales buscan el ápice interior en curvas
           const cHere = world.sampleCurve(r.dist + 20);
           r.targetX = Math.abs(cHere) > 0.45
             ? Math.sign(cHere) * (2.2 + Math.random() * 2.4)
@@ -633,8 +792,7 @@
           r.car.group.rotation.y = -Math.atan(curveSlope) + (r.x - r.targetX) * 0.04;
           r.car.wheels.forEach((w) => { w.rotation.x -= r.speed * 0.08 * dt; });
 
-          // Colisión suave con el jugador
-          if (Math.abs(relZ) < 4.2 && Math.abs(r.x - state.playerX) < 2.1) {
+          if (!isFinishing && Math.abs(relZ) < 4.2 && Math.abs(r.x - state.playerX) < 2.1) {
             const push = state.playerX >= r.x ? 1 : -1;
             state.playerX = Math.max(-ROAD_HALF, Math.min(ROAD_HALF, state.playerX + push * 0.5));
             state.speed *= 0.91;
@@ -642,7 +800,14 @@
           }
         }
       });
-      state.position = aheadCount + 1;
+      if (!isFinishing) state.position = aheadCount + 1;
+
+      // Actualizar Torre Lateral F1 TV a 5 Hz
+      state.towerTimer -= dt;
+      if (state.towerTimer <= 0) {
+        state.towerTimer = 0.18;
+        updateTimingTower();
+      }
     } else if (state.phase === "countdown") {
       rivals.forEach((r) => {
         const relZ = -(r.dist - state.dist);
@@ -653,7 +818,7 @@
       });
     }
 
-    // Animar carro F1 del jugador: giro real de ruedas delanteras, derrape, suspensión y vibración en pianos
+    // Animar carro F1 del jugador
     const kerbShake = state.onKerb ? Math.sin(state.elapsed * 58) * 0.045 : 0;
     const driftYaw = state.driftTimer > 0.2 ? -state.driftDir * Math.min(0.14, state.driftTimer * 0.13) : 0;
     const accelG = (state.speed - state.prevSpeed) / Math.max(0.016, dt);
@@ -669,7 +834,7 @@
     }
     playerCar.wheels.forEach((w) => { w.rotation.x -= state.speed * 0.09 * dt; });
 
-    // Chispas de carga de Drift Mini-Turbo (naranjas -> cian brillante cuando está listo)
+    // Chispas de carga de Drift Mini-Turbo
     const showSparks = state.phase === "racing" && state.driftTimer > 0.25;
     if (playerCar.sparkL && playerCar.sparkR) {
       playerCar.sparkL.visible = showSparks;
@@ -696,7 +861,7 @@
     const brakeIntensity = keys.brake ? 5.2 : 2.8;
     playerCar.tailLedMat.color.setRGB(brakeIntensity, 0.18, 0.10);
 
-    // Cámara de persecución firme, con inclinación sutil en curva y FOV dinámico de velocidad
+    // Cámara de persecución firme
     const speedNorm = Math.min(1.0, state.speed / pilot.turboSpeed);
     const targetFov = baseFov + speedNorm * 4.5 + (isBoosting ? 4.5 : 0);
     if (Math.abs(camera.fov - targetFov) > 0.05) {
@@ -721,11 +886,11 @@
     const lookX = state.playerX * 0.76 + lookAheadCurveX;
     camera.lookAt(lookX, 1.32, -26);
 
-    // Actualizar mundo procedural, curvas 3D, carteles chevron, faroles y clima
+    // Actualizar mundo procedural, curvas 3D, Pórtico de Meta, carteles chevron y clima
     world.update(dt, state.elapsed, state.dist, speedNorm, state.curveNear, state.curveFar, state.playerX);
 
-    // Actualizar audio motor F1 V10 (~19.200 RPM, aceleración en grilla, cortes de marcha y rebajes)
-    const activeGas = !!(keys.gas || (gp && gp.gas) || isBoosting);
+    // Actualizar audio motor F1 V10 físico (pasando cornerLoad y onKerb para caída real de vueltas en curvas y sonido de pianos)
+    const activeGas = !!(keys.gas || (gp && gp.gas) || isBoosting || state.phase === "finishing");
     const activeBrake = !!(keys.brake || (gp && gp.brake));
     const isSilent = state.phase === "paused" || state.phase === "finished";
     const engState = window.F1Audio.updateEngine(
@@ -736,7 +901,9 @@
       world.theme.weather,
       activeGas,
       activeBrake,
-      state.phase
+      state.phase === "finishing" ? "racing" : state.phase,
+      state.cornerLoad,
+      state.onKerb
     );
 
     // Actualizar HUD sincronizado con las RPM y las 7 marchas reales del V10
@@ -745,9 +912,12 @@
     const gear = (!engState || engState.gear === 0) ? "N" : String(engState.gear);
     gearEl.textContent = gear;
     rpmEl.style.width = (engState ? engState.rpmPct : Math.min(100, Math.round((kmh / pilot.turboSpeed) * 100))) + "%";
+    if (rpmNumEl && engState) {
+      rpmNumEl.textContent = engState.rpm.toLocaleString("es-CL") + " RPM · V10";
+    }
     posEl.innerHTML = `P${state.position}<small>/8</small>`;
     lapEl.innerHTML = `${state.lap}<small>/${TOTAL_LAPS}</small>`;
-    progressFillEl.style.width = Math.min(100, (state.dist / TOTAL_DIST) * 100).toFixed(1) + "%";
+    progressFillEl.style.width = Math.max(0, Math.min(100, (state.dist / TOTAL_DIST) * 100)).toFixed(1) + "%";
 
     // Prompt 3 & 10: Renderizar reflejo planar SOLO si la localidad tiene humedad/hielo (ahorra 100% en Atacama seco!)
     const needsReflection = world.theme.wetness > 0.08;

@@ -193,12 +193,14 @@
         uRainStrength: { value: isLow ? theme.rippleStrength * 0.5 : theme.rippleStrength },
         uFrostTint: { value: theme.frostTint },
         uDustTint: { value: theme.dustTint },
-        uCarLocalX: { value: 0.0 }
+        uCarLocalX: { value: 0.0 },
+        uLapDist: { value: LAP_DIST }
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
         varying vec3 vWorldPos;
         varying float vLocalX;
+        varying float vUnbentZ;
         varying vec4 vClipPos;
         varying float vDist;
         uniform float uCurveNear;
@@ -207,6 +209,7 @@
           vUv = uv;
           vec4 unbent = modelMatrix * vec4(position, 1.0);
           vLocalX = unbent.x;
+          vUnbentZ = unbent.z;
           float dz = max(0.0, -unbent.z);
           vec4 wp = unbent;
           wp.x += uCurveNear * dz * dz * 0.0022 + uCurveFar * dz * dz * dz * 0.000012;
@@ -222,6 +225,7 @@
         varying vec2 vUv;
         varying vec3 vWorldPos;
         varying float vLocalX;
+        varying float vUnbentZ;
         varying vec4 vClipPos;
         varying float vDist;
 
@@ -238,6 +242,7 @@
         uniform float uFrostTint;
         uniform float uDustTint;
         uniform float uCarLocalX;
+        uniform float uLapDist;
 
         float hash21(vec2 p) {
           p = fract(p * vec2(123.34, 456.21));
@@ -287,7 +292,8 @@
         }
 
         void main() {
-          float worldZ = vWorldPos.z - uScrollZ;
+          float trackS = uScrollZ - vUnbentZ;
+          float worldZ = -trackS;
           float roadX = vLocalX;
           vec2 asphaltCoord = vec2(roadX, worldZ);
 
@@ -336,6 +342,32 @@
           ) * dash;
           baseAsphalt = mix(baseAsphalt, vec3(0.76, 0.80, 0.88), laneLine * 0.62);
 
+          // FRANJA GIGANTE DE LARGADA Y META A CUADROS (en s = 0, 3600, 7200, 10800)
+          float signedFinish = mod(trackS + uLapDist * 0.5, uLapDist) - uLapDist * 0.5;
+          float distToFinish = abs(signedFinish);
+          if (distToFinish < 2.75 && absX < halfW - 1.1) {
+            if (distToFinish < 2.15) {
+              float cx = floor((roadX + halfW) / 0.95);
+              float cz = floor((signedFinish + 2.15) / 1.075);
+              float checker = mod(cx + cz, 2.0);
+              vec3 chkCol = mix(vec3(0.05, 0.06, 0.08), vec3(0.96, 0.97, 0.99), checker);
+              baseAsphalt = mix(baseAsphalt, chkCol, 0.94);
+            } else {
+              // Bordes rojo y dorado FIA enmarcando la bandera a cuadros
+              vec3 borderCol = signedFinish < 0.0 ? vec3(0.95, 0.78, 0.15) : vec3(0.92, 0.12, 0.12);
+              baseAsphalt = mix(baseAsphalt, borderCol, 0.9);
+            }
+          }
+
+          // Cajones de salida FIA en la grilla inicial
+          if (trackS > -8.0 && trackS < 195.0) {
+            float gPhase = mod(trackS + 8.0, 24.0);
+            float gFront = smoothstep(0.16, 0.04, abs(gPhase - 4.0));
+            float gSides = smoothstep(0.12, 0.04, abs(abs(absX - 2.9) - 1.15)) * step(gPhase, 4.1) * step(1.2, gPhase);
+            float boxMask = clamp(gFront * step(abs(absX - 2.9), 1.2) + gSides, 0.0, 1.0);
+            baseAsphalt = mix(baseAsphalt, vec3(0.85, 0.88, 0.92), boxMask * 0.7);
+          }
+
           // Oclusión ambiental en bordes
           float curbAO = smoothstep(halfW - 2.2, halfW + 0.3, absX);
           baseAsphalt *= (1.0 - curbAO * 0.52);
@@ -347,12 +379,13 @@
           float rippleFade = 1.0 - smoothstep(10.0, 58.0, vDist);
           vec2 rippleUV = rainRipples(asphaltCoord * 0.55, rippleFade) * (0.35 + puddleMask * 0.95);
 
-          // Piscinas de luz de faroles respetando uLampStep de cada bioma
+          // Piscinas de luz de faroles + reflectores potentes sobre la línea de Meta
           float lampPhase = mod(worldZ, uLampStep) - uLampStep * 0.5;
           float lampDistL = length(vec2(roadX + halfW - 0.5, lampPhase));
           float lampDistR = length(vec2(roadX - halfW + 0.5, lampPhase));
           float lampPool = exp(-lampDistL * lampDistL * 0.020) + exp(-lampDistR * lampDistR * 0.020);
-          vec3 streetLight = uLampColor * lampPool * (0.16 + puddleMask * 0.22);
+          float finishFlood = exp(-distToFinish * distToFinish * 0.022) * step(absX, halfW + 1.0);
+          vec3 streetLight = uLampColor * lampPool * (0.16 + puddleMask * 0.22) + vec3(1.0, 0.96, 0.86) * finishFlood * 0.42;
 
           // Faros delanteros del F1 del jugador
           vec2 toHead = vec2(roadX - uCarLocalX, vWorldPos.z + 8.5);
@@ -1072,6 +1105,107 @@
     return signs;
   }
 
+  // Pórtico Monumental 3D de Largada y Meta F1 (visible a >220 m en cada vuelta y en el final)
+  function createFinishGantry(scene, T) {
+    const grp = new THREE.Group();
+    const halfW = ROAD_WIDTH * 0.5;
+    const towerX = halfW + 1.35; // 9.85 m a cada lado
+
+    const pylonTex = T.createCheckeredPylonTexture();
+    pylonTex.repeat.set(1, 3);
+    const pylonMat = new THREE.MeshBasicMaterial({
+      map: pylonTex,
+      color: new THREE.Color(1.35, 1.35, 1.4)
+    });
+    const trussMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.4,
+      metalness: 0.85
+    });
+    const redLedMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 0.22, 0.22) });
+    const cyanLedMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 2.2, 3.4) });
+    const goldStrobeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.7, 0.5) });
+    const floodLightMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 3.4, 2.9) });
+
+    // Torres laterales gemelas a cuadros blanco/negro + tiras LED rojo/azul chilenas
+    [-1, 1].forEach((side) => {
+      const tx = side * towerX;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(1.55, 10.4, 1.55), pylonMat);
+      tower.position.set(tx, 5.2, 0);
+      grp.add(tower);
+
+      // Base de concreto/acero
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.8, 2.1), trussMat);
+      base.position.set(tx, 0.4, 0);
+      grp.add(base);
+
+      // Tiras verticales LED HDR mirando al conductor
+      const ledIn = new THREE.Mesh(new THREE.BoxGeometry(0.16, 9.8, 0.16), side < 0 ? cyanLedMat : redLedMat);
+      ledIn.position.set(tx - side * 0.82, 5.2, 0.82);
+      grp.add(ledIn);
+
+      // Banderas a cuadros superiores sobresaliendo de cada torre
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 0.22), pylonMat);
+      wing.position.set(tx + side * 1.1, 10.1, 0);
+      grp.add(wing);
+    });
+
+    // Gran Puente Superior con Banner Luminoso "GRAN PREMIO DE CHILE · LARGADA · META"
+    const spanW = towerX * 2 + 1.5;
+    const bridgeCore = new THREE.Mesh(new THREE.BoxGeometry(spanW, 2.55, 1.15), trussMat);
+    bridgeCore.position.set(0, 8.75, 0);
+    grp.add(bridgeCore);
+
+    const bannerTex = T.createFinishBannerTexture();
+    const bannerMat = new THREE.MeshBasicMaterial({
+      map: bannerTex,
+      color: new THREE.Color(1.55, 1.55, 1.55)
+    });
+    const bannerFront = new THREE.Mesh(new THREE.PlaneGeometry(spanW - 0.4, 2.45), bannerMat);
+    bannerFront.position.set(0, 8.75, 0.60);
+    grp.add(bannerFront);
+
+    const bannerBack = new THREE.Mesh(new THREE.PlaneGeometry(spanW - 0.4, 2.45), bannerMat);
+    bannerBack.position.set(0, 8.75, -0.60);
+    bannerBack.rotation.y = Math.PI;
+    grp.add(bannerBack);
+
+    // Viga inferior de cronometraje FIA + 6 reflectores de estadio apuntando a la línea a cuadros
+    const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(spanW - 1.6, 0.36, 0.55), trussMat);
+    lowerBeam.position.set(0, 7.15, 0);
+    grp.add(lowerBeam);
+
+    const strobes = [];
+    for (let i = -2.5; i <= 2.5; i += 1.0) {
+      const lx = i * 3.1;
+      const flood = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.45), floodLightMat);
+      flood.position.set(lx, 6.94, 0.12);
+      grp.add(flood);
+
+      // Baliza estroboscópica dorada en la cornisa superior del pórtico
+      const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.42), goldStrobeMat);
+      beacon.position.set(lx, 10.25, 0.35);
+      grp.add(beacon);
+      strobes.push(beacon);
+    }
+
+    // Cortina volumétrica de luz blanca-dorada iluminando la línea de Meta
+    const curtainMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(1.4, 1.25, 0.9),
+      transparent: true,
+      opacity: 0.11,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, 7.0), curtainMat);
+    curtain.position.set(0, 3.5, 0);
+    grp.add(curtain);
+
+    scene.add(grp);
+    return { grp, strobes, goldStrobeMat, curtainMat };
+  }
+
   function createWorld(scene, trackIndex, reflectionRT, perfTier) {
     const theme = CIRCUIT_THEMES[trackIndex % CIRCUIT_THEMES.length];
     const T = window.F1Textures;
@@ -1088,7 +1222,7 @@
     const stars = createStarfield(theme, perfTier);
     scene.add(stars);
 
-    // Terreno lateral continuo que acompaña las curvas (arena de Atacama, nieve andina, suelo de bosque, tundra patagónica)
+    // Terreno lateral continuo que acompaña las curvas
     const groundGeo = new THREE.PlaneGeometry(280, 280, 32, 64);
     groundGeo.rotateX(-Math.PI / 2);
     const rockPBR = T.createNaturalRockPBR();
@@ -1167,8 +1301,9 @@
     roadMesh.position.set(0, 0, -110);
     scene.add(roadMesh);
 
-    // Carteles chevron luminosos en el exterior de las curvas
+    // Carteles chevron luminosos en el exterior de las curvas + Pórtico Monumental de Meta
     const chevrons = createCornerChevrons(scene, T);
+    const finishGantry = createFinishGantry(scene, T);
 
     // Faroles reales que iluminan la carrocería del auto al pasar por debajo
     const lampStep = theme.lampStep || 24.0;
@@ -1184,14 +1319,15 @@
     const totalInstancedPieces = chunkA.totalPieces + chunkB.totalPieces;
 
     function update(dt, elapsed, scrollZ, speedNorm, curveNear, curveFar, carLocalX) {
-      const offset = scrollZ % CHUNK_LEN;
+      const offset = ((scrollZ % CHUNK_LEN) + CHUNK_LEN) % CHUNK_LEN;
       chunkA.group.position.z = 20 + offset;
       chunkB.group.position.z = 20 + offset - CHUNK_LEN;
 
       bendUniforms.uCurveNear.value = curveNear;
       bendUniforms.uCurveFar.value = curveFar;
 
-      const lampZ = (scrollZ % lampStep) - lampStep * 0.5;
+      const lampMod = ((scrollZ % lampStep) + lampStep) % lampStep;
+      const lampZ = lampMod - lampStep * 0.5;
       const lampBend = bendOffsetAtDz(Math.max(0, -lampZ), curveNear, curveFar);
       movingLampL.position.set(-ROAD_WIDTH * 0.5 + lampBend, 9.8, lampZ);
       movingLampR.position.set(ROAD_WIDTH * 0.5 + lampBend, 9.8, lampZ);
@@ -1206,6 +1342,28 @@
       rain.mat.uniforms.uTime.value = elapsed;
       rain.mat.uniforms.uSpeed.value = speedNorm;
 
+      // Posicionar Pórtico Monumental de Largada / Meta en cada vuelta (s = 0, 3600, 7200, 10800)
+      let nearestLapS = Math.round(scrollZ / LAP_DIST) * LAP_DIST;
+      if (nearestLapS - scrollZ < -20) {
+        nearestLapS += LAP_DIST;
+      }
+      const gantryDz = nearestLapS - scrollZ; // >0 delante del auto, <0 recién cruzado
+      if (gantryDz > -20 && gantryDz < 235) {
+        const clampedDz = Math.max(0, gantryDz);
+        const gx = bendOffsetAtDz(clampedDz, curveNear, curveFar);
+        const gSlope = bendSlopeAtDz(clampedDz, curveNear, curveFar);
+        finishGantry.grp.visible = true;
+        finishGantry.grp.position.set(gx, 0, -gantryDz);
+        finishGantry.grp.rotation.y = -Math.atan(gSlope);
+
+        // Destello estroboscópico de celebración cuando estás por cruzar la meta (<110 m)
+        const nearBoost = gantryDz < 110 ? (0.5 + 0.5 * Math.sin(elapsed * 26.0)) : 0.25;
+        finishGantry.goldStrobeMat.color.setRGB(1.8 + nearBoost * 2.8, 1.4 + nearBoost * 2.2, 0.3 + nearBoost * 0.8);
+        finishGantry.curtainMat.opacity = 0.09 + nearBoost * 0.08;
+      } else {
+        finishGantry.grp.visible = false;
+      }
+
       // Posicionar carteles chevron >>> / <<< cada 18m en el exterior de curvas reales
       const chevStep = 18.0;
       const baseGrid = Math.floor(scrollZ / chevStep) * chevStep;
@@ -1216,7 +1374,6 @@
         const dz = worldS - scrollZ;
         const cAt = sampleTrackCurve(theme, worldS);
         if (dz > 4 && dz < 115 && Math.abs(cAt) > 0.52) {
-          // Si la curva dobla a la derecha (cAt > 0), el cartel va en el borde exterior izquierdo (-halfW) apuntando >>>
           const dir = cAt > 0 ? 1 : -1;
           const outSide = -dir;
           const bx = bendOffsetAtDz(dz, curveNear, curveFar) + outSide * (halfW + 1.15);
@@ -1236,6 +1393,7 @@
       roadMesh,
       groundMesh,
       roadMat,
+      finishGantry: finishGantry.grp,
       rainLines: rain.lines,
       totalInstancedPieces,
       ROAD_WIDTH,
