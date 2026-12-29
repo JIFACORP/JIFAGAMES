@@ -214,7 +214,7 @@
           vec4 wp = unbent;
           wp.x += uCurveNear * dz * dz * 0.0022 + uCurveFar * dz * dz * dz * 0.000012;
           vWorldPos = wp.xyz;
-          vDist = max(0.0, -(unbent.z - cameraPosition.z));
+          vDist = length(wp.xyz - cameraPosition);
           vec4 cp = projectionMatrix * viewMatrix * wp;
           vClipPos = cp;
           gl_Position = cp;
@@ -482,7 +482,7 @@
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (rng() - 0.5) * 340;
       pos[i * 3 + 1] = 22 + rng() * 115;
-      pos[i * 3 + 2] = -40 - rng() * 250;
+      pos[i * 3 + 2] = 120 - rng() * 420;
       const b = isDesert ? (0.75 + rng() * 0.85) : (0.45 + rng() * 0.55);
       const warm = rng() < 0.25 ? 1.12 : 0.96;
       cols[i * 3] = b * warm;

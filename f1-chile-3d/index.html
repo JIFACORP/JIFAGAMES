@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,900;1,800;1,900&family=Nunito:wght@700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261229c" />
+  <link rel="stylesheet" href="css/style.css?v=20261229e" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -123,6 +123,30 @@
     </div>
   </div>
 
+  <!-- Transmisión F1 TV en Vivo: Video de Vuelta de Honor del Ganador saludando a las tribunas -->
+  <div id="victory-broadcast" class="victory-broadcast hidden" aria-label="Transmisión Vuelta de Honor F1">
+    <div class="vb-letterbox vb-top">
+      <div class="vb-live-badge">
+        <span class="vb-f1-logo">F1 TV</span>
+        <span class="vb-rec-dot"></span>
+        <span class="vb-live-text">EN VIVO · VUELTA DE HONOR</span>
+      </div>
+      <div class="vb-cam-tag" id="vb-cam-label">🎥 CAM 1 · TRIBUNA IZQUIERDA</div>
+    </div>
+
+    <div class="vb-letterbox vb-bottom">
+      <div class="vb-winner-card">
+        <div class="vb-p1-box">P1 🏆</div>
+        <div class="vb-team-stripe" id="vb-team-stripe"></div>
+        <div class="vb-winner-info">
+          <span class="vb-winner-kicker" id="vb-track-kicker">GANADOR · GRAN PREMIO DE CHILE</span>
+          <strong class="vb-winner-name" id="vb-winner-name">JOAQUÍN · FERRARI</strong>
+        </div>
+      </div>
+      <button id="btn-skip-victory" class="vb-skip-btn" type="button">🏆 Ver Podio ⏭️</button>
+    </div>
+  </div>
+
   <!-- Modal de Pausa / Fin de Carrera -->
   <div id="race-modal" class="modal-backdrop hidden">
     <div class="modal-card">
@@ -136,6 +160,7 @@
       </div>
       <div class="modal-actions">
         <button id="btn-resume" class="primary-btn hidden" type="button">▶️ Seguir</button>
+        <button id="btn-replay-victory" class="secondary-btn hidden" type="button">🎬 Ver Saludo de Victoria</button>
         <button id="btn-restart" class="primary-btn" type="button">🔄 Correr de Nuevo</button>
         <button id="btn-next-track" class="secondary-btn" type="button">🏁 Siguiente Circuito</button>
         <a href="../" class="ghost-btn">🏠 Volver al Menú</a>
@@ -145,11 +170,11 @@
 
   <!-- Three.js r147 (compartido en el repo) -->
   <script src="../pizza-plaza/vendor/three.min.js"></script>
-  <script src="js/audio.js?v=20261229b"></script>
+  <script src="js/audio.js?v=20261229e"></script>
   <script src="js/textures.js?v=20261229b"></script>
-  <script src="js/cars.js?v=20261228b"></script>
-  <script src="js/world.js?v=20261229b"></script>
+  <script src="js/cars.js?v=20261229e"></script>
+  <script src="js/world.js?v=20261229e"></script>
   <script src="js/postprocess.js?v=20261227a"></script>
-  <script src="js/game.js?v=20261229b"></script>
+  <script src="js/game.js?v=20261229e"></script>
 </body>
 </html>

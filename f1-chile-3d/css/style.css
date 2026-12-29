@@ -917,3 +917,211 @@ html, body {
     font-size: 1.15rem;
   }
 }
+
+/* =========================================================
+   TRANSMISIÓN F1 TV EN VIVO · VUELTA DE HONOR DEL GANADOR
+   ========================================================= */
+#hud.victory-hidden {
+  display: none !important;
+}
+
+.victory-broadcast {
+  position: fixed;
+  inset: 0;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.victory-broadcast.hidden {
+  display: none !important;
+}
+
+.vb-letterbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px calc(18px + env(safe-area-inset-right, 0px)) 14px calc(18px + env(safe-area-inset-left, 0px));
+}
+
+.vb-top {
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  background: linear-gradient(180deg, rgba(4, 7, 15, 0.90) 0%, rgba(4, 7, 15, 0.55) 68%, rgba(4, 7, 15, 0) 100%);
+}
+
+.vb-bottom {
+  align-items: flex-end;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(0deg, rgba(4, 7, 15, 0.92) 0%, rgba(4, 7, 15, 0.58) 68%, rgba(4, 7, 15, 0) 100%);
+}
+
+.vb-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(11, 16, 29, 0.92);
+  border: 1px solid rgba(248, 250, 252, 0.22);
+  border-radius: 10px;
+  padding: 6px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.vb-f1-logo {
+  background: #e10600;
+  color: #ffffff;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900;
+  font-style: italic;
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border-radius: 5px;
+  letter-spacing: 0.05em;
+}
+
+.vb-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 10px #ef4444;
+  animation: vbPulse 1.05s infinite ease-in-out;
+}
+
+@keyframes vbPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.82); }
+}
+
+.vb-live-text {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.70rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #f8fafc;
+}
+
+.vb-cam-tag {
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: #bae6fd;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  padding: 6px 12px;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.vb-winner-card {
+  display: flex;
+  align-items: stretch;
+  background: rgba(9, 13, 24, 0.93);
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7), 0 0 24px rgba(250, 204, 21, 0.22);
+}
+
+.vb-p1-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
+  color: #0f172a;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+.vb-team-stripe {
+  width: 6px;
+  background: #ef4444;
+}
+
+.vb-winner-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 16px 9px 13px;
+  gap: 2px;
+}
+
+.vb-winner-kicker {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  color: #fde047;
+}
+
+.vb-winner-name {
+  font-family: 'Exo 2', sans-serif;
+  font-size: 1.18rem;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.vb-skip-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 1.5px solid rgba(250, 204, 21, 0.75);
+  background: rgba(15, 23, 42, 0.92);
+  color: #fde047;
+  font-family: 'Exo 2', sans-serif;
+  font-weight: 900;
+  font-size: 0.92rem;
+  padding: 10px 18px;
+  border-radius: 999px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.vb-skip-btn:active,
+.vb-skip-btn:hover {
+  transform: scale(1.04);
+  background: rgba(30, 41, 59, 0.98);
+}
+
+@media (max-width: 640px) {
+  .vb-letterbox {
+    padding-left: 10px;
+    padding-right: 10px;
+    gap: 8px;
+  }
+  .vb-top {
+    flex-wrap: wrap;
+  }
+  .vb-live-text {
+    font-size: 0.60rem;
+  }
+  .vb-cam-tag {
+    font-size: 0.58rem;
+    padding: 5px 9px;
+  }
+  .vb-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .vb-p1-box {
+    font-size: 0.92rem;
+    padding: 8px 11px;
+  }
+  .vb-winner-name {
+    font-size: 0.98rem;
+  }
+  .vb-skip-btn {
+    align-self: flex-end;
+    font-size: 0.84rem;
+    padding: 8px 15px;
+  }
+}
+
